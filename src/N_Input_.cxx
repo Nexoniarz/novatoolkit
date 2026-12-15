@@ -14,6 +14,9 @@
 //     https://www.fltk.org/bugs.php
 //
 
+#include "n_icyus.h"
+#include "n_line_layout.h"
+#include <limits.h>
 #include <NTK/Ntk.H>
 #include <NTK/N_Input_.H>
 #include <NTK/N_Window.H>
@@ -204,6 +207,73 @@ double N_Input_::expandpos(
   const char* buf,      // conversion of real string by expand()
   int* returnn          // return offset into buf here
 ) const {
+  int n = expandindex(p, e);
+  if (returnn) *returnn = n;
+  if (N_Line_Layout *l = line_layout(p, buf)) {
+    double x = l->x(n);
+    delete l;
+    return x + line_shift(p, buf);
+  }
+  return n_width(buf, n) + line_shift(p, buf);
+}
+
+// Whether the paragraph that p is in runs from right to left.
+bool N_Input_::line_is_rtl(const char *p) const {
+  if (input_type() == NTK_SECRET_INPUT) return n_rtl;
+  while (p > value_ && p[-1] != '\n') p--;
+  const char *e = p;
+  while (e < value_ + size_ && *e != '\n') e++;
+  return n_paragraph_rtl(p, (int)(e - p));
+}
+
+// The layout of a line that has right-to-left text in it, else 0.
+N_Line_Layout *N_Input_::line_layout(const char *p, const char *buf) const {
+  int n = (int)strlen(buf);
+  if (!n_has_rtl(buf, n)) return 0;
+  return N_Line_Layout::make(buf, n, 0, 0, line_is_rtl(p), 0);
+}
+
+// Such paragraphs stand at the right side: how far to move the line.
+double N_Input_::line_shift(const char *p, const char *buf) const {
+  if (!line_is_rtl(p)) return 0;
+  double room = w() - Ntk::box_dw(box()) - 4 - n_width(buf, (int)strlen(buf));
+  return room > 0 ? (int)room : 0;
+}
+
+// The place in a line p...e with right-to-left text that is nearest to x; 0 if it has none.
+const char *N_Input_::line_find(const char *p, const char *e, const char *buf, double x) const {
+  N_Line_Layout *l = line_layout(p, buf);
+  if (!l) return 0;
+  int n = l->index(x - line_shift(p, buf), true);
+  delete l;
+  const char *t = p;
+  while (t < e && expandindex(p, t) < n) t += n_utf8len1(*t);
+  return t;
+}
+
+int N_Input_::visual_step(int dir, bool word) const {
+  setfont();
+  int at = insert_position(), start = line_start(at);
+  const char *p = value() + start;
+  bool rtl = line_is_rtl(p);
+  if (word) return !rtl ? -1 : dir < 0 ? word_end(at) : word_start(at);
+  char buf[MAXBUF];
+  const char *e = expand(p, buf);
+  N_Line_Layout *l = line_layout(p, buf);
+  if (!l) return -1;
+  int n = l->step(expandindex(p, value() + at), dir);
+  delete l;
+  if (n < 0 || n == INT_MAX) {                        // into the line before or after
+    int to = n < 0 ? start - 1 : (int)(e - value()) + 1;
+    return to < 0 ? 0 : to > size() ? size() : to;
+  }
+  const char *t = p;
+  while (t < e && expandindex(p, t) < n) t += n_utf8len1(*t);
+  return (int)(t - value());
+}
+
+// The offset in buf of a place in the real string.
+int N_Input_::expandindex(const char *p, const char *e) const {
   int n = 0;
   int chr = 0;
   int l;
@@ -226,8 +296,7 @@ double N_Input_::expandpos(
     chr += n_utf8len((char)p[0]) >= 1;
     p += n_utf8len1(*p);
   }
-  if (returnn) *returnn = n;
-  return n_width(buf, n);
+  return n;
 }
 
 ////////////////////////////////////////////////////////////////
@@ -345,6 +414,8 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
   int threshold = height/2;
   int lines;
   int curx, cury;
+  N_Line_Layout *layout = 0;            // of a line with right-to-left text
+  double shift = 0;
   for (p=value(), curx=cury=lines=0; ;) {
     e = expand(p, buf);
     if (insert_position() >= p-value() && insert_position() <= e-value()) {
@@ -356,7 +427,7 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
         // figure out scrolling so there is space after the cursor:
         newscroll = curx+threshold-W;
         // figure out the furthest left we ever want to scroll:
-        int ex = int(expandpos(p, e, buf, 0))+4-W;
+        int ex = int(line_shift(p, buf) + n_width(buf, (int)strlen(buf)))+4-W;
         // use minimum of both amounts:
         if (ex < newscroll) newscroll = ex;
       } else if (curx < newscroll+threshold) {
@@ -399,6 +470,8 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
     if (lines>1) e = expand(p, buf);
 
     if (ypos <= -height) goto CONTINUE; // clipped off top
+    layout = line_layout(p, buf);
+    shift = line_shift(p, buf);
 
     if (do_mu) {        // for minimal update:
       const char* pp = value()+mu_p; // pointer to where minimal update starts
@@ -408,9 +481,11 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
       // calculate area to erase:
       float r = (float)(X+W);
       float xx;
-      if (p >= pp) {
-        xx = (float)X;
-        if (erase_cursor_only) r = xpos+2;
+      if (!erase_cursor_only && (layout || shift)) xx = (float)X;   // all of it moves
+      else if (p >= pp) {
+        xx = erase_cursor_only ? xpos + (float)shift : (float)X;
+        if (erase_cursor_only && layout) xx = xpos + (float)expandpos(p, p, buf, 0);
+        if (erase_cursor_only) r = xx+2;
         else if (readonly()) xx -= 3;
       } else {
         xx = xpos + (float)expandpos(p, pp, buf, 0);
@@ -426,15 +501,39 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
       // that is nyi.
     }
 
+    if (layout) {
+      // Text in both directions: draw the whole line, then again in the selected parts.
+      n_color(tc);
+      layout->draw(xpos + shift, Y+ypos+desc);
+      if (selstart < selend && selstart <= e-value() && selend > p-value()) {
+        const char *a = value()+selstart, *b = value()+selend;
+        double part[2 * 32];
+        int n = layout->ranges(expandindex(p, a > p ? a : p), expandindex(p, b < e ? b : e), part, 32);
+        bool marked = Ntk::screen_driver()->has_marked_text() && Ntk::compose_state;
+        for (int i = 0; i < n; i++) {
+          int x1 = (int)(xpos+shift+part[2*i]+0.5), x2 = (int)(xpos+shift+part[2*i+1]+0.5);
+          if (marked) {
+            n_color( n_color_average(textcolor(), color(), 0.6f) );
+            n_line(x1, Y+ypos+height-1, x2, Y+ypos+height-1);
+            continue;
+          }
+          n_push_clip(x1, Y+ypos, x2-x1, height);
+          n_rectf(x1, Y+ypos, x2-x1, height, selection_color());
+          n_color(n_contrast(textcolor(), selection_color()));
+          layout->draw(xpos + shift, Y+ypos+desc);
+          n_pop_clip();
+        }
+      }
+    } else
     // Draw selection area if required:
     if (selstart < selend && selstart <= e-value() && selend > p-value()) {
       const char* pp = value()+selstart;
-      float x1 = xpos;
+      float x1 = xpos + (float)shift;
       int offset1 = 0;
       if (pp > p) {
         n_color(tc);
-        x1 += (float)expandpos(p, pp, buf, &offset1);
-        n_draw(buf, offset1, xpos, (float)(Y+ypos+desc));
+        x1 = xpos + (float)expandpos(p, pp, buf, &offset1);
+        n_draw(buf, offset1, xpos + (float)shift, (float)(Y+ypos+desc));
       }
       pp = value()+selend;
       float x2 = (float)(X+W);
@@ -463,7 +562,7 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
     } else {
       // draw unselected text
       n_color(tc);
-      n_draw(buf, (int) strlen(buf), xpos, (float)(Y+ypos+desc));
+      n_draw(buf, (int) strlen(buf), xpos + (float)shift, (float)(Y+ypos+desc));
     }
 
     if (do_mu) n_pop_clip();
@@ -492,6 +591,8 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
     }
 
   CONTINUE:
+    delete layout;
+    layout = 0;
     ypos += height;
     if (e >= value_+size_) break;
     if (*e == '\n' || *e == ' ') e++;
@@ -538,8 +639,8 @@ static int isword(char c) {
 */
 int N_Input_::word_end(int i) const {
   if (input_type() == NTK_SECRET_INPUT) return size();
-  while (i < size() && !isword(index(i))) i++;
-  while (i < size() && isword(index(i))) i++;
+  while (i < size() && !isword(value()[i])) i++;
+  while (i < size() && isword(value()[i])) i++;
   return i;
 }
 
@@ -558,8 +659,8 @@ int N_Input_::word_end(int i) const {
 */
 int N_Input_::word_start(int i) const {
   if (input_type() == NTK_SECRET_INPUT) return 0;
-  while (i > 0 && !isword(index(i-1))) i--;
-  while (i > 0 && isword(index(i-1))) i--;
+  while (i > 0 && !isword(value()[i-1])) i--;
+  while (i > 0 && isword(value()[i-1])) i--;
   return i;
 }
 
@@ -656,7 +757,8 @@ void N_Input_::handle_mouse(int X, int Y, int /*W*/, int /*H*/, int drag) {
     p = e+1;
   }
   const char *l, *r, *t; double f0 = Ntk::event_x()-X+xscroll_;
-  for (l = p, r = e; l<r; ) {
+  if (const char *found = line_find(p, e, buf, f0)) { l = found; f0 = 0; }
+  else for (l = p, r = e; l<r; ) {
     double f;
     int cw = n_utf8_next_composed_char(l, value() + size()) - l;
     t = l+cw;
@@ -664,7 +766,7 @@ void N_Input_::handle_mouse(int X, int Y, int /*W*/, int /*H*/, int drag) {
     if (f <= Ntk::event_x()) {l = t; f0 = Ntk::event_x()-f;}
     else r = t-cw;
   }
-  if (l < e) { // see if closer to character on right:
+  if (l < e && f0 != 0) { // see if closer to character on right:
     double f1;
     int cw = n_utf8_next_composed_char(l, value() + size()) - l;
     if (cw > 0) {
@@ -794,7 +896,8 @@ int N_Input_::up_down_position(int i, int keepmark) {
   const char* p = value()+i;
   const char* e = expand(p, buf);
   const char *l, *r, *t;
-  for (l = p, r = e; l<r; ) {
+  if (const char *found = line_find(p, e, buf, up_down_pos)) l = found;
+  else for (l = p, r = e; l<r; ) {
     t = l+(r-l+1)/2;
     int f = (int)expandpos(p, t, buf, 0);
     if (f <= up_down_pos) l = t; else r = t-1;

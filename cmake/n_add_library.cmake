@@ -98,6 +98,10 @@ function(n_add_library LIBNAME LIBTYPE SOURCES)
 
   target_compile_definitions(${TARGET_NAME} PRIVATE "NTK_LIBRARY")
 
+  # NTK's headers use C++11 (lambdas, std::function)
+
+  target_compile_features(${TARGET_NAME} PUBLIC cxx_std_11)
+
   # Set PUBLIC include and linker directories
 
   if(0) # DEBUG

@@ -139,6 +139,8 @@ void N_Spinner::draw() {
     } else {
       update_child(input_);
     }
+    // the number field has a rim of its own: take its right side away
+    n_rectf(input_.x() + input_.w() - 8, y() + 1, up_button_.x() - input_.x() - input_.w() + 8, h() - 2, fc);
     N_Color ac = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
     if (!active_r()) ac = n_inactive(ac);
     N_Repeat_Button *b[2] = { &up_button_, &down_button_ };
@@ -155,6 +157,7 @@ void N_Spinner::draw() {
       n_draw_arrow(a, NTK_ARROW_SINGLE, i == 0 ? NTK_ORIENT_UP : NTK_ORIENT_DOWN, ac);
       n_pop_clip();
     }
+    n_icyus_field_rim(x(), y(), w(), h(), fc);
     return;
   }
   // let group draw itself; buttons are blank as they have no labels

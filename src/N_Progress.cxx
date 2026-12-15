@@ -80,6 +80,7 @@ void N_Progress::draw()
       double seg = w() * 0.4;
       double pos = N_Motion::reduced() ? (w() - seg) / 2 : -seg + (w() + seg) * phase_;
       double a = pos < 0 ? 0 : pos, b = pos + seg > w() ? w() : pos + seg;
+      if (n_rtl) { double t = w() - b; b = w() - a; a = t; N_Color c = fill; fill = fill2; fill2 = c; }
       if (b - a > 1) {
         n_push_clip(x(), ty, w(), th);
         n_icyus_gradient_pill(x() + a, ty, b - a, th, fill, fill2);
@@ -87,8 +88,9 @@ void N_Progress::draw()
       }
     } else {
       int pw = (int)(w() * f + .5);
-      if (pw > 0) n_icyus_gradient_pill(x(), ty, pw < th ? th : pw, th,
-                                        fill, n_color_average(fill2, fill, (float)f));
+      if (pw > 0 && pw < th) pw = th;
+      if (pw > 0) n_icyus_gradient_pill(n_rtl ? x() + w() - pw : x(), ty, pw, th,
+                                        n_rtl ? fill2 : fill, n_rtl ? fill : fill2);
     }
     draw_label();
     return;
@@ -105,7 +107,7 @@ void N_Progress::draw()
     N_Color c = labelcolor();
     labelcolor(n_contrast(labelcolor(), selection_color()));
 
-    n_push_clip(x(), y(), progress + bx, h());
+    n_push_clip(n_rtl ? x() + w() - progress - bx : x(), y(), progress + bx, h());
       draw_box(box(), x(), y(), w(), h(), active_r() ? selection_color() : n_inactive(selection_color()));
       draw_label(tx, y() + by, tw, h() - bh);
     n_pop_clip();
@@ -113,7 +115,7 @@ void N_Progress::draw()
     labelcolor(c);
 
     if (progress<w()) {
-      n_push_clip(tx + progress, y(), w() - progress, h());
+      n_push_clip(n_rtl ? x() - bx : tx + progress, y(), w() - progress, h());
         draw_box(box(), x(), y(), w(), h(), active_r() ? color() : n_inactive(color()));
         draw_label(tx, y() + by, tw, h() - bh);
       n_pop_clip();

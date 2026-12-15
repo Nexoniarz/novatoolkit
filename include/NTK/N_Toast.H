@@ -44,6 +44,7 @@ protected:
 public:
   ~N_Toast();
   using N_Window::show;
+  void resize(int X, int Y, int W, int H) NTK_OVERRIDE;
   int handle(int event) NTK_OVERRIDE;
   /** Shows a toast at the bottom of \p owner for \p seconds (0: until dismissed). */
   static N_Toast *show(N_Window *owner, const char *message, const char *action = 0,

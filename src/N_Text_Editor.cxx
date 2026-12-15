@@ -302,7 +302,7 @@ extern void n_text_drag_me(int pos, N_Text_Display* d);
     \endcode
 */
 int N_Text_Editor::kf_move(int c, N_Text_Editor* e) {
-  int i;
+  int i, n;
   int selected = e->buffer()->selected();
   if (!selected)
     e->dragPos = e->insert_position();
@@ -328,10 +328,10 @@ int N_Text_Editor::kf_move(int c, N_Text_Editor* e) {
       e->move_down();
       break;
     case NTK_Page_Up:
-      for (i = 0; i < e->mNVisibleLines - 1; i++) e->move_up();
+      for (i = 0, n = e->full_lines(); i < n; i++) e->move_up();
       break;
     case NTK_Page_Down:
-      for (i = 0; i < e->mNVisibleLines - 1; i++) e->move_down();
+      for (i = 0, n = e->full_lines(); i < n; i++) e->move_down();
       break;
   }
   e->show_insert_position();
@@ -384,11 +384,11 @@ int N_Text_Editor::kf_ctrl_move(int c, N_Text_Editor* e) {
       e->scroll(e->count_lines(0, e->buffer()->length(), 1), 0);
       break;
     case NTK_Left:
-      e->previous_word();
-      break;
-    case NTK_Right:
-      e->next_word();
-      break;
+    case NTK_Right: {
+      int v = e->visual_step(c == NTK_Left ? -1 : 1, true);   // in right-to-left text the next word is at the left
+      if (v < 0 ? c == NTK_Right : v > 0) e->next_word();
+      else e->previous_word();
+      break; }
     case NTK_Up:
       e->scroll(e->mTopLineNum-1, e->mHorizOffset);
       break;
@@ -399,7 +399,7 @@ int N_Text_Editor::kf_ctrl_move(int c, N_Text_Editor* e) {
       e->insert_position(e->mLineStarts[0]);
       break;
     case NTK_Page_Down:
-      e->insert_position(e->mLineStarts[e->mNVisibleLines-2]);
+      e->insert_position(e->mLineStarts[e->full_lines()-1]);
       break;
   }
   return 1;
@@ -759,9 +759,10 @@ int N_Text_Editor::handle(int event) {
           handle(NTK_FOCUS);
         }
         switch (handle_rmb(0)) {
-          case 1: kf_cut(0, this); break;
-          case 2: kf_copy(0, this); break;
-          case 3: kf_paste(0, this); break;
+          // what the keys do, if a subclass changed it
+          case 1: if (Key_Func f = bound_key_function('x', NTK_COMMAND)) f('x', this); else kf_cut(0, this); break;
+          case 2: if (Key_Func f = bound_key_function('c', NTK_COMMAND)) f('c', this); else kf_copy(0, this); break;
+          case 3: if (Key_Func f = bound_key_function('v', NTK_COMMAND)) f('v', this); else kf_paste(0, this); break;
         }
         return 1;
       }

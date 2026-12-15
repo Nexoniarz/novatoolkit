@@ -25,6 +25,7 @@
 /* #define BACKSPACE_HACK 1 */
 
 #  include <config.h>
+#  include <string>
 #  include <NTK/Ntk.H>
 #  include <NTK/platform.H>
 #  include "N_Window_Driver.H"
@@ -193,6 +194,7 @@ Atom n_XaUtf8String;
 static Atom n_XaTextUriList;
 static Atom n_XaImageBmp;
 static Atom n_XaImagePNG;
+static Atom n_XaHtml;
 static Atom n_INCR;
 static Atom n_NET_WM_PID;
 static Atom n_NET_WM_NAME;                     // utf8 aware window label
@@ -590,6 +592,7 @@ void open_display_i(Display* d) {
   n_XaTextUriList      = XInternAtom(d, "text/uri-list",       0);
   n_XaImageBmp         = XInternAtom(d, "image/bmp",           0);
   n_XaImagePNG         = XInternAtom(d, "image/png",           0);
+  n_XaHtml             = XInternAtom(d, "text/html",           0);
   n_INCR               = XInternAtom(d, "INCR",                0);
   n_NET_WM_PID         = XInternAtom(d, "_NET_WM_PID",         0);
   n_NET_WM_NAME        = XInternAtom(d, "_NET_WM_NAME",        0);
@@ -682,6 +685,10 @@ int N_X11_Screen_Driver::get_mouse(int &xx, int &yy) {
 ////////////////////////////////////////////////////////////////
 // Code used for paste and DnD into the program:
 
+// in Ntk.cxx: see Ntk::copy_html()
+extern std::string n_clipboard_html, n_clipboard_html_next;
+extern std::string n_html_from(const char *data, size_t len);
+
 char *n_selection_buffer[2];
 int n_selection_length[2];
 const char * n_selection_type[2];
@@ -693,6 +700,16 @@ char n_i_own_selection[2] = {0,0};
 void N_X11_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *type) {
   if (n_i_own_selection[clipboard]) {
     // We already have it, do it quickly without window server.
+    if (clipboard == 1 && type == Ntk::clipboard_html && !n_clipboard_html.empty()) {
+      std::string html = n_clipboard_html;
+      Ntk::e_text = &html[0];
+      Ntk::e_length = (int)html.size();
+      Ntk::e_clipboard_type = Ntk::clipboard_html;
+      receiver.handle(NTK_PASTE);
+      Ntk::e_text = 0;
+      return;
+    }
+    if (type == Ntk::clipboard_html) type = Ntk::clipboard_plain_text;
     if (type == Ntk::clipboard_plain_text && n_selection_type[clipboard] == type) {
       // Notice that the text is clobbered if set_selection is
       // called in response to NTK_PASTE!
@@ -700,6 +717,7 @@ void N_X11_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *t
       Ntk::e_text = n_selection_buffer[clipboard];
       Ntk::e_length = n_selection_length[clipboard];
       if (!Ntk::e_text) Ntk::e_text = (char *)"";
+      Ntk::e_clipboard_type = Ntk::clipboard_plain_text;
     } else if (clipboard == 1 && type == Ntk::clipboard_image && n_selection_type[1] == type) {
       Ntk::e_clipboard_data = N_Unix_System_Driver::own_bmp_to_RGB(n_selection_buffer[1]);
       Ntk::e_clipboard_type = Ntk::clipboard_image;
@@ -721,6 +739,7 @@ void N_X11_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *t
 
 int N_X11_Screen_Driver::clipboard_contains(const char *type) {
   if (n_i_own_selection[1]) {
+    if (type == Ntk::clipboard_html) return !n_clipboard_html.empty();
     return n_selection_type[1] == type;
   }
   XEvent event;
@@ -749,6 +768,8 @@ int N_X11_Screen_Driver::clipboard_contains(const char *type) {
     t = find_target_text((Atom*)portion, count);
   else if (strcmp(type, Ntk::clipboard_image) == 0)
     t = find_target_image((Atom*)portion, count);
+  else if (strcmp(type, Ntk::clipboard_html) == 0)
+    t = find_target(&n_XaHtml, 1, (Atom*)portion, count);
   XFree(portion);
   return (t ? 1 : 0);
 }
@@ -837,6 +858,7 @@ void N_X11_Screen_Driver::copy(const char *stuff, int len, int clipboard, const 
     n_selection_buffer[clipboard] = new char[len+100];
     n_selection_buffer_length[clipboard] = len+100;
   }
+  if (clipboard) n_clipboard_html = n_clipboard_html_next;
   memcpy(n_selection_buffer[clipboard], stuff, len);
   n_selection_buffer[clipboard][len] = 0; // needed for direct paste
   n_selection_length[clipboard] = len;
@@ -850,6 +872,7 @@ void N_X11_Screen_Driver::copy(const char *stuff, int len, int clipboard, const 
 // takes a raw RGB image and puts it in the copy/paste buffer
 void N_X11_Screen_Driver::copy_image(const unsigned char *data, int W, int H, int clipboard){
   if (!data || W <= 0 || H <= 0) return;
+  if (clipboard == 1) n_clipboard_html.clear();
   delete[] n_selection_buffer[clipboard];
   n_selection_buffer[clipboard] = (char *) N_Unix_System_Driver::create_bmp(data,W,H,&n_selection_length[clipboard]);
   n_selection_buffer_length[clipboard] = n_selection_length[clipboard];
@@ -1399,6 +1422,10 @@ int n_handle(const XEvent& thisevent)
         if (Ntk::e_clipboard_type == Ntk::clipboard_image) { // searching for image data
           type = find_target_image((Atom *)portion, count);
         }
+        else if (Ntk::e_clipboard_type == Ntk::clipboard_html) { // or else text
+          type = find_target(&n_XaHtml, 1, (Atom *)portion, count);
+          if (!type) type = find_target_text((Atom *)portion, count);
+        }
         else { // searching for text data. *FIXME* - there may be other data types!
           type = find_target_text((Atom *)portion, count);
         }
@@ -1420,6 +1447,9 @@ int n_handle(const XEvent& thisevent)
         }
         else if (type == n_XaImagePNG) {
           Ntk::e_clipboard_type = Ntk::clipboard_image;
+        }
+        else if (type == n_XaHtml) {
+          Ntk::e_clipboard_type = Ntk::clipboard_html;
         }
         else {
           Ntk::e_clipboard_type = Ntk::clipboard_plain_text;
@@ -1497,6 +1527,12 @@ int n_handle(const XEvent& thisevent)
       Ntk::e_text = sn_buffer ? (char*)sn_buffer : (char *)"";
       Ntk::e_length = bytesread;
     }
+    std::string html;
+    if (Ntk::e_clipboard_type == Ntk::clipboard_html) {
+      html = n_html_from(sn_buffer ? (char*)sn_buffer : "", sn_buffer ? bytesread : 0);
+      Ntk::e_text = &html[0];
+      Ntk::e_length = (int)html.size();
+    }
     int old_event = Ntk::e_number;
     int retval = n_selection_requestor->handle(Ntk::e_number = NTK_PASTE);
     if (!retval && Ntk::e_clipboard_type == Ntk::clipboard_image) {
@@ -1541,9 +1577,15 @@ int n_handle(const XEvent& thisevent)
     e.property = n_xevent->xselectionrequest.property;
     if (n_selection_type[clipboard] == Ntk::clipboard_plain_text) {
       if (e.target == TARGETS) {
-        Atom a[3] = {n_XaUtf8String, XA_STRING, n_XaText};
+        Atom a[4] = {n_XaUtf8String, XA_STRING, n_XaText, n_XaHtml};
+        bool html = clipboard && !n_clipboard_html.empty();
         XChangeProperty(n_display, e.requestor, e.property,
-                        XA_ATOM, atom_bits, 0, (unsigned char*)a, 3);
+                        XA_ATOM, atom_bits, 0, (unsigned char*)a, html ? 4 : 3);
+      } else if (e.target == n_XaHtml) {
+        if (clipboard && !n_clipboard_html.empty())
+          XChangeProperty(n_display, e.requestor, e.property, e.target, 8, 0,
+                          (const unsigned char *)n_clipboard_html.data(), (int)n_clipboard_html.size());
+        else e.property = 0;
       } else {
         if (n_selection_length[clipboard]) { // data available
           if (e.target == n_XaUtf8String ||

@@ -19,6 +19,8 @@
 #include <NTK/N_Menu_Window.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_string_functions.h>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 #include "N_System_Driver.H"
 #include "N_Window_Driver.H"
 #include "N_Screen_Driver.H"
@@ -118,7 +120,8 @@ void N_TooltipBox::layout() {
 }
 
 void N_TooltipBox::draw() {
-  draw_box(NTK_BORDER_BOX, 0, 0, w(), h(), N_Tooltip::color());
+  if (N_Icyus::active()) n_icyus_popup_box(this, N_Tooltip::color(), false);
+  else draw_box(NTK_BORDER_BOX, 0, 0, w(), h(), N_Tooltip::color());
   n_color(N_Tooltip::textcolor());
   n_font(N_Tooltip::font(), N_Tooltip::size());
   int X = N_Tooltip::margin_width();

@@ -19,11 +19,27 @@
 // to avoid linking if not used.
 
 #include <NTK/Ntk.H>
+#include "n_icyus.h"
 #include <NTK/N_Widget.H>
 #include <NTK/N_Group.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Image.H>
 #include <NTK/N_Icyus.H>
+
+// N_Language::rtl(). It lives here so that programs without translations
+// don't link the rest of N_Language.
+bool n_rtl = false;
+
+N_Align n_rtl_align(N_Align a) {
+  if (!n_rtl) return a;
+  switch (a & NTK_ALIGN_POSITION_MASK) {
+    case NTK_ALIGN_LEFT_BOTTOM:  return (a & ~NTK_ALIGN_POSITION_MASK) | NTK_ALIGN_RIGHT_BOTTOM;
+    case NTK_ALIGN_RIGHT_BOTTOM: return (a & ~NTK_ALIGN_POSITION_MASK) | NTK_ALIGN_LEFT_BOTTOM;
+  }
+  N_Align side = a & (NTK_ALIGN_LEFT | NTK_ALIGN_RIGHT);
+  if (side != NTK_ALIGN_LEFT && side != NTK_ALIGN_RIGHT) return a;
+  return a ^ (NTK_ALIGN_LEFT | NTK_ALIGN_RIGHT);
+}
 
 // The gap between a label's image and its text: the widget's own, else
 // Icyus's (8 beside, 4 above), else none as in classic NTK.
@@ -134,7 +150,7 @@ void N_Widget::draw_label() const {
 void N_Widget::draw_label(int X, int Y, int W, int H) const {
   // quit if we are not drawing a label inside the widget:
   if ((align()&15) && !(align() & NTK_ALIGN_INSIDE)) return;
-  draw_label(X,Y,W,H,align());
+  draw_label(X,Y,W,H,n_rtl_align(align()));
 }
 
 /** Draws the label in an arbitrary bounding box with an arbitrary alignment.

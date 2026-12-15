@@ -61,6 +61,7 @@ class N_WinAPI_Window_Driver : public N_Window_Driver
   } *shape_data_;
 private:
   void shape_bitmap_(N_Image* b);
+  void opacity_changed() NTK_OVERRIDE;
   void shape_alpha_(N_Image* img, int offset) NTK_OVERRIDE;
 public:
   N_WinAPI_Window_Driver(N_Window*);

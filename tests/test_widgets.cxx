@@ -1,0 +1,185 @@
+// N_Split_View, N_Nav, N_Switch, Icyus colours
+#include "test.h"
+#include <NTK/N_Box.H>
+#include <NTK/N_Double_Window.H>
+#include <NTK/N_Icyus.H>
+#include <NTK/N_Input.H>
+#include <NTK/N_Nav.H>
+#include <NTK/N_Split_View.H>
+#include <NTK/N_Switch.H>
+#include <NTK/N_Button.H>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_Toast.H>
+#include <NTK/n_draw.H>
+#include <math.h>
+
+TEST(split_view_adapts) {
+  N_Double_Window win(800, 400);
+  N_Split_View *s = new N_Split_View(0, 0, 800, 400);
+  N_Nav *nav = new N_Nav(0, 0, 10, 10);
+  nav->add("One"); nav->add("Two");
+  N_Group *page = new N_Group(0, 0, 10, 10);
+  N_Input *in = new N_Input(0, 0, 10, 10);
+  page->end();
+  s->sidebar(nav);
+  s->content(page);
+  s->end();
+  win.resizable(s);
+  win.end();
+  int changes = 0;
+  s->changed.connect([&] { changes++; });
+  show(&win);
+  CHECK(!s->collapsed());
+  CHECK_EQ(nav->w(), 260);
+  CHECK_EQ(page->x(), 260);
+  CHECK_EQ(page->w(), 540);
+  s->resize(0, 0, 400, 400);
+  CHECK(s->collapsed());
+  CHECK_EQ(changes, 1);
+  CHECK(nav->visible() && !page->visible());
+  CHECK_EQ(nav->w(), 400);
+  nav->take_focus();
+  s->show_content(true);
+  CHECK(!nav->visible() && page->visible());
+  CHECK(Ntk::focus() == in);            // the keyboard follows
+  CHECK_EQ(page->w(), 400);
+  key(&win, NTK_Left, NTK_ALT);
+  CHECK(nav->visible() && !page->visible());
+  s->show_content(true);
+  s->resize(0, 0, 800, 400);
+  CHECK(nav->visible() && page->visible());
+  CHECK_EQ(page->x(), 260);
+  delete page;
+  CHECK(s->content() == 0);
+  s->resize(0, 0, 500, 400);            // must not touch the deleted page
+}
+
+TEST(nav_keyboard) {
+  N_Double_Window win(200, 300);
+  N_Nav *nav = new N_Nav(0, 0, 200, 300);
+  win.end();
+  nav->add("a"); nav->add("b"); nav->add("c");
+  nav->value(0);
+  int n = 0;
+  nav->on([&] { n++; });
+  show(&win);
+  nav->take_focus();
+  key(&win, NTK_End);
+  CHECK_EQ(nav->value(), 2);
+  key(&win, NTK_Down);                  // at the end already
+  CHECK_EQ(n, 1);
+}
+
+TEST(switch_toggles) {
+  N_Double_Window win(200, 100);
+  N_Switch *s = new N_Switch(10, 10, 180, 32, "Dark");
+  win.end();
+  int n = 0;
+  s->on([&] { n++; });
+  show(&win);
+  click(s);
+  CHECK_EQ((int)s->value(), 1);
+  s->take_focus();
+  key(&win, ' ', 0, " ");
+  CHECK_EQ((int)s->value(), 0);
+  CHECK_EQ(n, 2);
+}
+
+static double luminance(unsigned rgb) {
+  double l = 0;
+  const double k[3] = { 0.2126, 0.7152, 0.0722 };
+  for (int i = 0; i < 3; i++) {
+    double c = ((rgb >> (16 - 8 * i)) & 255) / 255.0;
+    l += k[i] * (c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4));
+  }
+  return l;
+}
+
+// Text must be readable for every accent an app or desktop may choose.
+TEST(icyus_text_contrast) {
+  const Icyus_Role pairs[][2] = {
+    { ICYUS_ON_SURFACE, ICYUS_SURFACE }, { ICYUS_ON_SURFACE_VARIANT, ICYUS_SURFACE },
+    { ICYUS_ON_PRIMARY, ICYUS_PRIMARY }, { ICYUS_ON_PRIMARY_CONTAINER, ICYUS_PRIMARY_CONTAINER },
+    { ICYUS_ON_SECONDARY_CONTAINER, ICYUS_SECONDARY_CONTAINER }, { ICYUS_ON_ERROR, ICYUS_ERROR },
+    { ICYUS_INVERSE_ON_SURFACE, ICYUS_INVERSE_SURFACE },
+  };
+  const unsigned accents[] = { 0x3366ff, 0x00796b, 0xffeb3b, 0xff0000, 0x000000, 0xffffff, 0x808080, 0xe91e63 };
+  static const char *names[] = ICYUS_ROLE_NAMES;
+  for (unsigned a : accents)
+    for (int m = 0; m < ICYUS_MODE_COUNT; m++) {
+      unsigned c[ICYUS_ROLE_COUNT];
+      N_Icyus::roles_for(a, (Icyus_Mode)m, 165, c);
+      for (const Icyus_Role *p : pairs) {
+        double l1 = luminance(c[p[0]]), l2 = luminance(c[p[1]]);
+        double r = (fmax(l1, l2) + 0.05) / (fmin(l1, l2) + 0.05);
+        if (r < 4.5) {
+          char buf[200];
+          snprintf(buf, sizeof(buf), "accent %06x mode %d: %s has contrast %.2f", a, m, names[p[0]], r);
+          check_failed(__FILE__, __LINE__, buf);
+        }
+      }
+    }
+}
+
+// N_Icyus::color() promises these follow mode changes by themselves.
+TEST(icyus_live_roles_follow_the_mode) {
+  const Icyus_Role roles[] = {
+    ICYUS_SURFACE, ICYUS_SURFACE_CONTAINER, ICYUS_SURFACE_CONTAINER_LOW, ICYUS_SURFACE_CONTAINER_HIGH,
+    ICYUS_SURFACE_CONTAINER_HIGHEST, ICYUS_ON_SURFACE, ICYUS_ON_SURFACE_VARIANT, ICYUS_OUTLINE,
+    ICYUS_OUTLINE_VARIANT, ICYUS_PRIMARY, ICYUS_ON_PRIMARY, ICYUS_PRIMARY_CONTAINER, ICYUS_ON_PRIMARY_CONTAINER,
+    ICYUS_SECONDARY_CONTAINER, ICYUS_ON_SECONDARY_CONTAINER, ICYUS_SIGNAL, ICYUS_ERROR, ICYUS_ON_ERROR,
+    ICYUS_SUCCESS, ICYUS_ON_SUCCESS,
+  };
+  static const char *names[] = ICYUS_ROLE_NAMES;
+  Icyus_Mode before = N_Icyus::mode();
+  N_Icyus::mode(ICYUS_LIGHT);
+  std::vector<N_Color> c;
+  for (Icyus_Role r : roles) c.push_back(N_Icyus::color(r));
+  N_Icyus::mode(ICYUS_DARK);
+  for (size_t i = 0; i < c.size(); i++)
+    if ((Ntk::get_color(c[i]) & ~0xffu) != (N_Icyus::rgb(roles[i]) & ~0xffu))
+      check_failed(__FILE__, __LINE__, std::string(names[roles[i]]) + " kept its light colour");
+  N_Icyus::mode(before);
+}
+
+// Edges lie on pixels: nothing outside the widget, full colour just inside.
+TEST(icyus_edges_are_sharp) {
+  N_Image_Surface s(120, 60);
+  N_Surface_Device::push_current(&s);
+  n_rectf(0, 0, 120, 60, NTK_WHITE);
+  N_Group::current(0);
+  N_Button b(10, 10, 100, 40);
+  b.color(n_rgb_color(200, 0, 0));
+  s.draw(&b, 10, 10);
+  N_RGB_Image *im = s.image();
+  N_Surface_Device::pop_current();
+  const uchar *p = (const uchar *)im->data()[0];
+  int line = im->ld() ? im->ld() : im->data_w() * im->d();
+  auto red = [&](int x, int y) {        // how red: 0 white .. 255
+    const uchar *q = p + y * line + x * im->d();
+    return 255 - q[1];
+  };
+  CHECK_EQ(im->data_w(), 120);
+  CHECK_EQ(red(60, 9), 0);              // above, below, left and right of it
+  CHECK_EQ(red(60, 50), 0);
+  CHECK_EQ(red(9, 30), 0);
+  CHECK_EQ(red(110, 30), 0);
+  CHECK_EQ(red(60, 10), 255);           // its first and last rows
+  CHECK_EQ(red(60, 49), 255);
+  delete im;
+}
+
+TEST(toast_stays_in_place_when_the_window_resizes) {
+  N_Double_Window win(800, 400);
+  win.resizable(win);
+  win.end();
+  show(&win);
+  N_Toast *t = N_Toast::show(&win, "1 song deleted", "Undo", 0, 0, N_TOAST_INFO, 0);
+  int w = t->w(), h = t->h(), bottom = win.h() - t->y();
+  win.size(420, 300);
+  CHECK_EQ(t->w(), w);
+  CHECK_EQ(t->h(), h);
+  CHECK_EQ(t->x(), (420 - w) / 2);
+  CHECK_EQ(300 - t->y(), bottom);
+  N_Toast::dismiss();
+}

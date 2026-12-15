@@ -251,6 +251,26 @@ N_Color N_Icyus::mix(N_Color under, N_Color over, float amount) {
   return n_color_average(over, under, amount);
 }
 
+// The "dawn" gradient. Accent and signal are opposite colours, so blending
+// their red, green and blue goes through grey-brown. This walks round the
+// colour circle instead, on the side that passes the pinks, like a real dawn.
+N_Color n_icyus_dawn(N_Color c1, N_Color c2, double t) {
+  uchar r, g, b;
+  double l[2], c[2], h[2];
+  Ntk::get_color(c1, r, g, b); N_Icyus::lch((r << 16) | (g << 8) | b, l[0], c[0], h[0]);
+  Ntk::get_color(c2, r, g, b); N_Icyus::lch((r << 16) | (g << 8) | b, l[1], c[1], h[1]);
+  if (c[0] < 0.02 || c[1] < 0.02) return n_color_average(c2, c1, (float)t);   // greys have no hue
+  const double pink = 350;
+  double up = fmod(h[1] - h[0] + 720, 360), to_pink = fmod(pink - h[0] + 720, 360);
+  double turn = to_pink <= up ? up : up - 360;
+  if (up < 60) turn = up; else if (up > 300) turn = up - 360;                 // near: straight there
+  double hue = (h[0] + turn * t) * PI / 180, ch = c[0] + (c[1] - c[0]) * t;
+  double li = l[0] + (l[1] - l[0]) * t, rgb[3];
+  oklch_to_srgb(li, ch, hue * 180 / PI, rgb);
+  for (int i = 0; i < 20 && !in_gamut(rgb); i++) { ch *= 0.94; oklch_to_srgb(li, ch, hue * 180 / PI, rgb); }
+  return n_rgb_color((uchar)to_byte(rgb[0]), (uchar)to_byte(rgb[1]), (uchar)to_byte(rgb[2]));
+}
+
 // ------------------------------------------------------------------ environment
 
 static void parse_env() {
@@ -286,12 +306,12 @@ static void parse_env() {
 
 static const struct { N_Color index; Icyus_Role role; } live[] = {
   { NTK_BACKGROUND_COLOR,  ICYUS_SURFACE },
-  { NTK_BACKGROUND2_COLOR, ICYUS_SURFACE_CONTAINER_HIGHEST },
+  { NTK_BACKGROUND2_COLOR, ICYUS_SURFACE_CONTAINER_LOWEST },   // fields, lists
   { NTK_FOREGROUND_COLOR,  ICYUS_ON_SURFACE },
   { NTK_SELECTION_COLOR,   ICYUS_PRIMARY_CONTAINER },  // selected text, list rows
   { NTK_FREE_COLOR +  0,   ICYUS_PRIMARY },
   { NTK_FREE_COLOR +  1,   ICYUS_ON_PRIMARY },
-  { NTK_FREE_COLOR +  2,   ICYUS_PRIMARY_CONTAINER },
+  { NTK_FREE_COLOR +  2,   ICYUS_SURFACE_CONTAINER_LOW },
   { NTK_FREE_COLOR +  3,   ICYUS_ON_PRIMARY_CONTAINER },
   { NTK_FREE_COLOR +  4,   ICYUS_SECONDARY_CONTAINER },
   { NTK_FREE_COLOR +  5,   ICYUS_ON_SECONDARY_CONTAINER },
@@ -305,6 +325,8 @@ static const struct { N_Color index; Icyus_Role role; } live[] = {
   { NTK_FREE_COLOR + 13,   ICYUS_ON_SURFACE_VARIANT },
   { NTK_FREE_COLOR + 14,   ICYUS_OUTLINE },
   { NTK_FREE_COLOR + 15,   ICYUS_OUTLINE_VARIANT },
+  // The free entries are all used; this one is a nameless olive of the old map.
+  { (N_Color)11,           ICYUS_SURFACE_CONTAINER_HIGHEST },
 };
 static const int LIVE_COUNT = sizeof(live) / sizeof(live[0]);
 
@@ -333,7 +355,8 @@ N_Color N_Icyus::color(Icyus_Role role) {
       if (live[i].role == role) return live[i].index;
   if (live_ok && role == ICYUS_SURFACE) return NTK_BACKGROUND_COLOR;
   if (live_ok && role == ICYUS_ON_SURFACE) return NTK_FOREGROUND_COLOR;
-  if (live_ok && role == ICYUS_SURFACE_CONTAINER_HIGHEST) return NTK_BACKGROUND2_COLOR;
+  if (live_ok && role == ICYUS_SURFACE_CONTAINER_LOWEST) return NTK_BACKGROUND2_COLOR;
+  if (live_ok && role == ICYUS_PRIMARY_CONTAINER) return NTK_SELECTION_COLOR;
   return rgb(role);
 }
 
@@ -360,7 +383,7 @@ void N_Icyus::apply() {
   }
   // Ntk::background() also rebuilds the grey ramp that classic drawing uses
   set_rgb_bg(Ntk::background,  roles[ICYUS_SURFACE]);
-  set_rgb_bg(Ntk::background2, roles[ICYUS_SURFACE_CONTAINER_HIGHEST]);
+  set_rgb_bg(Ntk::background2, roles[ICYUS_SURFACE_CONTAINER_LOWEST]);
   set_rgb_bg(Ntk::foreground,  roles[ICYUS_ON_SURFACE]);
   for (int i = 3; i < LIVE_COUNT; i++) {
     unsigned v = roles[live[i].role];

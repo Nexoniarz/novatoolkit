@@ -64,6 +64,13 @@
 #include <errno.h>
 #include <math.h>
 
+// The text's own margin is made for thin box edges. Where the scheme's edge is
+// wider than that, the text moves in by the difference.
+static int text_dx(const N_Widget *o) {
+  int d = Ntk::box_dx(o->box() ? o->box() : NTK_DOWN_BOX) - 2;
+  return d > 0 ? d : 0;
+}
+
 #define MAX_COLUMNS     200
 
 //
@@ -260,9 +267,9 @@ void N_Help_View::hv_draw(const char *t, int x, int y, int entity_extra_length)
   if (selected_ && current_view_==this && current_pos_<selection_last_ && current_pos_>=selection_first_) {
     N_Color c = n_color();
     n_color(hv_selection_color_);
-    int w = (int)n_width(t);
+    int w = (int)(n_width(t) + 0.5);
     if (current_pos_+(int)strlen(t)<selection_last_)
-      w += (int)n_width(' ');
+      w += (int)(n_width(' ') + 0.5);
     n_rectf(x, y+n_descent()-n_height(), w, n_height());
     n_color(hv_selection_text_color_);
     n_draw(t, x, y);
@@ -271,7 +278,7 @@ void N_Help_View::hv_draw(const char *t, int x, int y, int entity_extra_length)
     n_draw(t, x, y);
   }
   if (draw_mode_) {
-    int w = (int)n_width(t);
+    int w = (int)(n_width(t) + 0.5);
     if (mouse_x_>=x && mouse_x_<x+w) {
       if (mouse_y_>=y-n_height()+n_descent()&&mouse_y_<=y+n_descent()) {
         int f = (int) current_pos_;
@@ -325,7 +332,7 @@ public:
 
   // string width of the entire buffer contents
   int width() {
-    return (int)n_width(c_str());
+    return (int)(n_width(c_str()) + 0.5);
   }
 
 #if (DEBUG_EDIT_BUFFER)
@@ -621,7 +628,7 @@ N_Help_View::draw()
             ww = buf.width();
 
             if (needspace && xx > block->x)
-              xx += (int)n_width(' ');
+              xx += (int)(n_width(' ') + 0.5);
 
             if ((xx + ww) > block->w)
             {
@@ -632,13 +639,13 @@ N_Help_View::draw()
               hh = 0;
             }
 
-            hv_draw(buf.c_str(), xx + x() - leftline_, yy + y(), entity_extra_length);
+            hv_draw(buf.c_str(), xx + x() + text_dx(this) - leftline_, yy + y(), entity_extra_length);
             buf.clear();
             entity_extra_length = 0;
             if (underline) {
-              xtra_ww = isspace((*ptr)&255)?(int)n_width(' '):0;
-              n_xyline(xx + x() - leftline_, yy + y() + 1,
-                        xx + x() - leftline_ + ww + xtra_ww);
+              xtra_ww = isspace((*ptr)&255)?(int)(n_width(' ') + 0.5):0;
+              n_xyline(xx + x() + text_dx(this) - leftline_, yy + y() + 1,
+                        xx + x() + text_dx(this) - leftline_ + ww + xtra_ww);
             }
             current_pos_ = (int) (ptr-value_);
 
@@ -654,9 +661,9 @@ N_Help_View::draw()
             {
               if (*ptr == '\n')
               {
-                hv_draw(buf.c_str(), xx + x() - leftline_, yy + y());
-                if (underline) n_xyline(xx + x() - leftline_, yy + y() + 1,
-                                         xx + x() - leftline_ + buf.width());
+                hv_draw(buf.c_str(), xx + x() + text_dx(this) - leftline_, yy + y());
+                if (underline) n_xyline(xx + x() + text_dx(this) - leftline_, yy + y() + 1,
+                                         xx + x() + text_dx(this) - leftline_ + buf.width());
                 buf.clear();
                 current_pos_ = (int) (ptr-value_);
                 if (line < 31)
@@ -683,11 +690,11 @@ N_Help_View::draw()
 
             if (buf.size() > 0)
             {
-              hv_draw(buf.c_str(), xx + x() - leftline_, yy + y());
+              hv_draw(buf.c_str(), xx + x() + text_dx(this) - leftline_, yy + y());
               ww = buf.width();
               buf.clear();
-              if (underline) n_xyline(xx + x() - leftline_, yy + y() + 1,
-                                       xx + x() - leftline_ + ww);
+              if (underline) n_xyline(xx + x() + text_dx(this) - leftline_, yy + y() + 1,
+                                       xx + x() + text_dx(this) - leftline_ + ww);
               xx += ww;
               current_pos_ = (int) (ptr-value_);
             }
@@ -792,12 +799,12 @@ N_Help_View::draw()
               if (block->ol) {
                 char buf[10];
                 snprintf(buf, sizeof(buf), "%d. ", block->ol_num);
-                hv_draw(buf, xx - (int)n_width(buf) + x() - leftline_, yy + y());
+                hv_draw(buf, xx - (int)(n_width(buf) + 0.5) + x() + text_dx(this) - leftline_, yy + y());
               }
               else {
                 // draw bullet (&bull;) Unicode: U+2022, UTF-8 (hex): e2 80 a2
                 unsigned char bullet[4] = { 0xe2, 0x80, 0xa2, 0x00 };
-                hv_draw((char *)bullet, xx - fsize + x() - leftline_, yy + y());
+                hv_draw((char *)bullet, xx - fsize + x() + text_dx(this) - leftline_, yy + y());
               }
             }
 
@@ -864,7 +871,7 @@ N_Help_View::draw()
             else
               pushfont(font = textfont_, fsize);
 
-            tx = block->x - 4 - leftline_;
+            tx = block->x - 4 + text_dx(this) - leftline_;
             ty = block->y - topline_ - fsize - 3;
             tw = block->w - block->x + 7;
             th = block->h + fsize - 5;
@@ -953,7 +960,7 @@ N_Help_View::draw()
             ww = width;
 
             if (needspace && xx > block->x)
-              xx += (int)n_width(' ');
+              xx += (int)(n_width(' ') + 0.5);
 
             if ((xx + ww) > block->w)
             {
@@ -966,7 +973,7 @@ N_Help_View::draw()
             }
 
             if (img) {
-              img->draw(xx + x() - leftline_,
+              img->draw(xx + x() + text_dx(this) - leftline_,
                         yy + y() - n_height() + n_descent() + 2);
             }
 
@@ -980,7 +987,7 @@ N_Help_View::draw()
         }
         else if (*ptr == '\n' && pre)
         {
-          hv_draw(buf.c_str(), xx + x() - leftline_, yy + y());
+          hv_draw(buf.c_str(), xx + x() + text_dx(this) - leftline_, yy + y());
           buf.clear();
 
           if (line < 31)
@@ -1046,7 +1053,7 @@ N_Help_View::draw()
         ww = buf.width();
 
         if (needspace && xx > block->x)
-          xx += (int)n_width(' ');
+          xx += (int)(n_width(' ') + 0.5);
 
         if ((xx + ww) > block->w)
         {
@@ -1060,9 +1067,9 @@ N_Help_View::draw()
 
       if (buf.size() > 0 && !head)
       {
-        hv_draw(buf.c_str(), xx + x() - leftline_, yy + y());
-        if (underline) n_xyline(xx + x() - leftline_, yy + y() + 1,
-                                 xx + x() - leftline_ + ww);
+        hv_draw(buf.c_str(), xx + x() + text_dx(this) - leftline_, yy + y());
+        if (underline) n_xyline(xx + x() + text_dx(this) - leftline_, yy + y() + 1,
+                                 xx + x() + text_dx(this) - leftline_ + ww);
         current_pos_ = (int) (ptr-value_);
       }
     }
@@ -1314,7 +1321,7 @@ void N_Help_View::format() {
           }
 
           if (needspace && xx > block->x)
-            ww += (int)n_width(' ');
+            ww += (int)(n_width(' ') + 0.5);
 
   //        printf("line = %d, xx = %d, ww = %d, block->x = %d, block->w = %d\n",
   //           line, xx, ww, block->x, block->w);
@@ -1361,7 +1368,7 @@ void N_Help_View::format() {
               hh       = fsize + 2;
             }
             else
-              xx += (int)n_width(' ');
+              xx += (int)(n_width(' ') + 0.5);
 
             if ((fsize + 2) > hh)
               hh = fsize + 2;
@@ -1879,7 +1886,7 @@ void N_Help_View::format() {
           }
 
           if (needspace && xx > block->x)
-            ww += (int)n_width(' ');
+            ww += (int)(n_width(' ') + 0.5);
 
           if ((xx + ww) > block->w)
           {
@@ -1923,7 +1930,7 @@ void N_Help_View::format() {
       {
         needspace = 1;
         if ( pre ) {
-          xx += (int)n_width(' ');
+          xx += (int)(n_width(' ') + 0.5);
         }
         ptr ++;
       }
@@ -1967,7 +1974,7 @@ void N_Help_View::format() {
       }
 
       if (needspace && xx > block->x)
-        ww += (int)n_width(' ');
+        ww += (int)(n_width(' ') + 0.5);
 
       if ((xx + ww) > block->w)
       {
@@ -2339,7 +2346,7 @@ N_Help_View::format_table(int        *table_width,     // O - Total table width
 
         width += iwidth;
         if (needspace)
-          width += (int)n_width(' ');
+          width += (int)(n_width(' ') + 0.5);
 
         if (width > max_width)
           max_width = width;
@@ -3149,7 +3156,7 @@ N_Help_View::handle(int event) // I - Event to handle
 {
   static N_Help_Link *linkp;   // currently clicked link
 
-  int xx = Ntk::event_x() - x() + leftline_;
+  int xx = Ntk::event_x() - x() - text_dx(this) + leftline_;
   int yy = Ntk::event_y() - y() + topline_;
 
   switch (event)

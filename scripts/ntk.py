@@ -6,6 +6,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +41,7 @@ def configure(build_type: str) -> None:
          "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
          "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
          "-DNTK_BUILD_EXAMPLES=ON",
+         "-DNTK_BUILD_UNIT_TESTS=ON",
          "-DNTK_BUILD_HTML_DOCS=OFF",
          "-DNTK_BUILD_PDF_DOCS=OFF"])
 
@@ -61,7 +64,8 @@ def cmd_build(args: list[str]) -> None:
     """Build NTK, its tools, demos and examples (--debug for a debug build)."""
     build_type = "Debug" if "--debug" in args else "RelWithDebInfo"
     cache = BUILD / "CMakeCache.txt"
-    if not cache.exists() or f"CMAKE_BUILD_TYPE:STRING={build_type}" not in cache.read_text():
+    if not cache.exists() or f"CMAKE_BUILD_TYPE:STRING={build_type}" not in cache.read_text() \
+            or "NTK_BUILD_UNIT_TESTS:BOOL=ON" not in cache.read_text():
         say(f"configuring ({build_type})")
         configure(build_type)
     jobs = os.environ.get("JOBS", str(os.cpu_count() or 4))
@@ -92,6 +96,92 @@ def cmd_run(args: list[str]) -> None:
     os.execv(exe, [str(exe), *args[1:]])
 
 
+def test_on_x11(exe: Path, args: list[str]) -> int:
+    if not shutil.which("xvfb-run"):
+        fail("xvfb-run is missing (it is in the Nix dev shell)")
+    env = {**os.environ, "NTK_BACKEND": "x11"}
+    env.pop("WAYLAND_DISPLAY", None)
+    return subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x900x24", str(exe), *args], env=env).returncode
+
+
+def test_on_wayland(exe: Path, args: list[str]) -> int:
+    if not shutil.which("weston"):
+        fail("weston is missing (it is in the Nix dev shell)")
+    with tempfile.TemporaryDirectory(prefix="ntk-test-") as run_dir:     # its own: no clash with the desktop
+        env = {**os.environ, "XDG_RUNTIME_DIR": run_dir, "WAYLAND_DISPLAY": "ntk-test", "NTK_BACKEND": "wayland"}
+        env.pop("DISPLAY", None)
+        server_env = {k: v for k, v in env.items() if k != "WAYLAND_DISPLAY"}
+        weston = subprocess.Popen(["weston", "--backend=headless", "--renderer=pixman", "--socket=ntk-test",
+                                   "--width=1280", "--height=900", "--idle-time=0"],
+                                  env=server_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                if (Path(run_dir) / "ntk-test").exists():
+                    break
+                time.sleep(0.05)
+            else:
+                fail("weston didn't start")
+            return subprocess.run([str(exe), *args], env=env).returncode
+        finally:
+            weston.terminate()
+            weston.wait()
+
+
+def cmd_test(args: list[str]) -> None:
+    """Run the automated tests, without a screen: ./ntk test [--x11|--wayland] [name...]"""
+    cmd_build([])
+    exe = BIN / "ntk-tests"
+    names = [a for a in args if not a.startswith("--")]
+    # the tests must not depend on this desktop's settings
+    os.environ.update(NTK_ICYUS_FOLLOW_SYSTEM="0", NTK_A11Y="0", NTK_REDUCED_MOTION="1")
+    bad = []
+    for flag, what, run_tests in (("--x11", "X11", test_on_x11), ("--wayland", "Wayland", test_on_wayland)):
+        if flag in args or not {"--x11", "--wayland"} & set(args):
+            say(f"testing on {what}")
+            if run_tests(exe, names):
+                bad.append(what)
+    if bad:
+        fail(f"tests failed on {' and '.join(bad)}")
+
+
+def cmd_windows(args: list[str]) -> None:
+    """Build for Windows with MinGW, into build/windows (--test: also run the tests in Wine)."""
+    if not shutil.which("nix"):
+        fail("this needs Nix: it brings the compiler for Windows")
+    if not (BIN / "fluid").exists():
+        cmd_build([])                               # fluid for Linux writes code during the build
+    out = BUILD / "windows"
+    jobs = os.environ.get("JOBS", str(os.cpu_count() or 4))
+    shell = ["nix", "develop", f"{ROOT}#windows", "-c"]
+    run([*shell, "cmake", "-S", str(ROOT), "-B", str(out), "-G", "Ninja",
+         "-DCMAKE_SYSTEM_NAME=Windows",
+         "-DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc",
+         "-DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++",
+         "-DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres",
+         "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+         "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+         "-DCMAKE_BUILD_TYPE=Release",
+         f"-DNTK_FLUID_HOST={BIN / 'fluid'}",
+         "-DCMAKE_EXE_LINKER_FLAGS=-static",         # programs that need no other DLLs
+         "-DNTK_BUILD_EXAMPLES=ON", "-DNTK_BUILD_UNIT_TESTS=ON"])
+    run([*shell, "cmake", "--build", str(out), "--parallel", jobs])
+    say("done. The programs are in build/windows/bin")
+    if "--test" not in args:
+        return
+    if not (shutil.which("wine") and shutil.which("xvfb-run")):
+        fail("the tests need wine and xvfb-run")
+    say("testing in Wine")
+    with tempfile.TemporaryDirectory(prefix="ntk-wine-") as prefix:      # not the user's own Windows
+        env = {**os.environ, "WINEPREFIX": prefix, "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml=",
+               "NTK_ICYUS_FOLLOW_SYSTEM": "0", "NTK_REDUCED_MOTION": "1"}
+        env.pop("WAYLAND_DISPLAY", None)
+        code = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x900x24", "wine",
+                               str(out / "bin" / "ntk-tests.exe")], env=env).returncode
+        subprocess.run(["wineserver", "-k"], env=env)    # this prefix's only
+    if code:
+        fail("tests failed in Wine")
+
+
 def cmd_fluid(args: list[str]) -> None:
     """Open FLUID, NTK's visual UI designer."""
     cmd_run(["fluid", *args])
@@ -117,6 +207,8 @@ def cmd_help(args: list[str]) -> None:
 COMMANDS = {
     "build": cmd_build,
     "run": cmd_run,
+    "test": cmd_test,
+    "windows": cmd_windows,
     "fluid": cmd_fluid,
     "clean": cmd_clean,
     "help": cmd_help,

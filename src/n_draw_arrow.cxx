@@ -23,6 +23,8 @@
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
 #include "n_oxy.h"
+#include "n_icyus.h"
+#include <NTK/N_Icyus.H>
 
 // Debug mode: if you design a widget or want to check its layout,
 // then enable one or both flags of DEBUG_ARROW (below) so you can
@@ -250,6 +252,11 @@ void n_draw_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
 
   if (Ntk::is_scheme("oxy")) {
     oxy_arrow(r, t, o, col);
+    return;
+  }
+
+  if (Ntk::is_scheme("icyus") && n_icyus_arrow(r, t, o, col)) {
+    n_color(saved_color);
     return;
   }
 

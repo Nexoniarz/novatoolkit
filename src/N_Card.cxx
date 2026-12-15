@@ -24,7 +24,7 @@ void N_Card::style(N_Card_Style s) {
   style_ = s;
   switch (s) {
     case N_CARD_OUTLINED: color(NTK_BACKGROUND_COLOR); break;
-    case N_CARD_INSET:    color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST)); break;
+    case N_CARD_INSET:    color(NTK_BACKGROUND2_COLOR); break;   // as fields and lists
     case N_CARD_FLOATING: color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGH)); break;
     default:              color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_LOW)); break;
   }
@@ -59,5 +59,5 @@ void N_Card::draw_shadow() {
   if (style_ != N_CARD_ELEVATED && style_ != N_CARD_FLOATING) return;
   double r = style_ == N_CARD_FLOATING ? ICYUS_SHAPE_XL : ICYUS_SHAPE_LG;
   if (r > h() / 2.0) r = h() / 2.0;
-  n_icyus_shadow(x(), y(), w(), h(), r, style_ == N_CARD_FLOATING ? 3 : 1, n_icyus_parent_bg(this));
+  n_icyus_shadow(x(), y(), w(), h(), r, style_ == N_CARD_FLOATING ? 3 : 1);
 }

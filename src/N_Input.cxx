@@ -231,7 +231,8 @@ int N_Input::kf_clear_eol() {
 //    If OPTION_ARROW_FOCUS is disabled, return 1 to prevent focus navigation.
 //
 int N_Input::kf_move_char_left() {
-  const char *before = n_utf8_previous_composed_char(value() + insert_position(), value());
+  int v = visual_step(-1, false);
+  const char *before = v >= 0 ? value() + v : n_utf8_previous_composed_char(value() + insert_position(), value());
   int i = shift_position(before - value()) + NORMAL_INPUT_MOVE;
   return Ntk::option(Ntk::OPTION_ARROW_FOCUS) ? i : 1;
 }
@@ -240,20 +241,23 @@ int N_Input::kf_move_char_left() {
 //    If OPTION_ARROW_FOCUS is disabled, return 1 to prevent focus navigation.
 //
 int N_Input::kf_move_char_right() {
-  const char *next = n_utf8_next_composed_char(value() + insert_position(), value() + size());
+  int v = visual_step(1, false);
+  const char *next = v >= 0 ? value() + v : n_utf8_next_composed_char(value() + insert_position(), value() + size());
   int i = shift_position(next - value()) + NORMAL_INPUT_MOVE;
   return Ntk::option(Ntk::OPTION_ARROW_FOCUS) ? i : 1;
 }
 
 // Move cursor word-left
 int N_Input::kf_move_word_left() {
-  shift_position(word_start(insert_position()));
+  int v = visual_step(-1, true);
+  shift_position(v >= 0 ? v : word_start(insert_position()));
   return 1;
 }
 
 // Move cursor word-right
 int N_Input::kf_move_word_right() {
-  shift_position(word_end(insert_position()));
+  int v = visual_step(1, true);
+  shift_position(v >= 0 ? v : word_end(insert_position()));
   return 1;
 }
 

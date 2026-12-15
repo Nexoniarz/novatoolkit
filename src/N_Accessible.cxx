@@ -8,7 +8,7 @@
 //
 // This is the platform-neutral half: roles, names, states, actions, values
 // and text, worked out from the widget classes. The platform bridges
-// (n_atspi.cxx for Linux/BSD) turn it into their protocol.
+// (n_atspi.cxx for Linux/BSD, n_uia.cxx for Windows) turn it into their protocol.
 //
 
 #include <NTK/N_Accessible.H>
@@ -44,6 +44,7 @@
 #include <NTK/N_Text_Editor.H>
 #include <NTK/N_Terminal.H>
 #include <NTK/N_Nav.H>
+#include <NTK/N_Data_View.H>
 #include <NTK/N_Card.H>
 #include <NTK/N_Badge.H>
 #include <NTK/N_Avatar.H>
@@ -146,6 +147,7 @@ N_Role N_Accessible::role(const N_Widget *cw) {
 
   // lists and containers
   if (dynamic_cast<N_Nav *>(w)) return N_ROLE_LIST;
+  if (dynamic_cast<N_Data_View *>(w)) return N_ROLE_LIST;
   if (dynamic_cast<N_Browser_ *>(w)) return N_ROLE_LIST;
   if (dynamic_cast<N_Tree *>(w)) return N_ROLE_TREE;
   if (dynamic_cast<N_Table *>(w)) return N_ROLE_TABLE;
@@ -437,6 +439,68 @@ int N_Accessible::caret(const N_Widget *cw) {
   return -1;
 }
 
+// ------------------------------------------------------------------ the tree, as the bridges show it
+
+static bool exposed(N_Widget *w) {
+  if (!w->visible()) return false;
+  if (N_Accessible::role(w) == N_ROLE_NONE) return false;
+  return true;
+}
+
+// Top-level windows are the app's children.
+int n_a11y_windows(N_Window **out, int max) {
+  int n = 0;
+  for (N_Window *win = Ntk::first_window(); win; win = Ntk::next_window(win)) {
+    if (win->parent() || win->override() || win->tooltip_window() || win->menu_window()) continue;
+    if (N_Accessible::role(win) == N_ROLE_NONE) continue;
+    if (n < max && out) out[n] = win;
+    n++;
+  }
+  return n;
+}
+
+// Children: shown children of a group; a hidden-role child hands its own up.
+int n_a11y_children(N_Widget *w, N_Widget **out, int max) {
+  if (!w) {
+    N_Window *wins[64];
+    int n = n_a11y_windows(wins, 64);
+    for (int i = 0; i < n && i < max; i++) if (out) out[i] = wins[i];
+    return n;
+  }
+  N_Group *g = w->as_group();
+  if (!g) return 0;
+  // composite widgets read as one thing: no children
+  N_Role r = N_Accessible::role(w);
+  if (r == N_ROLE_SPIN_BUTTON || r == N_ROLE_TEXT_AREA || r == N_ROLE_TERMINAL ||
+      r == N_ROLE_LIST || r == N_ROLE_TREE || r == N_ROLE_TABLE) return 0;
+  // a closed tab is still listed (it just shows nothing inside)
+  if (r == N_ROLE_TAB && !w->visible()) return 0;
+  bool all_tabs = (r == N_ROLE_TAB_LIST);
+  int n = 0;
+  for (int i = 0; i < g->children(); i++) {
+    N_Widget *c = g->child(i);
+    if (!c->visible() && !all_tabs) continue;
+    if (N_Accessible::role(c) == N_ROLE_NONE) {
+      if (c->as_group()) {                      // pass its children through
+        N_Widget *sub[256];
+        int m = n_a11y_children(c, sub, 256);
+        for (int k = 0; k < m; k++) { if (n < max && out) out[n] = sub[k]; n++; }
+      }
+      continue;
+    }
+    if (n < max && out) out[n] = c;
+    n++;
+  }
+  return n;
+}
+
+N_Widget *n_a11y_parent(N_Widget *w) {          // 0: the app
+  if (w->as_window() && !w->parent()) return 0;
+  N_Widget *p = w->parent();
+  while (p && !exposed(p) && p->parent()) p = p->parent();
+  return p;
+}
+
 // ------------------------------------------------------------------ bridge
 
 void N_Accessible::changed(N_Widget *w) { n_a11y_bridge_changed(w); }
@@ -448,6 +512,7 @@ bool N_Accessible::active() { return n_a11y_bridge_active(); }
 
 int N_Accessible::items(const N_Widget *w) {
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) return n->size();
+  if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->model() ? d->model()->rows() : 0;
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w)) return b->size();
   return 0;
 }
@@ -476,11 +541,23 @@ const char *N_Accessible::item_name(const N_Widget *w, int i) {
   }
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w))
     if (i >= 0 && i < b->size()) return clean_browser_line(b, b->text(i + 1));
+  if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) {
+    static std::string line;                  // the row's cells: "Report, 12 KB, Monday"
+    line.clear();
+    if (i >= 0 && i < items(w))
+      for (int c = 0; c < d->model()->columns(); c++) {
+        std::string t = d->model()->text(i, c);
+        if (!line.empty() && !t.empty()) line += ", ";
+        line += t;
+      }
+    return line.c_str();
+  }
   return "";
 }
 
 bool N_Accessible::item_selected(const N_Widget *w, int i) {
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) return n->value() == i;
+  if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->selected(i);
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w))
     return i >= 0 && i < b->size() && b->selected(i + 1);
   return false;
@@ -488,6 +565,7 @@ bool N_Accessible::item_selected(const N_Widget *w, int i) {
 
 int N_Accessible::current_item(const N_Widget *w) {
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) return n->value();
+  if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->value();
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w)) return b->value() - 1;
   return -1;
 }
@@ -496,6 +574,13 @@ bool N_Accessible::select_item(N_Widget *w, int i) {
   if (!w->active_r() || i < 0 || i >= items(w)) return false;
   if (N_Nav *n = dynamic_cast<N_Nav *>(w)) {
     if (n->value() != i) { n->value(i); n->do_callback(); }
+    return true;
+  }
+  if (N_Data_View *d = dynamic_cast<N_Data_View *>(w)) {
+    if (d->select_mode() == N_SELECT_NONE) return false;
+    d->value(i);
+    d->set_changed();
+    d->do_callback();
     return true;
   }
   if (N_Browser *b = dynamic_cast<N_Browser *>(w)) {
@@ -518,6 +603,7 @@ bool N_Accessible::item_box(const N_Widget *w, int i, int &X, int &Y, int &W, in
     n->item_box(i, X, Y, W, H);
     return true;
   }
+  if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->row_box(i, X, Y, W, H);
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w))
     return b->line_box(i + 1, X, Y, W, H);
   return false;

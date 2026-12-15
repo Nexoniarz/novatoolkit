@@ -23,6 +23,10 @@
 #include "../../../third_party/libdecor/build/n_libdecor.h"
 #include "xdg-shell-client-protocol.h"
 #include "gtk-shell-client-protocol.h"
+#if HAVE_EXT_BACKGROUND_EFFECT
+#include "ext-background-effect-client-protocol.h"
+#endif
+#include "ntk-kde-blur-client-protocol.h"
 #include <pango/pangocairo.h>
 #include <NTK/N_Overlay_Window.H>
 #include <NTK/N_Tooltip.H>
@@ -31,6 +35,7 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Menu_Button.H>
+#include "../../n_icyus.h"
 #include <string.h>
 #include <math.h> // for ceil()
 #include <sys/types.h> // for pid_t
@@ -65,6 +70,7 @@ N_Window *N_Wayland_Window_Driver::previous_floatingtitle = NULL;
 N_Wayland_Window_Driver::N_Wayland_Window_Driver(N_Window *win) : N_Window_Driver(win)
 {
   shape_data_ = NULL;
+  ext_blur_ = NULL;
   standard_cursor_ = NTK_CURSOR_DEFAULT;
   in_handle_configure = false;
   screen_num_ = -1;
@@ -485,6 +491,9 @@ void N_Wayland_Window_Driver::hide() {
       }
     }
     if (wld_win->custom_cursor) delete_cursor(wld_win->custom_cursor);
+#if HAVE_EXT_BACKGROUND_EFFECT
+    if (ext_blur_) { ext_background_effect_surface_v1_destroy(ext_blur_); ext_blur_ = NULL; }
+#endif
     if (wld_win->wl_surface) {
       N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
       destroy_surface_caution_pointer_focus(wld_win->wl_surface, scr_driver->seat);
@@ -1313,6 +1322,7 @@ bool N_Wayland_Window_Driver::process_menu_or_tooltip(struct wld_window *new_win
       N_Screen_Driver::transient_scale_parent) {
     target = N_Screen_Driver::transient_scale_parent;
   }
+  if (!target) target = N_Window_Driver::current_menu_button;
   if (!target) target = N_Window_Driver::menu_parent();
   if (!target) target = Ntk::belowmouse();
   if (!target) target = Ntk::first_window();
@@ -1329,6 +1339,9 @@ bool N_Wayland_Window_Driver::process_menu_or_tooltip(struct wld_window *new_win
   struct xdg_positioner *positioner = xdg_wm_base_create_positioner(scr_driver->xdg_wm_base);
   //xdg_positioner_get_version(positioner) <== gives 1 under Debian and Sway
   int popup_x, popup_y;
+  // right to left, what hangs from a button or a menu title has the same right edge
+  bool from_right = n_rtl && ((N_Window_Driver::current_menu_button && !N_Window_Driver::menu_leftorigin(pWindow)) ||
+                              (N_Window_Driver::menu_title(pWindow) && N_Window_Driver::menu_bartitle(pWindow)));
   if (N_Window_Driver::current_menu_button && !N_Window_Driver::menu_leftorigin(pWindow)) {
     int X, Y;
     N_Window_Driver::current_menu_button->top_window_offset(X, Y);
@@ -1365,8 +1378,8 @@ bool N_Wayland_Window_Driver::process_menu_or_tooltip(struct wld_window *new_win
     popup_y++;
   }
   xdg_positioner_set_size(positioner, pWindow->w() * f , pWindow->h() * f );
-  xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_BOTTOM_LEFT);
-  xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+  xdg_positioner_set_anchor(positioner, from_right ? XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT : XDG_POSITIONER_ANCHOR_BOTTOM_LEFT);
+  xdg_positioner_set_gravity(positioner, from_right ? XDG_POSITIONER_GRAVITY_BOTTOM_LEFT : XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
   // prevent menuwindow from expanding beyond display limits
   int constraint = 0;
   int top_menubar = pWindow->y() -
@@ -1410,6 +1423,65 @@ bool N_Wayland_Window_Driver::process_menu_or_tooltip(struct wld_window *new_win
 }
 
 
+// Rectangular NTK windows are opaque, unless they were made see-through.
+void N_Wayland_Window_Driver::set_opaque_region_of(struct wl_surface *surface) {
+  N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  if (shape() || translucent() || pWindow->top_window()->opacity() < 1) {
+    wl_surface_set_opaque_region(surface, NULL);
+    return;
+  }
+  struct wl_region *opaque = wl_compositor_create_region(scr_driver->wl_compositor);
+  wl_region_add(opaque, 0, 0, 1000000, 1000000);
+  wl_surface_set_opaque_region(surface, opaque);
+  wl_region_destroy(opaque);
+}
+
+// Both requests count with the next commit: redraw() brings it.
+void N_Wayland_Window_Driver::opacity_changed() {
+  for (N_X *x = N_X::first; x; x = x->next) {         // subwindows are surfaces of their own
+    if (x->w->top_window() != pWindow) continue;
+    struct wld_window *w = (struct wld_window *)x->xid;
+    if (w && w->wl_surface) driver(x->w)->set_opaque_region_of(w->wl_surface);
+    x->w->redraw();
+  }
+}
+
+void N_Wayland_Window_Driver::blur_behind_changed() {
+  struct wld_window *w = n_wl_xid(pWindow);
+  if (w && w->wl_surface) { blur_of(w->wl_surface); pWindow->redraw(); }
+}
+
+void N_Wayland_Window_Driver::blur_of(struct wl_surface *surface) {
+  N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  bool on = pWindow->blur_behind();
+  struct wl_region *all = wl_compositor_create_region(d->wl_compositor);
+  wl_region_add(all, 0, 0, 1000000, 1000000);
+#if HAVE_EXT_BACKGROUND_EFFECT
+  if (d->ext_blur) {
+    if (!ext_blur_) ext_blur_ = ext_background_effect_manager_v1_get_background_effect(d->ext_blur, surface);
+    ext_background_effect_surface_v1_set_blur_region(ext_blur_, on ? all : NULL);
+  } else
+#endif
+  if (d->kde_blur) {
+    if (on) {
+      struct org_kde_kwin_blur *b = org_kde_kwin_blur_manager_create(d->kde_blur, surface);
+      org_kde_kwin_blur_set_region(b, all);
+      org_kde_kwin_blur_commit(b);
+      org_kde_kwin_blur_release(b);
+    } else org_kde_kwin_blur_manager_unset(d->kde_blur, surface);
+  }
+  wl_region_destroy(all);
+}
+
+void N_Wayland_Window_Driver::clear_to_transparent() {
+  cairo_t *cr = ((N_Cairo_Graphics_Driver*)n_graphics_driver)->cr();
+  cairo_save(cr);
+  cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+  cairo_paint(cr);
+  cairo_restore(cr);
+}
+
+
 void N_Wayland_Window_Driver::makeWindow()
 {
   N_Group::current(0); // get rid of very common user bug: forgot end()
@@ -1432,12 +1504,8 @@ void N_Wayland_Window_Driver::makeWindow()
   //Ntk::warning("makeWindow:%p wayland-scale=%d user-scale=%.2f\n", pWindow, new_window->scale, Ntk::screen_scale(0));
   wl_surface_add_listener(new_window->wl_surface, &surface_listener, new_window);
 
-  if (!shape()) { // rectangular NTK windows are opaque
-    struct wl_region *opaque = wl_compositor_create_region(scr_driver->wl_compositor);
-    wl_region_add(opaque, 0, 0, 1000000, 1000000);
-    wl_surface_set_opaque_region(new_window->wl_surface, opaque);
-    wl_region_destroy(opaque);
-  }
+  set_opaque_region_of(new_window->wl_surface);
+  if (pWindow->blur_behind()) blur_of(new_window->wl_surface);
 
   if (pWindow->user_data() == &N_Screen_Driver::transient_scale_display &&
       Ntk::first_window()) {

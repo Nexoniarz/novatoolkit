@@ -51,6 +51,7 @@ void n_release_dc(HWND, HDC);
 void n_cleanup_dc_list(void);
 
 #include <config.h>
+#include <string>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
 #include "N_Window_Driver.H"
@@ -724,6 +725,40 @@ public:
   const char *GetValue() const { return (out); }
 };
 
+// in Ntk.cxx: see Ntk::copy_html()
+extern std::string n_clipboard_html, n_clipboard_html_next;
+extern std::string n_html_from(const char *data, size_t len);
+
+static UINT html_format() {
+  static UINT f = RegisterClipboardFormatA("HTML Format");
+  return f;
+}
+
+// Windows wants to know where things are in the text.
+static std::string windows_html(const std::string &html) {
+  const char *HEAD = "Version:0.9\r\nStartHTML:%010u\r\nEndHTML:%010u\r\nStartFragment:%010u\r\nEndFragment:%010u\r\n";
+  const std::string a = "<html><body>\r\n<!--StartFragment-->", b = "<!--EndFragment-->\r\n</body></html>";
+  char head[160];
+  unsigned h = (unsigned)snprintf(head, sizeof(head), HEAD, 0u, 0u, 0u, 0u);
+  unsigned start = h + (unsigned)a.size(), end = start + (unsigned)html.size();
+  snprintf(head, sizeof(head), HEAD, h, end + (unsigned)b.size(), start, end);
+  return head + a + html + b;
+}
+
+// The clipboard must be open. "" if there is none.
+static std::string html_from_clipboard() {
+  HANDLE h = GetClipboardData(html_format());
+  const char *p = h ? (const char *)GlobalLock(h) : 0;
+  if (!p) return "";
+  std::string s(p, strnlen(p, GlobalSize(h)));
+  GlobalUnlock(h);
+  size_t a = s.find("StartFragment:"), b = s.find("EndFragment:");
+  if (a == std::string::npos || b == std::string::npos) return "";
+  size_t from = strtoul(s.c_str() + a + 14, 0, 10), to = strtoul(s.c_str() + b + 12, 0, 10);
+  if (from >= to || to > s.size()) return "";
+  return n_html_from(s.data() + from, to - from);
+}
+
 void n_update_clipboard(void) {
   N_Window *w1 = Ntk::first_window();
   if (!w1)
@@ -745,6 +780,16 @@ void n_update_clipboard(void) {
 
   GlobalUnlock(hMem);
   SetClipboardData(CF_UNICODETEXT, hMem);
+
+  if (!n_clipboard_html.empty()) {
+    std::string html = windows_html(n_clipboard_html);
+    HGLOBAL mem = GlobalAlloc(GHND, html.size() + 1);
+    if (void *to = mem ? GlobalLock(mem) : 0) {
+      memcpy(to, html.c_str(), html.size() + 1);
+      GlobalUnlock(mem);
+      SetClipboardData(html_format(), mem);
+    }
+  }
 
   CloseClipboard();
 
@@ -774,12 +819,27 @@ void N_WinAPI_Screen_Driver::copy(const char *stuff, int len, int clipboard, con
   n_selection_buffer[clipboard][len] = 0; // needed for direct paste
   n_selection_length[clipboard] = len;
   n_i_own_selection[clipboard] = 1;
+  if (clipboard) n_clipboard_html = n_clipboard_html_next;
   if (clipboard)
     n_update_clipboard();
 }
 
 // Call this when a "paste" operation happens:
 void N_WinAPI_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *type) {
+  if (type == Ntk::clipboard_html) {
+    std::string html;
+    if (clipboard && n_i_own_selection[1]) html = n_clipboard_html;
+    else if (clipboard && OpenClipboard(NULL)) { html = html_from_clipboard(); CloseClipboard(); }
+    if (!html.empty()) {
+      Ntk::e_text = &html[0];
+      Ntk::e_length = (int)html.size();
+      Ntk::e_clipboard_type = Ntk::clipboard_html;
+      receiver.handle(NTK_PASTE);
+      Ntk::e_text = 0;
+      return;
+    }
+    type = Ntk::clipboard_plain_text;
+  }
   if (!clipboard || (n_i_own_selection[clipboard] && strcmp(type, Ntk::clipboard_plain_text) == 0)) {
     // We already have it, do it quickly without window server.
     // Notice that the text is clobbered if set_selection is
@@ -938,6 +998,8 @@ int N_WinAPI_Screen_Driver::clipboard_contains(const char *type) {
     retval = IsClipboardFormatAvailable(CF_UNICODETEXT);
   } else if (strcmp(type, Ntk::clipboard_image) == 0) {
     retval = IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_ENHMETAFILE);
+  } else if (strcmp(type, Ntk::clipboard_html) == 0) {
+    retval = IsClipboardFormatAvailable(html_format());
   }
   CloseClipboard();
   return retval;
@@ -1223,6 +1285,10 @@ static BOOL CALLBACK child_window_cb(HWND child_xid, LPARAM data) {
 }
 
 
+// in n_uia.cxx: screen readers
+extern bool n_uia_get_object(N_Window *win, WPARAM wp, LPARAM lp, LRESULT *result);
+extern void n_uia_window_gone(HWND hwnd);
+
 static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
   // Copy the message to n_msg so add_handler code can see it.
@@ -1240,8 +1306,16 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
   N_Window *window = n_find(hWnd);
   float scale = (window ? Ntk::screen_driver()->scale(N_Window_Driver::driver(window)->screen_num()) : 1);
 
+  if (uMsg == WM_DESTROY) n_uia_window_gone(hWnd);
+
   if (window) {
     switch (uMsg) {
+
+      case WM_GETOBJECT: {
+        LRESULT r;
+        if (n_uia_get_object(window, wParam, lParam, &r)) return r;
+        break;
+      }
 
       case WM_DPICHANGED: { // 0x02E0, after display re-scaling and followed by WM_DISPLAYCHANGE
         if (is_dpi_aware) {
@@ -2758,6 +2832,7 @@ int N_WinAPI_Window_Driver::set_cursor(const N_RGB_Image *image, int hotx, int h
 void N_WinAPI_Window_Driver::show() {
   if (!shown()) {
     makeWindow();
+    if (pWindow->opacity() < 1 && shown()) opacity_changed();
   } else {
     // Once again, we would lose the capture if we activated the window.
     N_X *i = N_X::flx(pWindow);

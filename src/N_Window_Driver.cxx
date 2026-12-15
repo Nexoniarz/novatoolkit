@@ -31,7 +31,7 @@
 
 extern void n_throw_focus(N_Widget *o);
 
-N_Menu_Button *N_Window_Driver::current_menu_button = NULL;
+N_Widget *N_Window_Driver::current_menu_button = NULL;
 
 /**
  Create a new Window Driver.

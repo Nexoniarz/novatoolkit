@@ -189,13 +189,15 @@ N_Window *N_Window_Driver::menu_parent(int *display_height) {
 
 static menuwindow *to_menuwindow(N_Window *win) {
   if (!N_Window_Driver::driver(win)->popup_window() || !win->menu_window()) return NULL;
-  return ((window_with_items*)win)->as_menuwindow();
+  window_with_items *i = dynamic_cast<window_with_items*>(win);   // 0: a popover
+  return i ? i->as_menuwindow() : NULL;
 }
 
 /** Returns whether win is from class menutitle */
 bool N_Window_Driver::to_menutitle(N_Window *win) {
   if (!N_Window_Driver::driver(win)->popup_window() || !win->menu_window()) return false;
-  return !((window_with_items*)win)->as_menuwindow();
+  window_with_items *i = dynamic_cast<window_with_items*>(win);
+  return i && !i->as_menuwindow();
 }
 
 /** Accessor to the "origin" member variable of class menuwindow.
@@ -280,6 +282,9 @@ int N_Menu_Item::measure(int* hp, const N_Menu_* m) const {
   return w;
 }
 
+// Space beside the texts in a menu window.
+static int menu_pad() { return N_Icyus::active() ? 8 : 0; }
+
 /** Draws the menu item in bounding box x,y,w,h, optionally selects the item. */
 void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
                         int selected) const {
@@ -302,7 +307,8 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
       n_icyus_rrect_fill(x, y + 2, w, h - 4, (h - 4) / 2.0, r);
     else {
       int ls = Ntk::menu_linespacing();
-      n_icyus_rrect_fill(x + 3, y - (ls - 2) / 2, w - 6, h + ls - 2, ICYUS_SHAPE_SM, r);
+      int pad = menu_pad();
+      n_icyus_rrect_fill(x - pad + 3, y - (ls - 2) / 2, w + 2 * pad - 6, h + ls - 2, ICYUS_SHAPE_SM - 3, r);
     }
     if (selected == 2) { x += 3; w -= 8; }
   } else if (selected) {
@@ -323,9 +329,10 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
     if (W > 18) W = 18;
     int d = (h - W) / 2;
     N_Color bg = N_Icyus::color(ICYUS_SURFACE_CONTAINER);
-    if (flags & NTK_MENU_RADIO) n_icyus_draw_radio(x + 6, y + d, W, value() ? 1 : 0, active(), bg);
-    else                        n_icyus_draw_check(x + 6, y + d, W, value() ? 1 : 0, active(), bg);
-    x += W + 10;
+    int bx = n_rtl ? x + w - 6 - W : x + 6;
+    if (flags & NTK_MENU_RADIO) n_icyus_draw_radio(bx, y + d, W, value() ? 1 : 0, active(), bg);
+    else                        n_icyus_draw_check(bx, y + d, W, value() ? 1 : 0, active(), bg);
+    if (!n_rtl) x += W + 10;
     w -= W + 10;
   } else if (flags & (NTK_MENU_TOGGLE|NTK_MENU_RADIO)) {
     int d = (h - NTK_NORMAL_SIZE + 1) / 2;
@@ -358,7 +365,7 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
   }
 
   if (!n_draw_shortcut) n_draw_shortcut = 1;
-  l.draw(x+3, y, w>6 ? w-6 : 0, h, NTK_ALIGN_LEFT);
+  l.draw(x+3, y, w>6 ? w-6 : 0, h, flags & (NTK_MENU_TOGGLE|NTK_MENU_RADIO) && !N_Icyus::active() ? NTK_ALIGN_LEFT : n_rtl_align(NTK_ALIGN_LEFT));
   n_draw_shortcut = 0;
 }
 
@@ -454,9 +461,13 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
   shortcutWidth = hotKeysw;
   if (selected >= 0 && !Wp) X -= W/2;
   int BW = Ntk::box_dx(box());
-  W += hotKeysw+hotModsw+2*BW+7;
+  W += hotKeysw+hotModsw+2*BW+7+2*menu_pad();
   if (Wp > W) W = Wp;
   if (Wtitle > W) W = Wtitle;
+  if (n_rtl) {                          // it hangs from its right edge
+    if (t && menubar_title) X = tx + Wtitle - W;
+    else if (Wp || selected < 0) X += Wp - W;
+  }
 
   if (X < scr_x) X = scr_x;
   // this change improves popup submenu positioning at right screen edge,
@@ -555,11 +566,13 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
 
   if (eraseit && n != selected) {
     n_push_clip(xx+1, yy-(Ntk::menu_linespacing()-2)/2, ww-2, hh+(Ntk::menu_linespacing()-2));
-    if (N_Icyus::active()) n_rectf(0, 0, w(), h(), color());
+    if (N_Icyus::active()) n_icyus_popup_box(this, color());
     else draw_box(box(), 0, 0, w(), h(), button ? button->color() : color());
     n_pop_clip();
   }
 
+  int pad = menu_pad();                 // the row's highlight goes over it
+  xx += pad; ww -= 2 * pad;
   m->draw(xx, yy, ww, hh, button, n==selected);
 
   // the shortcuts and arrows assume n_color() was left set by draw():
@@ -572,7 +585,8 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
     int y1 = yy + (hh-sz)/2 + 1;    // top border
 
     // draw an arrow whose style depends on the active scheme
-    n_draw_arrow(N_Rect(x1, y1, sz, sz), NTK_ARROW_SINGLE, NTK_ORIENT_RIGHT, n_color());
+    n_draw_arrow(N_Rect(n_rtl ? xx + 2 : x1, y1, sz, sz), NTK_ARROW_SINGLE,
+                 n_rtl ? NTK_ORIENT_LEFT : NTK_ORIENT_RIGHT, n_color());
 
   } else if (m->shortcut_) {
     N_Font f = m->labelsize_ || m->labelfont_ ? (N_Font)m->labelfont_ :
@@ -580,7 +594,9 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
     n_font(f, m->labelsize_ ? m->labelsize_ :
                    button ? button->textsize() : NTK_NORMAL_SIZE);
     const char *k, *s = n_shortcut_label(m->shortcut_, &k);
-    if (n_utf_nb_char((const unsigned char*)k, (int) strlen(k))<=4) {
+    if (n_rtl) {
+      n_draw(s, xx+4, yy, ww-4, hh, NTK_ALIGN_LEFT);
+    } else if (n_utf_nb_char((const unsigned char*)k, (int) strlen(k))<=4) {
       // right-align the modifiers and left-align the key
       char *buf = (char*)malloc(k-s+1);
       memcpy(buf, s, k-s); buf[k-s] = 0;
@@ -617,9 +633,7 @@ void menuwindow::draw() {
                   button ? button->color() : color());
     }
     if (N_Icyus::active()) {          // flat container with a rim
-      n_rectf(0, 0, w(), h(), color());
-      n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
-      n_rect(0, 0, w(), h());
+      n_icyus_popup_box(this, color());
     } else
     n_draw_box(box(), 0, 0, w(), h(), button ? button->color() : color());
     if (menu) {
@@ -648,6 +662,7 @@ int menuwindow::find_selected(int mx, int my) {
   if (my < 0 || my >= h()) return -1;
   if (!itemheight) { // menubar
     int xx = 3; int n = 0;
+    if (n_rtl) mx = w() - 1 - mx;
     const N_Menu_Item* m = menu->first();
     for (; ; m = m->next(), n++) {
       if (!m->text) return -1;
@@ -667,6 +682,7 @@ int menuwindow::titlex(int n) {
   const N_Menu_Item* m;
   int xx = 3;
   for (m=menu->first(); n--; m = m->next()) xx += m->measure(0, button) + 16;
+  if (n_rtl) return w() - xx - m->measure(0, button) - 12;   // where its title window starts
   return xx;
 }
 
@@ -842,9 +858,11 @@ int menuwindow::handle_part2(int e, int ret) {
 
 int menuwindow::handle_part1(int e) {
   menustate &pp = *p;
+  int k = Ntk::event_key();
+  if (n_rtl && (k == NTK_Left || k == NTK_Right)) k = NTK_Left + NTK_Right - k;
   switch (e) {
   case NTK_KEYBOARD:
-    switch (Ntk::event_key()) {
+    switch (k) {
     case NTK_BackSpace:
     BACKTAB:
       backward(pp.menu_number);
@@ -1133,7 +1151,7 @@ const N_Menu_Item* N_Menu_Item::pulldown(
         nY = cw.y() + cw.h();
         initial_item = 0;
       } else {
-        nX = cw.x() + cw.w();
+        nX = n_rtl ? cw.x() : cw.x() + cw.w();
         nY = cw.y() + pp.item_number * cw.itemheight;
         title = 0;
       }

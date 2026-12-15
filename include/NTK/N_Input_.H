@@ -163,6 +163,13 @@ class NTK_EXPORT N_Input_ : public N_Widget {
 
   /* Calculates the width in pixels of part of a text buffer. */
   double expandpos(const char*, const char*, const char*, int*) const;
+  int expandindex(const char*, const char*) const;
+
+  /* Lines with right-to-left text. */
+  bool line_is_rtl(const char *p) const;
+  class N_Line_Layout *line_layout(const char *p, const char *buf) const;
+  double line_shift(const char *p, const char *buf) const;
+  const char *line_find(const char *p, const char *e, const char *buf, double x) const;
 
   /* Mark a range of characters for update. */
   void minimal_update(int, int);
@@ -177,6 +184,10 @@ class NTK_EXPORT N_Input_ : public N_Widget {
   void setfont() const;
 
 protected:
+
+  /* Where the cursor goes if it moves one character to the left (-1) or right (1)
+    on the screen, or a word; -1 if the line only runs left to right. */
+  int visual_step(int dir, bool word) const;
 
   /* Find the start of a word. */
   int word_start(int i) const;

@@ -193,6 +193,14 @@ void N_Wayland_Graphics_Driver::buffer_commit(struct wld_window *window, cairo_r
            window->buffer->draw_buffer.data_size);
     wl_surface_damage_buffer(window->wl_surface, 0, 0, 1000000, 1000000);
   }
+  float o = (float)window->n_win->top_window()->opacity();
+  if (o < 1) {                            // N_Window::opacity(): colours are premultiplied
+    if (r) memcpy(window->buffer->data, window->buffer->draw_buffer.buffer, window->buffer->draw_buffer.data_size);
+    uchar *p = (uchar*)window->buffer->data, *end = p + window->buffer->draw_buffer.data_size;
+    unsigned k = (unsigned)(o * 256);
+    for (; p < end; p++) *p = (uchar)(*p * k >> 8);
+    wl_surface_damage_buffer(window->wl_surface, 0, 0, 1000000, 1000000);
+  }
   window->buffer->in_use = true;
   wl_surface_attach(window->wl_surface, window->buffer->wl_buffer, 0, 0);
   wl_surface_set_buffer_scale( window->wl_surface,

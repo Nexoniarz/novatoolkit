@@ -189,6 +189,10 @@ public:
   void XDestroyRegion(N_Region r) NTK_OVERRIDE;
   void add_rectangle_to_region(N_Region r, int X, int Y, int W, int H) NTK_OVERRIDE;
   char can_do_alpha_blending() NTK_OVERRIDE;
+  class N_Line_Layout *line_layout(const char *, int, const struct N_Line_Run *, int, bool, double) NTK_OVERRIDE;
+  double alpha_;
+  bool alpha(double a) NTK_OVERRIDE { alpha_ = a < 0 ? 0 : a > 1 ? 1 : a; color(color()); return true; }
+  double alpha() NTK_OVERRIDE { return alpha_; }
   float override_scale() NTK_OVERRIDE;
   void restore_scale(float) NTK_OVERRIDE;
   void antialias(int state) NTK_OVERRIDE;

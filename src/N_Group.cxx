@@ -21,6 +21,7 @@
 // handling is designed so windows themselves work correctly.
 
 #include <NTK/N_Group.H>
+#include "n_icyus.h"
 #include "N_Window_Driver.H"
 #include <NTK/N_Rect.H>
 #include <NTK/n_draw.H>
@@ -989,7 +990,7 @@ void N_Group::draw_outside_label(const N_Widget& widget) const {
   // skip any labels that are inside the widget:
   if (!(widget.align()&15) || (widget.align() & NTK_ALIGN_INSIDE)) return;
   // invent a box that is outside the widget:
-  N_Align a = widget.align();
+  N_Align a = n_rtl_align(widget.align());
   int X = widget.x();
   int Y = widget.y();
   int W = widget.w();

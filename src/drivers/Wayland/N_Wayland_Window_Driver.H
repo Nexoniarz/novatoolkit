@@ -84,6 +84,14 @@ public:
   void decorated_win_size(int &w, int &h);
   void shape_bitmap_(N_Image* b);
   void shape_alpha_(N_Image* img, int offset) NTK_OVERRIDE;
+  bool translucent() NTK_OVERRIDE { return wants_translucency() && !pWindow->as_gl_window(); }
+  void translucency_changed() NTK_OVERRIDE { opacity_changed(); }
+  void opacity_changed() NTK_OVERRIDE;
+  void blur_behind_changed() NTK_OVERRIDE;
+  void clear_to_transparent() NTK_OVERRIDE;
+  void set_opaque_region_of(struct wl_surface *);
+  void blur_of(struct wl_surface *);
+  struct ext_background_effect_surface_v1 *ext_blur_;
   NTK_EXPORT int wld_scale(); // used by class N_Wayland_Gl_Window_Driver
   cairo_rectangle_int_t *subRect() { return subRect_; } // getter
   void subRect(cairo_rectangle_int_t *r); // setter

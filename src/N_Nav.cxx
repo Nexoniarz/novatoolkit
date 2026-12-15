@@ -80,18 +80,19 @@ void N_Nav::draw() {
       // the indicator grows from 15% to full width (Icyus: it never slides)
       double t = N_Motion::value(const_cast<N_Nav *>(this), 0, 1, N_MOTION_DEFAULT);
       double ww = W * (0.15 + 0.85 * t);
-      n_icyus_rrect4_fill(X, Y, ww, H, r, r + (ICYUS_SHAPE_DRIFT - r) * (t > 1 ? 1 : t), r, r,
+      double sharp = r + (ICYUS_SHAPE_DRIFT - r) * (t > 1 ? 1 : t);
+      n_icyus_rrect4_fill(n_rtl ? X + W - ww : X, Y, ww, H, n_rtl ? sharp : r, n_rtl ? r : sharp, r, r,
                           N_Icyus::color(ICYUS_SECONDARY_CONTAINER));
     }
     if (i == hover_ && active_r()) {
       N_Color under = cur ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : color();
-      n_icyus_rrect4_fill(X, Y, W, H, r, cur ? ICYUS_SHAPE_DRIFT : r, r, r,
+      n_icyus_rrect4_fill(X, Y, W, H, cur && n_rtl ? ICYUS_SHAPE_DRIFT : r, cur && !n_rtl ? ICYUS_SHAPE_DRIFT : r, r, r,
                           N_Icyus::mix(under, NTK_FOREGROUND_COLOR, ICYUS_STATE_HOVER));
     }
     N_Color tc = cur ? N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER) : labelcolor();
     n_color(active_r() ? tc : n_inactive(tc));
     n_font(cur ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
-    n_draw(items_[i], X + ICYUS_SPACE_4, Y, W - 2 * ICYUS_SPACE_4, H, NTK_ALIGN_LEFT | NTK_ALIGN_CLIP);
+    n_draw(items_[i], X + ICYUS_SPACE_4, Y, W - 2 * ICYUS_SPACE_4, H, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
     if (cur && Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
       n_icyus_rrect_line(X - 2, Y - 2, W + 4, H + 4, r + 2, N_Icyus::color(ICYUS_SIGNAL), 2);
   }

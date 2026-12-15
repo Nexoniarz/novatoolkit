@@ -50,9 +50,12 @@ void N_Toast::layout_() {
   int maxw = owner_->w() - 2 * MARGIN;
   if (W > maxw) W = maxw;
   int H = HEIGHT + 2 * SHADOW;
-  resize((owner_->w() - W) / 2, owner_->h() - H - MARGIN + SHADOW, W, H);
+  N_Window::resize((owner_->w() - W) / 2, owner_->h() - H - MARGIN + SHADOW, W, H);
   action_x_ = action_ ? W - SHADOW - ICYUS_SPACE_2 - aw : W;
 }
+
+// The window around it changed size: a toast isn't scaled, it finds its place again.
+void N_Toast::resize(int, int, int, int) { layout_(); redraw(); }
 
 void N_Toast::draw() {
   // the area around the toast holds its shadow, on the window's colour
@@ -63,7 +66,7 @@ void N_Toast::draw() {
   double t = N_Motion::value(this, 0, 1, N_MOTION_DEFAULT);
   double s = 0.85 + 0.15 * t;
   double gw = W * s, gh = H * s, gx = X + (W - gw) / 2, gy = Y + (H - gh) / 2;
-  n_icyus_shadow((int)gx, (int)gy, (int)gw, (int)gh, ICYUS_SHAPE_MD, 2, bg);
+  n_icyus_shadow((int)gx, (int)gy, (int)gw, (int)gh, ICYUS_SHAPE_MD, 2);
   N_Color fill = kind_ == N_TOAST_ERROR ? N_Icyus::color(ICYUS_ERROR) : N_Icyus::rgb(ICYUS_INVERSE_SURFACE);
   N_Color text = kind_ == N_TOAST_ERROR ? N_Icyus::color(ICYUS_ON_ERROR) : N_Icyus::rgb(ICYUS_INVERSE_ON_SURFACE);
   N_Color act  = kind_ == N_TOAST_ERROR ? N_Icyus::color(ICYUS_ON_ERROR) : N_Icyus::rgb(ICYUS_INVERSE_PRIMARY);

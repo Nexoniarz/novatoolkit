@@ -51,6 +51,7 @@ N_X11_Window_Driver::N_X11_Window_Driver(N_Window *win)
   screen_num_ = -1;
 #endif
 #if NTK_USE_CAIRO
+  translucent_ = false;
   xlib_cairo_ = NULL;
 #endif
 }
@@ -160,12 +161,62 @@ void N_X11_Window_Driver::flush_double()
   flush_double(0);
 }
 
+#if NTK_USE_CAIRO
+// Windows with an alpha channel need a visual with 32 bits, and somebody who
+// puts them together: a compositing manager owns the selection _NET_WM_CM_Sn.
+static Colormap argb_colormap;
+
+static bool composited() {
+  char name[24];
+  snprintf(name, sizeof(name), "_NET_WM_CM_S%d", n_screen);
+  return XGetSelectionOwner(n_display, XInternAtom(n_display, name, False)) != None;
+}
+
+static XVisualInfo *argb_visual() {
+  static XVisualInfo info;
+  static int found = -1;
+  if (found < 0) {
+    found = XMatchVisualInfo(n_display, n_screen, 32, TrueColor, &info) != 0;
+    if (found) argb_colormap = XCreateColormap(n_display, RootWindow(n_display, n_screen), info.visual, AllocNone);
+  }
+  return found ? &info : 0;
+}
+
+static Visual *window_visual(N_Window *w) {
+  return w->translucent() ? argb_visual()->visual : n_visual->visual;
+}
+
+void N_X11_Window_Driver::translucency_changed() {    // needs another visual, so another window
+  if (pWindow->parent()) return;
+  destroy_double_buffer();
+  int X = pWindow->x(), Y = pWindow->y();
+  pWindow->hide();
+  pWindow->position(X, Y);
+  pWindow->show();
+}
+
+void N_X11_Window_Driver::clear_to_transparent() {
+  cairo_t *cr = ((N_Cairo_Graphics_Driver*)n_graphics_driver)->cr();
+  cairo_save(cr);
+  cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+  cairo_paint(cr);
+  cairo_restore(cr);
+}
+#endif
+
 void N_X11_Window_Driver::flush_double(int erase_overlay)
 {
   pWindow->make_current(); // make sure n_gc is non-zero
   N_X *i = N_X::flx(pWindow);
   if (!other_xid) {
+#if NTK_USE_CAIRO
+    XVisualInfo *usual = n_visual;
+    if (translucent_) n_visual = argb_visual();       // the buffer is made like the window
     other_xid = new N_Image_Surface(w(), h(), 1);
+    n_visual = usual;
+#else
+    other_xid = new N_Image_Surface(w(), h(), 1);
+#endif
     pWindow->clear_damage(NTK_DAMAGE_ALL);
   }
 #if NTK_USE_CAIRO
@@ -186,6 +237,17 @@ void N_X11_Window_Driver::flush_double(int erase_overlay)
   if (erase_overlay) n_clip_region(0);
   int X = 0, Y = 0, W = w(), H = h();
   if (use_clip_box) n_clip_box(0, 0, w(), h(), X, Y, W, H);
+#if NTK_USE_CAIRO
+  if (other_xid && translucent_) {                    // the usual GC is for another depth
+    static GC gc = XCreateGC(n_display, i->xid, 0, 0);
+    XSetGraphicsExposures(n_display, gc, False);
+    cairo_surface_flush(cairo_get_target(cairo_));
+    float s = n_graphics_driver->scale();
+    XCopyArea(n_display, (Pixmap)other_xid->offscreen(), i->xid, gc,
+              int(X*s), int(Y*s), int(W*s), int(H*s), int(X*s), int(Y*s));
+    return;
+  }
+#endif
   if (other_xid) n_copy_offscreen(X, Y, W, H, other_xid->offscreen(), X, Y);
 }
 
@@ -200,7 +262,7 @@ void N_X11_Window_Driver::flush_overlay()
 #if NTK_USE_CAIRO
     float scale = n_graphics_driver->scale();
     int W = pWindow->w() * scale, H = pWindow->h() * scale;
-    cairo_surface_t *s = cairo_xlib_surface_create(n_display, N_X::flx(pWindow)->xid, n_visual->visual, W, H);
+    cairo_surface_t *s = cairo_xlib_surface_create(n_display, N_X::flx(pWindow)->xid, window_visual(pWindow), W, H);
     cairo_t *overlay_cairo = cairo_create(s);
     cairo_surface_destroy(s);
     cairo_save(overlay_cairo);
@@ -410,7 +472,7 @@ void N_X11_Window_Driver::make_current() {
   float scale = Ntk::screen_scale(screen_num()); // get the screen scaling factor
   if (!xlib_cairo_) {
     int W = pWindow->w() * scale, H = pWindow->h() * scale;
-    cairo_surface_t *s = cairo_xlib_surface_create(n_display, n_window, n_visual->visual, W, H);
+    cairo_surface_t *s = cairo_xlib_surface_create(n_display, n_window, window_visual(pWindow), W, H);
     xlib_cairo_ = cairo_create(s);
     cairo_surface_destroy(s);
     cairo_save(xlib_cairo_);
@@ -546,7 +608,36 @@ int N_X11_Window_Driver::scroll(int src_x, int src_y, int src_w, int src_h, int 
 
 void N_X11_Window_Driver::makeWindow()
 {
+#if NTK_USE_CAIRO
+  translucent_ = false;
+  if (wants_translucency() && !pWindow->as_gl_window() && composited()) {
+    if (pWindow->parent()) translucent_ = false;      // only the desktop blends windows
+    else if (XVisualInfo *v = argb_visual()) {
+      translucent_ = true;
+      N_X::make_xid(pWindow, v, argb_colormap);
+    }
+  }
+  if (!translucent_)
+#endif
   N_X::make_xid(pWindow, n_visual, n_colormap);
+  if (!N_X::flx(pWindow)) return;
+  if (pWindow->opacity() < 1) opacity_changed();
+  if (pWindow->blur_behind()) blur_behind_changed();
+}
+
+void N_X11_Window_Driver::opacity_changed() {
+  if (pWindow->parent()) return;
+  static Atom a = XInternAtom(n_display, "_NET_WM_WINDOW_OPACITY", False);
+  unsigned long v = (unsigned long)(pWindow->opacity() * 0xffffffffu);
+  if (pWindow->opacity() >= 1) XDeleteProperty(n_display, n_xid(pWindow), a);
+  else XChangeProperty(n_display, n_xid(pWindow), a, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&v, 1);
+}
+
+void N_X11_Window_Driver::blur_behind_changed() {
+  // KWin; others ignore it. An empty list means all of the window.
+  static Atom a = XInternAtom(n_display, "_KDE_NET_WM_BLUR_BEHIND_REGION", False);
+  if (pWindow->blur_behind()) XChangeProperty(n_display, n_xid(pWindow), a, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)"", 0);
+  else XDeleteProperty(n_display, n_xid(pWindow), a);
 }
 
 const N_Image* N_X11_Window_Driver::shape() {

@@ -1187,6 +1187,18 @@ inline char n_can_do_alpha_blending() {
   return N_Graphics_Driver::default_driver().can_do_alpha_blending();
 }
 
+/** Makes what is drawn from now on see-through: 0 invisible, 1 solid. It counts for
+  lines, shapes and text, not for images. Set it back to 1 when done:
+  \code
+  n_alpha(0.5);
+  n_rectf(x(), y(), w(), h(), NTK_BLUE);
+  n_alpha(1);
+  \endcode
+  \returns false where the platform can't (Windows, macOS); drawing is then solid. */
+inline bool n_alpha(double a) { return n_graphics_driver->alpha(a); }
+/** The value set with n_alpha(double). */
+inline double n_alpha() { return n_graphics_driver->alpha(); }
+
 NTK_EXPORT uchar *n_read_image(uchar *p, int X, int Y, int W, int H, int alpha = 0);
 NTK_EXPORT N_RGB_Image *n_capture_window(N_Window *win, int x, int y, int w, int h);
 

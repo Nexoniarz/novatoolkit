@@ -52,7 +52,7 @@ static void mode_cb(N_Widget *w, void *) {
 }
 
 static void accent_cb(N_Widget *, void *rgb) {
-  N_Icyus::accent((unsigned)(unsigned long)rgb);
+  N_Icyus::accent((unsigned)(n_uintptr_t)rgb);
 }
 
 static void slider_cb(N_Widget *w, void *progress) {

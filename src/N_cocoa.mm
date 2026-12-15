@@ -3940,6 +3940,7 @@ static N_RGB_Image* get_image_from_clipboard(N_Widget *receiver)
 
 // Call this when a "paste" operation happens:
 void N_Cocoa_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *type) {
+  if (type == Ntk::clipboard_html) type = Ntk::clipboard_plain_text;   // not supported
   if (type[0] == 0) type = Ntk::clipboard_plain_text;
   if (clipboard) {
     Ntk::e_clipboard_type = "";

@@ -16,6 +16,7 @@
 //
 
 #include <NTK/N_Flex.H>
+#include "n_icyus.h"
 #include <stdlib.h>       // malloc, free, ...
 
 /**
@@ -260,6 +261,14 @@ void N_Flex::layout() {
         if (--rem == 0) sp--;
       }
       yp += c->h() + gap_;
+    }
+  }
+
+  if (hori && n_rtl) { // the first child is the rightmost
+    int both = x() + dx + margin_left_ + x() + dx + w() - dw - margin_right_;
+    for (int i = 0; i < nc; i++) {
+      N_Widget *c = child(i);
+      if (c->visible()) c->resize(both - c->x() - c->w(), c->y(), c->w(), c->h());
     }
   }
 

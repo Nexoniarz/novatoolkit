@@ -55,6 +55,7 @@ set(CPPFILES
   N_File_Input.cxx
   N_Flex.cxx
   N_Graphics_Driver.cxx
+  N_Glass.cxx
   N_Grid.cxx
   N_Group.cxx
   N_Help_View.cxx
@@ -171,6 +172,7 @@ set(CPPFILES
   N_Notify.cxx
   n_icon_theme.cxx
   n_atspi.cxx
+  n_uia.cxx
   N_Avatar.cxx
   N_Badge.cxx
   N_Card.cxx
@@ -178,8 +180,20 @@ set(CPPFILES
   N_Nav.cxx
   N_Search_Input.cxx
   N_Toast.cxx
+  N_Action.cxx
+  N_Undo_Stack.cxx
+  N_Command_Palette.cxx
+  N_Data_View.cxx
+  N_Calendar.cxx
+  N_Language.cxx
+  N_Popover.cxx
+  N_Rich_Editor.cxx
+  N_Model.cxx
+  N_Split_View.cxx
+  N_Task.cxx
   n_gtk.cxx
   n_labeltype.cxx
+  n_line_layout.cxx
   n_open_uri.cxx
   n_oval_box.cxx
   n_overlay.cxx
@@ -715,7 +729,7 @@ if(NTK_USE_X11)
 endif(NTK_USE_X11)
 
 if(WIN32)
-  list(APPEND OPTIONAL_LIBS comctl32 ws2_32)
+  list(APPEND OPTIONAL_LIBS comctl32 ws2_32 oleaut32)
   if(USE_GDIPLUS)
     list(APPEND OPTIONAL_LIBS gdiplus)
   endif()
@@ -828,6 +842,32 @@ if(UNIX AND NTK_BACKEND_WAYLAND)
   )
   list(APPEND STATIC_FILES "gtk-shell-protocol.c")
   list(APPEND SHARED_FILES "gtk-shell-protocol.c")
+
+  set(WAYLAND_BLUR_USERS drivers/Wayland/N_Wayland_Window_Driver.cxx drivers/Wayland/N_Wayland_Screen_Driver.cxx)
+  # blur behind windows: the common protocol, if wayland-protocols has it, and KWin's
+  set(INFILE ${PROTOCOLS}/staging/ext-background-effect/ext-background-effect-v1.xml)
+  if(EXISTS ${INFILE})
+    set_property(SOURCE ${WAYLAND_BLUR_USERS} APPEND PROPERTY COMPILE_DEFINITIONS HAVE_EXT_BACKGROUND_EFFECT=1)
+    add_custom_command(
+      OUTPUT ext-background-effect-protocol.c ext-background-effect-client-protocol.h
+      COMMAND wayland-scanner private-code  ${INFILE} ext-background-effect-protocol.c
+      COMMAND wayland-scanner client-header ${INFILE} ext-background-effect-client-protocol.h
+      DEPENDS ${INFILE}
+      VERBATIM
+    )
+    list(APPEND STATIC_FILES "ext-background-effect-protocol.c")
+    list(APPEND SHARED_FILES "ext-background-effect-protocol.c")
+  endif()
+  set(INFILE ${CMAKE_CURRENT_SOURCE_DIR}/drivers/Wayland/protocols/ntk-kde-blur.xml)
+  add_custom_command(
+    OUTPUT ntk-kde-blur-protocol.c ntk-kde-blur-client-protocol.h
+    COMMAND wayland-scanner private-code  ${INFILE} ntk-kde-blur-protocol.c
+    COMMAND wayland-scanner client-header ${INFILE} ntk-kde-blur-client-protocol.h
+    DEPENDS ${INFILE}
+    VERBATIM
+  )
+  list(APPEND STATIC_FILES "ntk-kde-blur-protocol.c")
+  list(APPEND SHARED_FILES "ntk-kde-blur-protocol.c")
 
   set(INFILE ${PROTOCOLS}/unstable/text-input/text-input-unstable-v3.xml)
   n_check_required_file(STOP_REQUIRED ${INFILE})

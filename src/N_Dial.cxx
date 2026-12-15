@@ -21,7 +21,42 @@
 #include <NTK/n_draw.H>
 #include <stdlib.h>
 #include <NTK/math.h>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
+
+// Icyus: a round face inside a ring that fills with the accent, and a mark
+// that points at the value. NTK counts a dial's angles clockwise from the bottom.
+static void icyus_dial(N_Dial *o, int X, int Y, int W, int H, double a1, double a2, double angle) {
+  int d = W < H ? W : H;
+  double cx = X + W / 2.0, cy = Y + H / 2.0;
+  N_Color on = N_Icyus::color(ICYUS_PRIMARY), off = N_Icyus::color(ICYUS_SECONDARY_CONTAINER);
+  N_Color face = N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST);
+  if (o->selection_color() != NTK_INACTIVE_COLOR) on = o->selection_color();
+  if (!o->active_r()) { on = n_inactive(on); off = n_inactive(off); face = n_inactive(face); }
+  n_rectf(X, Y, W, H, n_icyus_parent_bg(o));
+  int t = d / 12; if (t < 2) t = 2; if (t > 8) t = 8;          // the ring
+  double r = (d - t) / 2.0 - 0.5;
+  n_line_style(NTK_SOLID | NTK_CAP_ROUND, t);
+  n_color(off);
+  n_begin_line(); n_arc(cx - 0.5, cy - 0.5, r, 270 - a1, 270 - a2); n_end_line();
+  if (fabs(angle - a1) > 0.5) {
+    n_color(on);
+    n_begin_line(); n_arc(cx - 0.5, cy - 0.5, r, 270 - a1, 270 - angle); n_end_line();
+  }
+  n_line_style(0);
+  double f = d / 2.0 - t * 2.2;
+  if (f < 4) return;
+  n_icyus_circle_fill(cx, cy, f, face);
+  double s = -sin(angle * M_PI / 180), c = cos(angle * M_PI / 180), from = o->type() == NTK_LINE_DIAL ? 0.15 : 0.5;
+  n_color(on);
+  n_line_style(NTK_SOLID | NTK_CAP_ROUND, t > 3 ? 3 : 2);
+  n_begin_line();
+  n_vertex(cx - 0.5 + s * f * from, cy - 0.5 + c * f * from);
+  n_vertex(cx - 0.5 + s * f * 0.8, cy - 0.5 + c * f * 0.8);
+  n_end_line();
+  n_line_style(0);
+}
 
 // All angles are measured with 0 to the right and counter-clockwise
 /**
@@ -29,6 +64,11 @@
   \param[in] X, Y, W, H position and size
 */
 void N_Dial::draw(int X, int Y, int W, int H) {
+  if (Ntk::is_scheme("icyus") && box() == NTK_OVAL_BOX) {
+    double range = maximum() - minimum();
+    icyus_dial(this, X, Y, W, H, a1, a2, range ? (a2 - a1) * (value() - minimum()) / range + a1 : a1);
+    return;
+  }
   if (damage()&NTK_DAMAGE_ALL) draw_box(box(), X, Y, W, H, color());
   X += Ntk::box_dx(box());
   Y += Ntk::box_dy(box());

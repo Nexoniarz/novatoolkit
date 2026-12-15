@@ -40,6 +40,10 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include "text-input-client-protocol.h"
 #include "gtk-shell-client-protocol.h"
+#if HAVE_EXT_BACKGROUND_EFFECT
+#include "ext-background-effect-client-protocol.h"
+#endif
+#include "ntk-kde-blur-client-protocol.h"
 #include <assert.h>
 #include <sys/mman.h>
 #include <poll.h>
@@ -1197,6 +1201,10 @@ static struct wl_output_listener output_listener = {
 // Notice: adding use of unstable protocol "XDG output" would allow NTK to be notified
 // in real time of changes to the relative location of multiple displays;
 // with the present code, that information is received at startup only.
+#if HAVE_EXT_BACKGROUND_EFFECT
+static void blur_capabilities(void *, struct ext_background_effect_manager_v1 *, uint32_t) {}
+#endif
+
 static void registry_handle_global(void *user_data, struct wl_registry *wl_registry,
            uint32_t id, const char *interface, uint32_t version) {
 //fprintf(stderr, "interface=%s version=%u\n", interface, version);
@@ -1318,6 +1326,17 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
       wl_list_insert(&(scr_driver->outputs), &output->link);
       scr_driver->screen_count_set(1);
     }
+#if HAVE_EXT_BACKGROUND_EFFECT
+  } else if (strcmp(interface, ext_background_effect_manager_v1_interface.name) == 0) {
+    static const struct ext_background_effect_manager_v1_listener listener = { blur_capabilities };
+    struct ext_background_effect_manager_v1 *m = (struct ext_background_effect_manager_v1 *)
+      wl_registry_bind(wl_registry, id, &ext_background_effect_manager_v1_interface, 1);
+    ext_background_effect_manager_v1_add_listener(m, &listener, NULL);
+    scr_driver->ext_blur = m;
+#endif
+  } else if (strcmp(interface, org_kde_kwin_blur_manager_interface.name) == 0) {
+    scr_driver->kde_blur = (struct org_kde_kwin_blur_manager *)
+      wl_registry_bind(wl_registry, id, &org_kde_kwin_blur_manager_interface, 1);
   } else if (strcmp(interface, zwp_text_input_manager_v3_interface.name) == 0) {
     scr_driver->text_input_base = (struct zwp_text_input_manager_v3 *)
       wl_registry_bind(wl_registry, id, &zwp_text_input_manager_v3_interface, 1);
@@ -1389,6 +1408,8 @@ N_Wayland_Screen_Driver::N_Wayland_Screen_Driver() : N_Unix_Screen_Driver() {
   libdecor_context = NULL;
   seat = NULL;
   text_input_base = NULL;
+  ext_blur = NULL;
+  kde_blur = NULL;
   reset_cursor();
   wl_registry = NULL;
 }

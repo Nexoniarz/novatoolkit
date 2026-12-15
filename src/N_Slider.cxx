@@ -25,6 +25,7 @@
 #include <math.h>
 #include "flstring.h"
 #include <NTK/N_Group.H>
+#include <NTK/N_Scrollbar.H>
 #include "n_icyus.h"
 
 
@@ -98,6 +99,11 @@ int N_Slider::scrollvalue(int pos, int size, int first, int total) {
 // position on the widget itself covers a wider range than 0-1,
 // actually it ranges from 0 to 1/(1-size).
 
+// Right to left, horizontal sliders start at the right. Scrollbars don't turn.
+static bool mirrored(const N_Slider *s) {
+  return n_rtl && (s->type() & NTK_HORIZONTAL) && !dynamic_cast<const N_Scrollbar *>(s);
+}
+
 void N_Slider::draw_bg(int X, int Y, int W, int H) {
   n_push_clip(X, Y, W, H);
   draw_box();
@@ -136,8 +142,9 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     xx = int(val*(ww-S)+.5);
   }
   int xsl, ysl, wsl, hsl;
+  bool flip = mirrored(this);
   if (horizontal()) {
-    xsl = X+xx;
+    xsl = flip ? X+W-xx-S : X+xx;
     wsl = S;
     ysl = Y;
     hsl = H;
@@ -156,7 +163,7 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     N_Color bg = n_icyus_parent_bg(this);
     n_rectf(x(), y(), w(), h(), bg);
     int fill = (type() == NTK_HOR_FILL_SLIDER || type() == NTK_VERT_FILL_SLIDER);
-    n_icyus_draw_slider(X, Y, W, H, val, horizontal(), active_r(), minimum() > maximum(), fill);
+    n_icyus_draw_slider(X, Y, W, H, flip ? 1 - val : val, horizontal(), active_r(), (minimum() > maximum()) != flip, fill);
     draw_label(X, Y, W, H);
     if (Ntk::focus() == this) draw_focus();
     return;
@@ -254,6 +261,7 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
 
     int ww = (horizontal() ? W : H);
     int mx = (horizontal() ? Ntk::event_x()-X : Ntk::event_y()-Y);
+    if (mirrored(this)) mx = W - mx;
     int S;
     static int offcenter;
 
@@ -310,7 +318,9 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
     return 1;
   case NTK_KEYBOARD:
     { N_Widget_Tracker wp(this);
-      switch (Ntk::event_key()) {
+      int k = Ntk::event_key();
+      if (mirrored(this) && (k == NTK_Left || k == NTK_Right)) k = NTK_Left + NTK_Right - k;
+      switch (k) {
         case NTK_Up:
           if (horizontal()) return 0;
           handle_push();

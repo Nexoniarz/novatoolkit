@@ -18,6 +18,8 @@
   Implementation of the member functions of class Ntk.
 */
 
+#include <string>
+#include <NTK/n_utf8.h>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
 #include "N_Screen_Driver.H"
@@ -85,6 +87,7 @@ N_Window       *Ntk::modal_;       // topmost modal() window
 #endif // NTK_DOXYGEN
 
 char const * const Ntk::clipboard_plain_text = "text/plain";
+char const * const Ntk::clipboard_html = "text/html";
 char const * const Ntk::clipboard_image = "image";
 
 
@@ -810,6 +813,8 @@ void Ntk::redraw() {
   it should instead call Ntk::awake() to get the main thread to process the
   event queue.
 */
+void (*n_glass_prepare)(N_Window *) = 0;  // set by N_Glass: redraws what is under it
+
 void Ntk::flush() {
   if (damage()) {
     damage_ = 0;
@@ -818,6 +823,7 @@ void Ntk::flush() {
       if (N_Window_Driver::driver(wi)->wait_for_expose_value) {damage_ = 1; continue;}
       if (!wi->visible_r()) continue;
       if (wi->damage()) {
+        if (n_glass_prepare) n_glass_prepare(wi);
         N_Window_Driver::driver(wi)->flush();
         wi->clear_damage();
       }
@@ -1046,7 +1052,8 @@ N_Widget* n_oldfocus; // kludge for N_Group...
 */
 void Ntk::focus(N_Widget *o)
 {
-  if (grab()) return; // don't do anything while grab is on
+  // While a window holds the grab, the focus moves only inside it (N_Popover).
+  if (grab() && !(o && o != grab() && grab()->contains(o))) return;
 
   // request an on-screen keyboard on touch screen devices if needed
   N_Widget *prevFocus = Ntk::focus();
@@ -2212,6 +2219,36 @@ const char * n_filename_name(const char *name) {
 
 void Ntk::copy(const char *stuff, int len, int clipboard, const char *type) {
   Ntk::screen_driver()->copy(stuff, len, clipboard, type);
+}
+
+// The HTML for what is on the clipboard, if it is ours; and what the next copy() puts there.
+std::string n_clipboard_html, n_clipboard_html_next;
+
+void Ntk::copy_html(const char *html, const char *plain) {
+  n_clipboard_html_next = html ? html : "";
+  Ntk::copy(plain ? plain : "", plain ? (int)strlen(plain) : 0, 1);
+  n_clipboard_html_next.clear();
+}
+
+// HTML from another program, as UTF-8 with plain line ends. Some send UTF-16.
+std::string n_html_from(const char *data, size_t len) {
+  const unsigned char *d = (const unsigned char *)data;
+  std::string s;
+  if (len >= 2 && ((d[0] == 0xff && d[1] == 0xfe) || (d[0] == 0xfe && d[1] == 0xff))) {
+    int low = d[0] == 0xff ? 0 : 1;
+    for (size_t i = 2; i + 1 < len; i += 2) {
+      unsigned u = d[i + low] | (d[i + 1 - low] << 8);
+      if (u >= 0xd800 && u < 0xdc00 && i + 3 < len) {
+        unsigned v = d[i + 2 + low] | (d[i + 3 - low] << 8);
+        if (v >= 0xdc00 && v < 0xe000) { u = 0x10000 + ((u - 0xd800) << 10) + (v - 0xdc00); i += 2; }
+      }
+      char b[8];
+      if (u) s.append(b, n_utf8encode(u, b));
+    }
+  } else s.assign(data, len);
+  std::string out;
+  for (size_t i = 0; i < s.size(); i++) if (s[i] && s[i] != '\r') out += s[i];
+  return out;
 }
 
 int Ntk::clipboard_contains(const char *type)

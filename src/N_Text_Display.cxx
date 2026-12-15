@@ -24,6 +24,10 @@
 #include "flstring.h"
 #include <limits.h>
 #include <ctype.h>
+#include "n_line_layout.h"
+#include <NTK/N_Image.H>
+#include <vector>
+#include <string.h>
 #include <string.h>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
@@ -52,6 +56,9 @@
 
 // Text area margins.  Left & right margins should be at least 3 so that
 // there is some room for the overhanging parts of the cursor!
+// While a line with right-to-left text is drawn, draw_string() shows parts of it.
+static N_Line_Layout *bidi_draw = 0;
+static double bidi_x = 0;
 #define TOP_MARGIN 1
 #define BOTTOM_MARGIN 1
 #define LEFT_MARGIN 3
@@ -147,6 +154,7 @@ N_Text_Display::N_Text_Display(int X, int Y, int W, int H, const char* l)
   mUnfinishedHighlightCB = 0;
   mHighlightCBArg = 0;
   mMaxsize = 0;
+  mMinHeight = mDrawH = mDrawBelow = mDrawX = 0;
   mSuppressResync = 0;
   mNLinesDeleted = 0;
   mModifyingTabDistance = 0;    // XXX: UNUSED
@@ -371,10 +379,14 @@ void N_Text_Display::buffer( N_Text_Buffer *buf ) {
    of the display and remove our callback from it */
   if ( buf == mBuffer) return;
   if ( mBuffer != 0 ) {
-    // we must provide a copy of the buffer that we are deleting!
-    char *deletedText = mBuffer->text();
-    buffer_modified_cb( 0, 0, mBuffer->length(), 0, deletedText, this );
-    free(deletedText);
+    // Start from nothing. (Reporting the whole text as deleted, while it is still
+    // there, gave line starts outside of it.)
+    for (int i = 0; i < mNVisibleLines; i++) mLineStarts[i] = i ? -1 : 0;
+    mFirstChar = mLastChar = mCursorPos = 0;
+    mTopLineNum = mAbsTopLineNum = 1;
+    mCursorToHint = NO_HINT;
+    mCursorPreferredXPos = -1;
+    mSuppressResync = 0;
     mNBufferLines = 0;
     mBuffer->remove_modify_callback( buffer_modified_cb, this );
     mBuffer->remove_predelete_callback( buffer_predelete_cb, this );
@@ -548,7 +560,7 @@ void N_Text_Display::recalc_display() {
   // force _first_ calculation in loop (STR #3412)
   int oldTAWidth = -1; // was: text_area.w (before STR #3412)
 
-  if (mContinuousWrap && !mWrapMarginPix) {
+  if (mContinuousWrap && !mWrapMarginPix && !mMinHeight) {
 
     int nvlines = (text_area.h + mMaxsize - 1) / mMaxsize;
     int nlines = buffer()->count_lines(0,buffer()->length());
@@ -588,7 +600,8 @@ void N_Text_Display::recalc_display() {
 
     /* reallocate and update the line starts array, which may have changed
      size and / or contents.  */
-    int nvlines = (text_area.h + mMaxsize - 1) / mMaxsize;
+    int least = mMinHeight ? mMinHeight : mMaxsize;
+    int nvlines = (text_area.h + least - 1) / least;
     if (nvlines < 1) nvlines = 1;
     if (mNVisibleLines != nvlines) {
       mNVisibleLines = nvlines;
@@ -605,7 +618,7 @@ void N_Text_Display::recalc_display() {
       /* Decide if the vertical scrollbar needs to be visible */
       if (!mVScrollBar->visible() &&
           scrollbar_align() & (NTK_ALIGN_LEFT|NTK_ALIGN_RIGHT) &&
-          mNBufferLines >= mNVisibleLines - ((mContinuousWrap && mWrapMarginPix) ? 0 : 1))
+          mNBufferLines >= scroll_lines() - ((mContinuousWrap && mWrapMarginPix) ? 0 : 1))
       {
         mVScrollBar->set_visible();
         text_area.w -= scrollsize;
@@ -702,10 +715,13 @@ void N_Text_Display::recalc_display() {
     scroll_(mTopLineNumHint, mHorizOffsetHint);
 
   // everything will fit in the viewport
-  if ((mNBufferLines+1 < mNVisibleLines) || (mBuffer == NULL) || (mBuffer->length() == 0)) {
+  if ((mNBufferLines+1 < scroll_lines()) || (mBuffer == NULL) || (mBuffer->length() == 0)) {
     scroll_(1, mHorizOffset);
   /* if empty lines become visible, there may be an opportunity to
    display more text by scrolling down */
+  } else if (mMinHeight) {
+    int last = mNBufferLines + 3 - scroll_lines();
+    if (mTopLineNum > last) scroll_(last, mHorizOffset);
   } else {
     while (   mNVisibleLines>=2
            && (mLineStarts[mNVisibleLines-2]==-1)
@@ -736,18 +752,109 @@ void N_Text_Display::recalc_display() {
 }
 
 
+// ------------------------------------------------------------------ line heights
+// Usually all lines are mMaxsize high. If they differ (mMinHeight > 0), they are
+// measured when needed: only those in view count.
+
+int N_Text_Display::line_height(int, int, int &below) const { below = 0; return mMaxsize ? mMaxsize : textsize_; }
+N_Image *N_Text_Display::style_image(int) const { return 0; }
+bool N_Text_Display::line_wraps(int) const { return true; }
+const std::vector<N_Text_Display::Piece> *N_Text_Display::line_pieces(int) const { return 0; }
+
+int N_Text_Display::piece_of(const std::vector<Piece> &p, int pos) {
+  int i = (int)p.size() - 1;
+  while (i > 0 && p[i].start > pos) i--;
+  return i;
+}
+
+// The one under a point, or the closest: first the column, then the line in it.
+int N_Text_Display::piece_near(const std::vector<Piece> &p, int x, int y) {
+  int col = 0;
+  for (int i = 1; i < (int)p.size(); i++)
+    if (p[i].x != p[col].x && x >= (p[i].x + p[col].x + p[col].w) / 2) col = i;
+  int at = col;
+  for (int i = col + 1; i < (int)p.size() && p[i].x == p[col].x; i++) if (y >= p[i].y) at = i;
+  return at;
+}
+
+// The position at x (from the line's left side) in a piece.
+int N_Text_Display::piece_find(const std::vector<Piece> &p, int i, int x, int mode) const {
+  if (p[i].start == p[i].end) return p[i].start;
+  if (x < p[i].x) return p[i].start;
+  if (mode != FIND_INDEX_FROM_ZERO) x += text_area.x - mHorizOffset;
+  int pos = handle_vline(mode, p[i].start, p[i].end - p[i].start, 0, 0, 0, 0, 0, x - p[i].x);
+  if (pos >= p[i].end && i + 1 < (int)p.size() && p[i + 1].start == p[i].end)
+    pos = mBuffer->prev_char(p[i].end);         // the end is where the next line starts
+  return pos;
+}
+
+double N_Text_Display::tab_stop(int, double x) const {
+  double tab = col_to_x(mBuffer->tab_distance());
+  return (int(x / tab) + 1) * tab;
+}
+
+int N_Text_Display::vline_height(int line, int *below) const {
+  int unused;
+  if (!below) below = &unused;
+  *below = 0;
+  if (!mMinHeight) return mMaxsize ? mMaxsize : textsize_;
+  int start = line >= 0 && line < mNVisibleLines ? mLineStarts[line] : -1;
+  if (start < 0) return mMinHeight;
+  return line_height(start, start + vline_length(line), *below);
+}
+
+// Where a line starts, below the top of the text area.
+int N_Text_Display::vline_top(int line) const {
+  if (!mMinHeight) return line * (mMaxsize ? mMaxsize : textsize_);
+  int y = 0;
+  for (int i = 0; i < line; i++) y += vline_height(i);
+  return y;
+}
+
+// The line at a height in the window; -1: above all.
+int N_Text_Display::y_to_vline(int Y) const {
+  Y -= text_area.y;
+  if (Y < 0) return -1;
+  if (!mMinHeight) return Y / (mMaxsize ? mMaxsize : textsize_);
+  int i = 0;
+  for (; i < mNVisibleLines; i++) if ((Y -= vline_height(i)) < 0) break;
+  return i;
+}
+
+// How many lines fit completely, from the top one. At least one.
+int N_Text_Display::full_lines() const {
+  if (!mMinHeight) return max(1, mNVisibleLines - 1);
+  int y = 0, i = 0;
+  while (i < mNVisibleLines && (y += vline_height(i)) <= text_area.h) i++;
+  return max(1, i);
+}
+
+// Like mNVisibleLines, but counted at the end of the text: how far it can be scrolled
+// so that the last line is in view.
+int N_Text_Display::scroll_lines() const {
+  if (!mMinHeight || !mBuffer) return mNVisibleLines;
+  int n = 0, y = 0, below;
+  for (int end = mBuffer->length(), start = line_start(end); ; start = line_start(mBuffer->prev_char_clipped(start))) {
+    y += line_height(start, line_end(start, true), below);
+    if (y > text_area.h) break;
+    n++;
+    if (start <= 0) return mNVisibleLines + 2;             // all of it fits
+  }
+  return max(1, n) + 1;
+}
+
+
 /**
  \brief Refresh a rectangle of the text display.
  \param left, top are in coordinates of the text drawing window.
  \param width, height size in pixels
  */
 void N_Text_Display::draw_text( int left, int top, int width, int height ) {
-  int fontHeight, firstLine, lastLine, line;
+  int firstLine, lastLine, line;
 
   /* find the line number range of the display */
-  fontHeight = mMaxsize ? mMaxsize : textsize_;
-  firstLine = ( top - text_area.y - fontHeight + 1 ) / fontHeight;
-  lastLine = ( top + height - text_area.y ) / fontHeight + 1;
+  firstLine = max( 0, y_to_vline( top ) );
+  lastLine = y_to_vline( top + height ) + 1;
 
   n_push_clip( left, top, width, height );
 
@@ -1100,7 +1207,7 @@ void N_Text_Display::overstrike(const char* text) {
 int N_Text_Display::position_to_xy( int pos, int* X, int* Y ) const {
   IS_UTF8_ALIGNED2(buffer(), pos)
 
-  int lineStartPos, fontHeight;
+  int lineStartPos;
   int visLineNum;
   /* If position is not displayed, return false */
   if ((pos < mFirstChar) ||
@@ -1114,8 +1221,7 @@ int N_Text_Display::position_to_xy( int pos, int* X, int* Y ) const {
     return (*X=*Y=0); // make sure X & Y are set when it is out of view
   }
 
-  fontHeight = mMaxsize;
-  *Y = text_area.y + visLineNum * fontHeight;
+  *Y = text_area.y + vline_top( visLineNum );
 
   /* Get the text, length, and buffer position of the line. If the position
    is beyond the end of the buffer and should be at the first position on
@@ -1125,7 +1231,14 @@ int N_Text_Display::position_to_xy( int pos, int* X, int* Y ) const {
     *X = text_area.x - mHorizOffset;
     return 1;
   }
-  *X = text_area.x + handle_vline(GET_WIDTH, lineStartPos, pos-lineStartPos, 0, 0, 0, 0, 0, 0) - mHorizOffset;
+  if (const std::vector<Piece> *pieces = line_pieces(lineStartPos)) {
+    const Piece &p = (*pieces)[piece_of(*pieces, pos)];
+    int x = pos > p.start ? handle_vline(GET_WIDTH, p.start, pos - p.start, 0, 0, 0, 0, 0, 0) : 0;
+    *X = text_area.x - mHorizOffset + p.x + min(x, p.w);
+    *Y += p.y;
+    return 1;
+  }
+  *X = text_area.x + cursor_x(lineStartPos, pos) - mHorizOffset;
   return 1;
 }
 
@@ -1264,6 +1377,17 @@ void N_Text_Display::display_insert() {
 
   if (insert_position() < mFirstChar) {
     topLine -= count_lines(insert_position(), mFirstChar, false);
+  } else if (mMinHeight) {
+    int line;
+    if (!position_to_line(insert_position(), &line) || line >= mNVisibleLines - 1) {
+      scroll_(topLine + count_lines(mFirstChar, insert_position(), true), hOffset);
+      topLine = mTopLineNum;
+    }
+    if (position_to_line(insert_position(), &line)) {
+      int first = 0, end = vline_top(line + 1);       // as few lines up as needed
+      while (first < line && end - vline_top(first) > text_area.h) first++;
+      topLine += first;
+    }
   } else if (mNVisibleLines>=2 && mLineStarts[mNVisibleLines-2] != -1) {
     int lastChar = line_end(mLineStarts[mNVisibleLines-2],true);
     if (insert_position() >= lastChar)
@@ -1316,10 +1440,11 @@ void N_Text_Display::show_insert_position() {
  \return 1 if the cursor moved, 0 if the end of the text was reached
  */
 int N_Text_Display::move_right() {
-  if ( mCursorPos >= mBuffer->length() )
+  if ( mCursorPos >= mBuffer->length() && visual_step(1, false) < 0 )
     return 0;
   int p = insert_position();
-  int q = buffer()->next_char(p);
+  int v = visual_step(1, false);
+  int q = v >= 0 ? v : buffer()->next_char(p);
   insert_position(q);
   return 1;
 }
@@ -1331,10 +1456,11 @@ int N_Text_Display::move_right() {
  \return 1 if the cursor moved, 0 if the beginning of the text was reached
  */
 int N_Text_Display::move_left() {
-  if ( mCursorPos <= 0 )
+  if ( mCursorPos <= 0 && visual_step(-1, false) < 0 )
     return 0;
   int p = insert_position();
-  int q = buffer()->prev_char_clipped(p);
+  int v = visual_step(-1, false);
+  int q = v >= 0 ? v : buffer()->prev_char_clipped(p);
   insert_position(q);
   return 1;
 }
@@ -1356,6 +1482,19 @@ int N_Text_Display::move_up() {
     lineStartPos = line_start( mCursorPos );
     visLineNum = -1;
   }
+  const std::vector<Piece> *pieces = line_pieces(lineStartPos);
+  int piece = pieces ? piece_of(*pieces, mCursorPos) : 0;
+  if (pieces) {
+    const Piece &p = (*pieces)[piece];
+    if (mCursorPreferredXPos < 0)
+      mCursorPreferredXPos = p.x + (mCursorPos > p.start ? handle_vline(GET_WIDTH, p.start, mCursorPos - p.start, 0, 0, 0, 0, 0, 0) : 0);
+    if (piece > 0 && (*pieces)[piece - 1].x == p.x) {      // up in the same cell
+      xPos = mCursorPreferredXPos;
+      insert_position(piece_find(*pieces, piece - 1, xPos, FIND_INDEX_FROM_ZERO));
+      mCursorPreferredXPos = xPos;
+      return 1;
+    }
+  }
   if ( lineStartPos == 0 )
     return 0;
 
@@ -1363,8 +1502,7 @@ int N_Text_Display::move_up() {
   if (mCursorPreferredXPos >= 0)
     xPos = mCursorPreferredXPos;
   else
-    xPos = handle_vline(GET_WIDTH, lineStartPos, mCursorPos-lineStartPos,
-                        0, 0, 0, 0, 0, INT_MAX);
+    xPos = cursor_x(lineStartPos, mCursorPos);
 
   /* count forward from the start of the previous line to reach the column */
   if ( visLineNum != -1 && visLineNum != 0 )
@@ -1373,7 +1511,9 @@ int N_Text_Display::move_up() {
     prevLineStartPos = rewind_lines( lineStartPos, 1 );
 
   int lineEnd = line_end(prevLineStartPos, true);
-  newPos = handle_vline(FIND_INDEX_FROM_ZERO, prevLineStartPos, lineEnd-prevLineStartPos,
+  if ((pieces = line_pieces(prevLineStartPos)))
+    newPos = piece_find(*pieces, piece_near(*pieces, xPos, INT_MAX), xPos, FIND_INDEX_FROM_ZERO);
+  else newPos = handle_vline(FIND_INDEX_FROM_ZERO, prevLineStartPos, lineEnd-prevLineStartPos,
                         0, 0, 0, 0, 0, xPos);
 
   /* move the cursor */
@@ -1402,16 +1542,30 @@ int N_Text_Display::move_down() {
     lineStartPos = line_start( mCursorPos );
     visLineNum = -1;
   }
+  const std::vector<Piece> *pieces = line_pieces(lineStartPos);
+  if (pieces) {
+    int piece = piece_of(*pieces, mCursorPos);
+    const Piece &p = (*pieces)[piece];
+    if (mCursorPreferredXPos < 0)
+      mCursorPreferredXPos = p.x + (mCursorPos > p.start ? handle_vline(GET_WIDTH, p.start, mCursorPos - p.start, 0, 0, 0, 0, 0, 0) : 0);
+    if (piece + 1 < (int)pieces->size() && (*pieces)[piece + 1].x == p.x) {
+      xPos = mCursorPreferredXPos;
+      insert_position(piece_find(*pieces, piece + 1, xPos, FIND_INDEX_FROM_ZERO));
+      mCursorPreferredXPos = xPos;
+      return 1;
+    }
+  }
   if (mCursorPreferredXPos >= 0) {
     xPos = mCursorPreferredXPos;
   } else {
-    xPos = handle_vline(GET_WIDTH, lineStartPos, mCursorPos-lineStartPos,
-                        0, 0, 0, 0, 0, INT_MAX);
+    xPos = cursor_x(lineStartPos, mCursorPos);
   }
 
   int nextLineStartPos = skip_lines( lineStartPos, 1, true );
   int lineEnd = line_end(nextLineStartPos, true);
-  newPos = handle_vline(FIND_INDEX_FROM_ZERO, nextLineStartPos, lineEnd-nextLineStartPos,
+  if ((pieces = line_pieces(nextLineStartPos)))
+    newPos = piece_find(*pieces, piece_near(*pieces, xPos, 0), xPos, FIND_INDEX_FROM_ZERO);
+  else newPos = handle_vline(FIND_INDEX_FROM_ZERO, nextLineStartPos, lineEnd-nextLineStartPos,
                         0, 0, 0, 0, 0, xPos);
 
   insert_position( newPos );
@@ -2056,6 +2210,18 @@ int N_Text_Display::handle_vline(
 {
   IS_UTF8_ALIGNED2(buffer(), lineStartPos)
 
+  if (mode != GET_WIDTH && lineStartPos != -1) {
+    double shift;
+    char *text = 0;
+    N_Line_Layout *l = line_layout(lineStartPos, lineLen, shift, &text);
+    if (l) {
+      int r = bidi_vline(l, shift, text, mode, lineStartPos, lineLen, Y, rightClip);
+      delete l;
+      free(text);
+      return r;
+    }
+  }
+
   /* STR #2531
 
    The variables startStyle and styleX seem to introduce some additional
@@ -2092,7 +2258,7 @@ int N_Text_Display::handle_vline(
     X = 0;
     mode = FIND_INDEX;
   } else {
-    X = text_area.x - mHorizOffset;
+    X = text_area.x - mHorizOffset + mDrawX;
   }
 
   // In DRAW_LINE mode, the first iteration of the loop will draw all
@@ -2129,9 +2295,8 @@ int N_Text_Display::handle_vline(
         double w = 0;
         if (prevChar=='\t') {
           // draw a single Tab space
-          double tab = col_to_x(mBuffer->tab_distance());
           double xAbs = (mode==GET_WIDTH) ? startX : startX+mHorizOffset-text_area.x;
-          w = ((int(xAbs/tab)+1)*tab) - xAbs;
+          w = tab_stop(lineStartPos + startIndex, xAbs) - xAbs;
           styleX = startX+w; startStyle = i;
           if (mode==DRAW_LINE && loop==1)
             draw_string( style|BG_ONLY_MASK, int(startX), Y, int(startX+w), 0, 0 );
@@ -2151,7 +2316,7 @@ int N_Text_Display::handle_vline(
           }
           if (mode==DRAW_LINE) {
             if (startIndex!=startStyle) {
-              n_push_clip(int(startX), Y, int(w)+1, mMaxsize);
+              n_push_clip(int(startX), Y, int(w)+1, mDrawH);
               draw_string( style|mask, int(styleX), Y, int(startX+w), lineStr+startStyle, i-startStyle );
               n_pop_clip();
             } else {
@@ -2187,9 +2352,8 @@ int N_Text_Display::handle_vline(
     double w = 0;
     if (currChar=='\t') {
       // draw a single Tab space
-      double tab = col_to_x(mBuffer->tab_distance());
       double xAbs = (mode==GET_WIDTH) ? startX : startX+mHorizOffset-text_area.x;
-      w = ((int(xAbs/tab)+1)*tab) - xAbs;
+      w = tab_stop(lineStartPos + startIndex, xAbs) - xAbs;
       if (mode==DRAW_LINE && loop==1)
         draw_string( style|BG_ONLY_MASK, int(startX), Y, int(startX+w), 0, 0 );
       if (mode==FIND_INDEX) {
@@ -2204,7 +2368,7 @@ int N_Text_Display::handle_vline(
       if (mode==DRAW_LINE) {
         // STR 2531
         if (startIndex!=startStyle) {
-          n_push_clip(int(startX), Y, int(w)+1, mMaxsize);
+          n_push_clip(int(startX), Y, int(w)+1, mDrawH);
           draw_string( style|mask, int(styleX), Y, int(startX+w), lineStr+startStyle, i-startStyle );
           n_pop_clip();
         } else {
@@ -2243,6 +2407,105 @@ int N_Text_Display::handle_vline(
   return lineStartPos + lineLen;
 }
 
+
+// The layout of a line that has right-to-left text in it or stands at the right
+// side, else 0. shift: how far the line is moved to the right.
+N_Line_Layout *N_Text_Display::line_layout(int start, int len, double &shift, char **text) const {
+  // Nearly all lines are plain: find out quickly.
+  int para = mBuffer->line_start(start), n = mBuffer->line_end(start) - para;
+  char *s = mBuffer->text_range(para, para + (n > 4000 ? 4000 : n));
+  bool rtl = n_paragraph_rtl(s, (int)strlen(s));
+  free(s);
+  s = mBuffer->text_range(start, start + len);
+  shift = 0;
+  if ((!rtl && !n_has_rtl(s, len)) || !line_wraps(start)) { free(s); return 0; }
+  std::vector<N_Line_Run> runs;
+  for (int i = 0; i < len; ) {
+    int st = (position_style(start, len, i) & STYLE_LOOKUP_MASK), cl = n_utf8len1(s[i]);
+    N_Line_Run r = { cl < 1 ? 1 : cl, textfont(), textsize() };
+    if (st) {
+      if (style_image(st)) { free(s); return 0; }
+      st -= 'A';
+      if (st < 0) st = 0; else if (st >= mNStyles) st = mNStyles - 1;
+      r.font = mStyleTable[st].font;
+      r.size = mStyleTable[st].size;
+    }
+    if (!runs.empty() && runs.back().font == r.font && runs.back().size == r.size) runs.back().length += r.length;
+    else runs.push_back(r);
+    i += r.length;
+  }
+  n_font(textfont(), textsize());
+  N_Line_Layout *l = N_Line_Layout::make(s, len, runs.data(), (int)runs.size(), rtl, col_to_x(mBuffer->tab_distance()));
+  if (l && rtl) {
+    shift = text_area.w - 3 - l->width();
+    shift = shift < 0 ? 0 : int(shift);
+  }
+  if (l) *text = s; else free(s);
+  return l;
+}
+
+// handle_vline() for such a line.
+int N_Text_Display::bidi_vline(N_Line_Layout *l, double shift, const char *text, int mode, int start, int len, int Y, int at) const {
+  double X = (mode == FIND_INDEX_FROM_ZERO ? 0 : text_area.x - mHorizOffset) + shift;
+  if (mode != DRAW_LINE) return start + l->index(at - X, mode != FIND_INDEX);
+  const int MAX = 64;
+  double part[2 * MAX];
+  // what is beside the text: the line's end is selected with the line break
+  int end = position_style(start, len, len), plain = end & ~(PRIMARY_MASK | HIGHLIGHT_MASK | SECONDARY_MASK);
+  int x1 = int(X), x2 = int(X + l->width());
+  draw_string((shift ? end : plain) | FILL_MASK | BG_ONLY_MASK, text_area.x, Y, x1, 0, 0);
+  draw_string((shift ? plain : end) | FILL_MASK | BG_ONLY_MASK, x2, Y, text_area.x + text_area.w, 0, 0);
+  for (int mask = BG_ONLY_MASK; mask; mask = mask == BG_ONLY_MASK ? TEXT_ONLY_MASK : 0) {
+    for (int a = 0, b; a < len; a = b) {
+      int style = position_style(start, len, a);
+      for (b = a; b < len && position_style(start, len, b) == style; ) { int cl = n_utf8len1(text[b]); b += cl < 1 ? 1 : cl; }
+      int n = l->ranges(a, b, part, MAX);
+      for (int i = 0; i < n; i++) {
+        bidi_draw = l;
+        bidi_x = X;
+        draw_string(style | mask, int(X + part[2 * i]), Y, int(X + part[2 * i + 1]), text + a, b - a);
+        bidi_draw = 0;
+      }
+    }
+  }
+  return start + len;
+}
+
+// Where the cursor stands in a line, counted from the line's left side.
+int N_Text_Display::cursor_x(int start, int pos) const {
+  double shift;
+  char *text = 0;
+  if (N_Line_Layout *l = line_layout(start, line_end(start, true) - start, shift, &text)) {
+    int x = int(l->x(pos - start) + shift);
+    delete l;
+    free(text);
+    return x;
+  }
+  return handle_vline(GET_WIDTH, start, pos - start, 0, 0, 0, 0, 0, 0);
+}
+
+// Where the cursor goes one character to the left (-1) or right on the screen, or
+// one word; -1 if the line only runs left to right.
+int N_Text_Display::visual_step(int dir, bool word) const {
+  int line = 0, p = mCursorPos, start;
+  if (position_to_line(p, &line) && mLineStarts[line] >= 0) start = mLineStarts[line];
+  else start = line_start(p);
+  int end = line_end(start, true), para = mBuffer->line_start(p);
+  double shift;
+  char *text = 0;
+  N_Line_Layout *l = line_layout(start, end - start, shift, &text);
+  if (!l) return -1;
+  free(text);
+  int i = word ? 0 : l->step(p - start, dir);
+  delete l;
+  char *s = mBuffer->text_range(para, mBuffer->line_end(p));
+  bool rtl = n_paragraph_rtl(s, (int)strlen(s));
+  free(s);
+  if (word) return rtl ? (dir < 0 ? 1 : 0) : -1;        // 1: the next word, 0: the one before
+  if (i >= 0 && i != INT_MAX) return start + i;
+  if (i > 0) return end < mBuffer->length() ? mBuffer->next_char(end) : mBuffer->length();
+  return start > 0 ? mBuffer->prev_char_clipped(start) : 0;
+}
 
 /**
  \brief Find the index of the character that lies at the given x position / closest cursor position.
@@ -2293,7 +2556,7 @@ int N_Text_Display::find_x(const char *s, int len, int style, int x) const {
  */
 void N_Text_Display::draw_vline(int visLineNum, int leftClip, int rightClip,
                                  int leftCharIndex, int rightCharIndex) {
-  int Y, lineStartPos, lineLen, fontHeight;
+  int Y, lineStartPos, lineLen;
 
   //  printf("draw_vline(visLineNum=%d, leftClip=%d, rightClip=%d, leftCharIndex=%d, rightCharIndex=%d)\n",
   //         visLineNum, leftClip, rightClip, leftCharIndex, rightCharIndex);
@@ -2304,8 +2567,8 @@ void N_Text_Display::draw_vline(int visLineNum, int leftClip, int rightClip,
     return;
 
   /* Calculate Y coordinate of the string to draw */
-  fontHeight = mMaxsize;
-  Y = text_area.y + visLineNum * fontHeight;
+  mDrawH = vline_height( visLineNum, &mDrawBelow );
+  Y = text_area.y + vline_top( visLineNum );
 
   /* Get the text, length, and  buffer position of the line to display */
   lineStartPos = mLineStarts[ visLineNum ];
@@ -2319,9 +2582,24 @@ void N_Text_Display::draw_vline(int visLineNum, int leftClip, int rightClip,
   leftClip = max( text_area.x, leftClip );
   rightClip = min( rightClip, text_area.x + text_area.w );
 
+  if (const std::vector<Piece> *pieces = lineStartPos >= 0 ? line_pieces(lineStartPos) : 0) {
+    draw_string(FILL_MASK | BG_ONLY_MASK, text_area.x, Y, text_area.x + text_area.w, 0, 0);
+    for (size_t i = 0; i < pieces->size(); i++) {
+      const Piece &p = (*pieces)[i];
+      if (p.start == p.end) continue;
+      mDrawX = p.x;
+      mDrawH = p.h;
+      mDrawBelow = p.below;
+      n_push_clip(text_area.x - mHorizOffset + p.x, Y + p.y, p.w + 1, p.h);
+      handle_vline(DRAW_LINE, p.start, p.end - p.start, 0, INT_MAX, Y + p.y, Y + p.y + p.h, leftClip, rightClip);
+      n_pop_clip();
+    }
+    mDrawX = 0;
+    return;
+  }
   handle_vline(DRAW_LINE,
                lineStartPos, lineLen, leftCharIndex, rightCharIndex,
-               Y, Y+fontHeight, leftClip, rightClip);
+               Y, Y+mDrawH, leftClip, rightClip);
   return;
 }
 
@@ -2353,7 +2631,7 @@ void N_Text_Display::draw_string(int style,
   /* Draw blank area rather than text, if that was the request */
   if ( style & FILL_MASK ) {
     if (style & TEXT_ONLY_MASK) return;
-    clear_rect( style, X, Y, toX - X, mMaxsize );
+    clear_rect( style, X, Y, toX - X, mDrawH );
     return;
   }
   /* Set font, color, and gc depending on style.  For normal text, GCs
@@ -2436,17 +2714,33 @@ void N_Text_Display::draw_string(int style,
 
   if (!(style & TEXT_ONLY_MASK)) {
     n_color( background );
-    n_rectf( X, Y, toX - X, mMaxsize );
+    n_rectf( X, Y, toX - X, mDrawH );
   }
   if (!(style & BG_ONLY_MASK)) {
     n_color( foreground );
     n_font( font, fsize );
-    int baseline = Y + mMaxsize - n_descent();
+    if (N_Image *image = style_image(style & STYLE_LOOKUP_MASK)) {
+      for (int at = X, n = n_utf_nb_char((const unsigned char *)string, nChars); n-- > 0; at += image->w()) {
+        image->draw(at, Y + mDrawH - mDrawBelow - image->h());
+        if (style & (PRIMARY_MASK | HIGHLIGHT_MASK)) {     // selected: tinted
+          n_alpha(0.4);
+          if (n_alpha() < 1) n_rectf(at, Y, image->w(), mDrawH, selection_color());
+          n_alpha(1);
+        }
+      }
+      return;
+    }
+    int baseline = Y + mDrawH - mDrawBelow - n_descent();
     // Make sure antialiased ÄÖÜ do not leak on line above:
     // on X11+Xft the antialiased part of characters such as ÄÖÜ leak on the bottom pixel of the line above
     static int can_leak = Ntk::screen_driver()->text_display_can_leak();
     // Clip top and bottom only. Add margin to avoid clipping horizontally
-    if (can_leak) n_push_clip(x(), Y, w(), mMaxsize);
+    if (can_leak) n_push_clip(x(), Y, w(), mDrawH);
+    if (bidi_draw) {
+      n_push_clip(X, Y, toX - X, mDrawH);
+      bidi_draw->draw(bidi_x, baseline);
+      n_pop_clip();
+    } else
     n_draw( string, nChars, X, baseline);
     if (styleRec) {
       if (styleRec->attr & ATTR_LINES_MASK) {
@@ -2469,6 +2763,12 @@ void N_Text_Display::draw_string(int style,
           DRAW_UNDERLINE:
             n_xyline(X, baseline + n_descent()/2, toX);
             break;
+          case ATTR_UNDERLINE | ATTR_STRIKE_THROUGH:
+            n_color(foreground);
+            n_line_style(NTK_SOLID, pitch);
+            n_xyline(X, baseline + n_descent()/2, toX);
+            n_xyline(X, baseline - (n_height()-n_descent())/3, toX);
+            break;
           case ATTR_STRIKE_THROUGH:
             n_color(foreground);
             n_line_style(NTK_SOLID, pitch);
@@ -2481,7 +2781,7 @@ void N_Text_Display::draw_string(int style,
     }
     if (Ntk::screen_driver()->has_marked_text() && Ntk::compose_state && (style & PRIMARY_MASK)) {
       n_color( n_color_average(foreground, background, 0.6f) );
-      n_line(X, Y + mMaxsize - 1, X + (int)n_width(string, nChars), Y + mMaxsize - 1);
+      n_line(X, Y + mDrawH - 1, X + (int)n_width(string, nChars), Y + mDrawH - 1);
     }
     if (can_leak) n_pop_clip();
   }
@@ -2570,7 +2870,16 @@ void N_Text_Display::draw_cursor( int X, int Y ) {
   //    int fontWidth = mFontStruct->min_bounds.width, nSegs = 0;
   int fontWidth = TMPFONTWIDTH; // CET - FIXME
   int nSegs = 0;
-  int fontHeight = mMaxsize;
+  int below, line = y_to_vline(Y);
+  int fontHeight = vline_height(line < 0 ? 0 : line, &below);
+  int on = line >= 0 && line < mNVisibleLines ? mLineStarts[line] : -1;
+  if (const std::vector<Piece> *pieces = on >= 0 && mCursorPos >= on ? line_pieces(on) : 0) {
+    const Piece &p = (*pieces)[piece_of(*pieces, mCursorPos)];
+    fontHeight = p.h;
+    below = p.below;
+  }
+  if (below * 2 >= fontHeight) below = 0;
+  if (below) { Y += below / 2; fontHeight -= below; }     // around the text, not the space
   int bot = Y + fontHeight - 1;
 
   if ( X < text_area.x - 1 || X > text_area.x + text_area.w )
@@ -2733,6 +3042,8 @@ double N_Text_Display::string_width( const char *string, int length, int style )
     font  = textfont();
     fsize = textsize();
   }
+  if (N_Image *image = style_image(style & STYLE_LOOKUP_MASK))
+    return image->w() * n_utf_nb_char((const unsigned char *)string, length);
   n_font( font, fsize );
   return n_width( string, length );
 }
@@ -2753,12 +3064,11 @@ double N_Text_Display::string_width( const char *string, int length, int style )
  \return index into text buffer
  */
 int N_Text_Display::xy_to_position( int X, int Y, int posType ) const {
-  int lineStart, lineLen, fontHeight;
+  int lineStart, lineLen;
   int visLineNum;
 
   /* Find the visible line number corresponding to the Y coordinate */
-  fontHeight = mMaxsize;
-  visLineNum = ( Y - text_area.y ) / fontHeight;
+  visLineNum = y_to_vline( Y );
   if ( visLineNum < 0 )
     return mFirstChar;
   if ( visLineNum >= mNVisibleLines )
@@ -2775,6 +3085,10 @@ int N_Text_Display::xy_to_position( int X, int Y, int posType ) const {
   lineLen = vline_length( visLineNum );
 
   int mode = (posType == CURSOR_POS) ? FIND_CURSOR_INDEX : FIND_INDEX; // STR #2788
+  if (const std::vector<Piece> *pieces = line_pieces(lineStart)) {
+    int x = X - text_area.x + mHorizOffset;
+    return piece_find(*pieces, piece_near(*pieces, x, Y - text_area.y - vline_top(visLineNum)), x, mode);
+  }
   return handle_vline(mode,
                       lineStart, lineLen, 0, 0,
                       0, 0,
@@ -2799,11 +3113,10 @@ int N_Text_Display::xy_to_position( int X, int Y, int posType ) const {
  */
 void N_Text_Display::xy_to_rowcol( int X, int Y, int *row,
                                    int *column, int posType ) const {
-  int fontHeight = mMaxsize;
   int fontWidth = TMPFONTWIDTH;   //mFontStruct->max_bounds.width;
 
   /* Find the visible line number corresponding to the Y coordinate */
-  *row = ( Y - text_area.y ) / fontHeight;
+  *row = y_to_vline( Y );
   if ( *row < 0 ) *row = 0;
   if ( *row >= mNVisibleLines ) *row = mNVisibleLines - 1;
 
@@ -3088,8 +3401,9 @@ void N_Text_Display::scroll(int topLineNum, int horizOffset) {
  */
 int N_Text_Display::scroll_(int topLineNum, int horizOffset) {
   /* Limit the requested scroll position to allowable values */
-  if (topLineNum > mNBufferLines + 3 - mNVisibleLines)
-    topLineNum = mNBufferLines + 3 - mNVisibleLines;
+  int shownLines = scroll_lines();
+  if (topLineNum > mNBufferLines + 3 - shownLines)
+    topLineNum = mNBufferLines + 3 - shownLines;
   if (topLineNum < 1) topLineNum = 1;
 
   if (horizOffset > longest_vline() - text_area.w)
@@ -3131,7 +3445,7 @@ void N_Text_Display::update_v_scrollbar() {
          mTopLineNum, mNVisibleLines, mNBufferLines);
 #endif // DEBUG
 
-  mVScrollBar->value(mTopLineNum, mNVisibleLines, 1, mNBufferLines+1+
+  mVScrollBar->value(mTopLineNum, scroll_lines(), 1, mNBufferLines+1+
                      ((mContinuousWrap && mWrapMarginPix) ? 0 : 1));
   mVScrollBar->linesize(3);
 }
@@ -3182,7 +3496,6 @@ void N_Text_Display::h_scrollbar_cb(N_Scrollbar* b, N_Text_Display* textD) {
 void N_Text_Display::draw_line_numbers(bool /*clearAll*/) {
   int Y, line, visLine, lineStart;
   char lineNumString[16];
-  int lineHeight = mMaxsize;
   int isactive = active_r() ? 1 : 0;
 
   // Don't draw if lineNumWidth == 0 (line numbers are hidden),
@@ -3234,14 +3547,14 @@ void N_Text_Display::draw_line_numbers(bool /*clearAll*/) {
         int xx = x() + xoff + 3,
             yy = Y,
             ww = mLineNumWidth - (3*2),
-            hh = lineHeight;
+            hh = vline_height(visLine);
         n_draw(lineNumString, xx, yy, ww, hh, linenumber_align(), 0, 0);
         //DEBUG n_rect(xx, yy, ww, hh);
         line++;
       } else {
         if (visLine == 0) line++;
       }
-      Y += lineHeight;
+      Y += vline_height(visLine);
     }
   }
   // fill the void area to the left of the horizontal scrollbar that exists
@@ -3289,6 +3602,7 @@ int N_Text_Display::measure_vline( int visLineNum ) const {
   int lineLen = vline_length( visLineNum );
   int lineStartPos = mLineStarts[ visLineNum ];
   if (lineStartPos < 0 || lineLen == 0) return 0;
+  if (const std::vector<Piece> *pieces = line_pieces(lineStartPos)) return pieces->back().x + pieces->back().w;
   return handle_vline(GET_WIDTH, lineStartPos, lineLen, 0, 0, 0, 0, 0, 0);
 }
 
@@ -3634,6 +3948,7 @@ void N_Text_Display::wrapped_line_counter(N_Text_Buffer *buf, int startPos,
   } else {
     wrapMarginPix = text_area.w;
   }
+  const int margin = wrapMarginPix;
 
   /* Find the start of the line if the start pos is not marked as a
    line start. */
@@ -3649,6 +3964,7 @@ void N_Text_Display::wrapped_line_counter(N_Text_Buffer *buf, int startPos,
    */
   colNum = 0;
   width = 0;
+  if (!line_wraps(lineStart + styleBufOffset)) wrapMarginPix = INT_MAX;
   for (p=lineStart; p<buf->length(); p=buf->next_char(p)) {
     c = buf->char_at(p);  // UCS-4
 
@@ -3674,6 +3990,7 @@ void N_Text_Display::wrapped_line_counter(N_Text_Buffer *buf, int startPos,
       lineStart = p1;
       colNum = 0;
       width = 0;
+      wrapMarginPix = line_wraps(p1 + styleBufOffset) ? margin : INT_MAX;
     } else {
       const char *s = buf->address(p);
       colNum++;
@@ -3767,8 +4084,7 @@ double N_Text_Display::measure_proportional_character(const char *s, int xPix, i
   IS_UTF8_ALIGNED(s)
 
   if (*s=='\t') {
-    int tab = (int)col_to_x(mBuffer->tab_distance());
-    return (((xPix/tab)+1)*tab) - xPix;
+    return tab_stop(pos, xPix) - xPix;
   }
 
   int charLen = n_utf8len1(*s), style = 0;
@@ -3972,9 +4288,9 @@ void N_Text_Display::draw(void) {
                  text_area.w+LEFT_MARGIN+RIGHT_MARGIN,
                  text_area.h);
     n_rectf(text_area.x-LEFT_MARGIN, mCursorOldY,
-             LEFT_MARGIN, mMaxsize, bgcolor);
+             LEFT_MARGIN, max(mMaxsize, mDrawH), bgcolor);
     n_rectf(text_area.x+text_area.w, mCursorOldY,
-             RIGHT_MARGIN, mMaxsize, bgcolor);
+             RIGHT_MARGIN, max(mMaxsize, mDrawH), bgcolor);
     n_pop_clip();
   }
 

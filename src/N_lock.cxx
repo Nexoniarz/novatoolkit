@@ -197,7 +197,12 @@ void* Ntk::thread_message() {
   return Ntk::system_driver()->thread_message();
 }
 
+// N_Task needs thread support too, but a second lock() on the main thread
+// would keep other threads out for good (the lock counts).
+bool n_threads_started = false;
+
 int Ntk::lock() {
+  n_threads_started = true;
   return Ntk::system_driver()->lock();
 }
 

@@ -368,8 +368,14 @@ void n_draw(
 
       callthis(linebuf,buflen,xpos,ypos-desc);
 
-      if (underline_at && underline_at >= linebuf && underline_at < (linebuf + buflen))
-        callthis("_",1,xpos+int(n_width(linebuf,(int) (underline_at-linebuf))),ypos-desc);
+      if (underline_at && underline_at >= linebuf && underline_at < (linebuf + buflen)) {
+        if (callthis == (void (*)(const char*,int,int,int))n_draw && Ntk::is_scheme("icyus")) {
+          // a line exactly as wide as its letter; '_' is not
+          double ux = n_width(linebuf, (int)(underline_at - linebuf));
+          double uw = n_width(underline_at, n_utf8len1(*underline_at));
+          n_rectf(xpos + (int)(ux + .5), ypos - desc + 2, (int)(uw + .5), 1);
+        } else callthis("_",1,xpos+int(n_width(linebuf,(int) (underline_at-linebuf))),ypos-desc);
+      }
 
       if (!*e || (*e == '@' && e[1] != '@')) break;
       p = e;

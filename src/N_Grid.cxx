@@ -23,6 +23,7 @@
 */
 
 #include <NTK/N_Grid.H>
+#include "n_icyus.h"
 #include <NTK/n_draw.H>
 
 // private class Col for column management
@@ -506,6 +507,10 @@ void N_Grid::layout() {
             wh = cel->h_;
           }
 
+          if (n_rtl) {  // column 0 is the rightmost
+            int l = x() + Ntk::box_dx(box()) + margin_left_;
+            wx = l + l + tw - wx - ww;
+          }
           wi->resize(wx, wy, ww, wh);
 
         } // widget is visible

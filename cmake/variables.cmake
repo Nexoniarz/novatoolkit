@@ -40,7 +40,7 @@ endif(DEBUG_VARIABLES_CMAKE)
 # FIXME: check fontconfig conditions (only if Xft is used or ...)
 
 if(WIN32)
-  list(APPEND NTK_LDLIBS -lole32 -luuid -lcomctl32 -lws2_32 -lwinspool)
+  list(APPEND NTK_LDLIBS -lole32 -loleaut32 -luuid -lcomctl32 -lws2_32 -lwinspool)
 elseif(APPLE AND NOT NTK_BACKEND_X11)
   list(APPEND NTK_LDLIBS ${NTK_COCOA_FRAMEWORKS})
 elseif(NTK_BACKEND_WAYLAND)

@@ -85,6 +85,10 @@ private:
   // cursor stuff
   N_Cursor cursor_default;
 
+  // see-through windows
+  float opacity_, background_opacity_;
+  bool blur_behind_;
+
   void _Fl_Window(); // constructor innards
 
   // unimplemented copy ctor and assignment operator
@@ -103,6 +107,30 @@ public:
 
   /** Forces the window to be drawn, this window is also made current and calls draw(). */
   virtual void flush();
+
+  /** Fades the whole window, with all that is in it: 0 invisible, 1 solid.
+    Can be changed at any time. Linux/BSD and Windows; on X11 it needs a
+    compositing window manager. */
+  void opacity(double o);
+  double opacity() const { return opacity_; }
+
+  /** Makes the window's background see-through: the parts painted in the
+    window's color(). Text, buttons and fields stay solid. 0 clear, 1 solid.
+    Going from 1 to less (or back) on X11 hides the window and shows it again,
+    so better set it before show(). Linux/BSD; elsewhere the window stays solid.
+    \see translucent() */
+  void background_opacity(double o);
+  double background_opacity() const { return background_opacity_; }
+
+  /** Asks the desktop to blur what lies behind a see-through window. Not all
+    can: KWin and compositors with ext-background-effect-v1 do. Without it
+    the background is just see-through: use an opacity of 0.8 or more so that
+    text stays readable. To blur things inside a window see N_Glass. */
+  void blur_behind(bool on);
+  bool blur_behind() const { return blur_behind_; }
+
+  /** True if the window is shown and can really be see-through. */
+  bool translucent() const;
 
 protected:
 

@@ -101,19 +101,26 @@ void N_GDI_Graphics_Driver::ellipse_unscaled(double xt, double yt, double rx, do
 
 #if USE_GDIPLUS
 
+// Points are kept in 1/16 of a pixel: whole pixels would make smooth shapes jagged.
+static const float SUB = 16;
+
+static void get_points(const POINT *from, int n, Gdiplus::PointF *to) {
+  for (int i = 0; i < n; i++) to[i] = Gdiplus::PointF(from[i].x / SUB, from[i].y / SUB);
+}
+
 void N_GDIplus_Graphics_Driver::transformed_vertex(double xf, double yf) {
   if (!active) return N_Scalable_Graphics_Driver::transformed_vertex(xf, yf);
-  transformed_vertex0(float(xf) , float(yf) );
+  transformed_vertex0(float(xf * SUB), float(yf * SUB));
 }
 
 void N_GDIplus_Graphics_Driver::vertex(double x,double y) {
   if (!active) return N_Scalable_Graphics_Driver::vertex(x, y);
-  transformed_vertex0(float(x*m.a + y*m.c + m.x) , float(x*m.b + y*m.d + m.y) );
+  transformed_vertex0(float((x*m.a + y*m.c + m.x) * SUB), float((x*m.b + y*m.d + m.y) * SUB));
 }
 
 void N_GDIplus_Graphics_Driver::end_points() {
   if (!active) return N_GDI_Graphics_Driver::end_points();
-  for (int i = 0; i < n; i++) point(long_point[i].x, long_point[i].y);
+  for (int i = 0; i < n; i++) point((int)rint(long_point[i].x / SUB), (int)rint(long_point[i].y / SUB));
 }
 
 void N_GDIplus_Graphics_Driver::end_line() {
@@ -124,10 +131,8 @@ void N_GDIplus_Graphics_Driver::end_line() {
   }
   if (n>1) {
     Gdiplus::GraphicsPath path;
-    Gdiplus::Point *gdi2_p = new Gdiplus::Point[n];
-    for (int i = 0; i < n; i++) {
-      gdi2_p[i] = Gdiplus::Point(long_point[i].x, long_point[i].y);
-    }
+    Gdiplus::PointF *gdi2_p = new Gdiplus::PointF[n];
+    get_points(long_point, n, gdi2_p);
     path.AddLines(gdi2_p, n);
     delete[] gdi2_p;
     Gdiplus::Graphics graphics_(gc_);
@@ -143,10 +148,8 @@ void N_GDIplus_Graphics_Driver::end_loop() {
   fixloop();
   if (n >= 2) {
     Gdiplus::GraphicsPath path;
-    Gdiplus::Point *gdi2_p = new Gdiplus::Point[n];
-    for (int i = 0; i < n; i++) {
-      gdi2_p[i] = Gdiplus::Point(long_point[i].x, long_point[i].y);
-    }
+    Gdiplus::PointF *gdi2_p = new Gdiplus::PointF[n];
+    get_points(long_point, n, gdi2_p);
     path.AddLines(gdi2_p, n);
     path.CloseFigure();
     delete[] gdi2_p;
@@ -167,10 +170,8 @@ void N_GDIplus_Graphics_Driver::end_polygon() {
   }
   if (n>2) {
     Gdiplus::GraphicsPath path;
-    Gdiplus::Point *gdi2_p = new Gdiplus::Point[n];
-    for (int i = 0; i < n; i++) {
-      gdi2_p[i] = Gdiplus::Point(long_point[i].x, long_point[i].y);
-    }
+    Gdiplus::PointF *gdi2_p = new Gdiplus::PointF[n];
+    get_points(long_point, n, gdi2_p);
     path.AddPolygon(gdi2_p, n);
     delete[] gdi2_p;
     path.CloseFigure();
@@ -191,13 +192,10 @@ void N_GDIplus_Graphics_Driver::end_complex_polygon() {
   }
   if (n>2) {
     Gdiplus::GraphicsPath path;
-    Gdiplus::Point *gdi2_p = new Gdiplus::Point[n];
-    for (int i = 0; i < n; i++) {
-      gdi2_p[i] = Gdiplus::Point(long_point[i].x, long_point[i].y);
-    }
-    path.AddPolygon(gdi2_p, n);
+    Gdiplus::PointF *gdi2_p = new Gdiplus::PointF[n];
+    get_points(long_point, n, gdi2_p);
+    for (int i = 0, at = 0; i < numcount; at += counts[i++]) path.AddPolygon(gdi2_p + at, counts[i]);
     delete[] gdi2_p;
-    path.CloseFigure();
     Gdiplus::Graphics graphics_(gc_);
     graphics_.ScaleTransform(scale(), scale());
     graphics_.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);

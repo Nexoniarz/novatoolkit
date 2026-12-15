@@ -31,6 +31,7 @@ file(MAKE_DIRECTORY ${EXECUTABLE_OUTPUT_PATH})
 ############################################################
 
 set(SIMPLE_SOURCES
+  app-library
   browser-simple
   callbacks
   chart-simple
@@ -49,6 +50,7 @@ set(SIMPLE_SOURCES
   nativefilechooser-simple
   nativefilechooser-simple-app
   progress-simple
+  see-through
   shapedwindow
   simple-terminal
   table-as-container
@@ -87,6 +89,7 @@ set(FLUID_SOURCES
 ############################################################
 
 set(IMAGE_SOURCES
+  app-notes
   animgifimage
   animgifimage-play
   animgifimage-resize

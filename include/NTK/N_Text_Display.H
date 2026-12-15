@@ -23,6 +23,7 @@
 #define NTK_TEXT_DISPLAY_H
 
 #include <NTK/Ntk.H>              // Ntk::scrollbar_size()
+#include <vector>
 #include "n_draw.H"
 #include "N_Group.H"
 #include "N_Widget.H"
@@ -493,6 +494,39 @@ protected:
     FIND_CURSOR_INDEX   // STR #2788
   };
 
+  class N_Line_Layout *line_layout(int start, int len, double &shift, char **text) const;
+  int bidi_vline(class N_Line_Layout *l, double shift, const char *text, int mode, int start, int len, int Y, int at) const;
+  int cursor_x(int start, int pos) const;
+  int visual_step(int dir, bool word) const;
+  // For subclasses with lines of different heights, pictures and tables. Positions
+  // are in buffer(); styles are bytes of the style buffer.
+  /** Height of the line from \p start to \p end, and how much of it is free below the text. */
+  virtual int line_height(int start, int end, int &below) const;
+  /** A picture that stands for every character in this style, or 0. */
+  virtual class N_Image *style_image(int style) const;
+  /** Where the tab at \p pos leads to, if it starts at \p x (from the line's start). */
+  virtual double tab_stop(int pos, double x) const;
+  /** Whether the line that \p pos is in may be wrapped. */
+  virtual bool line_wraps(int pos) const;
+  /** A part of a line that stands at a place of its own: a line of a table's cell. */
+  struct Piece {
+    int start, end;                   // positions; the next one may start at end: it goes on there
+    int x, y, w, h;                   // from the line's top left corner
+    int below;                        // how much of h is free below the text
+  };
+  /** The parts of the line that starts at \p start, column by column and from top to
+    bottom in each; or 0: it is an ordinary line. */
+  virtual const std::vector<Piece> *line_pieces(int start) const;
+  static int piece_of(const std::vector<Piece> &p, int pos);
+  static int piece_near(const std::vector<Piece> &p, int x, int y);
+  int piece_find(const std::vector<Piece> &p, int i, int x, int mode) const;
+  /** A subclass calls it with the least height of a line if its lines have different ones. */
+  void vary_line_heights(int least) { mMinHeight = least; }
+  int vline_height(int line, int *below = 0) const;
+  int vline_top(int line) const;
+  int y_to_vline(int y) const;
+  int full_lines() const;
+  int scroll_lines() const;
   int handle_vline(int mode,
                    int lineStart, int lineLen, int leftChar, int rightChar,
                    int topClip, int bottomClip,
@@ -623,6 +657,9 @@ protected:
   void* mHighlightCBArg;        /* Arg to unfinishedHighlightCB */
 
   int mMaxsize;
+  int mMinHeight;               /* > 0: lines have different heights, at least this */
+  int mDrawX;                   /* the piece being drawn: its place in the line */
+  mutable int mDrawH, mDrawBelow;  /* the line being drawn: its height, free below the text */
 
   int mSuppressResync;          /* Suppress resynchronization of line
                                  starts during buffer updates */

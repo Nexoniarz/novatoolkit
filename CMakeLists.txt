@@ -240,6 +240,14 @@ if(NTK_BUILD_EXAMPLES)
   add_subdirectory(examples)
 endif(NTK_BUILD_EXAMPLES)
 
+# automated tests: ./ntk test, or ctest with a display (see tests/CMakeLists.txt)
+
+option(NTK_BUILD_UNIT_TESTS "build the automated tests" OFF)
+if(NTK_BUILD_UNIT_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif(NTK_BUILD_UNIT_TESTS)
+
 #######################################################################
 # Create and install version config file 'NTKConfigVersion.cmake'
 #######################################################################

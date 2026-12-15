@@ -1,0 +1,131 @@
+// N_Date, N_Calendar, N_Date_Input, N_Popover
+#include "test.h"
+#include <NTK/N_Button.H>
+#include <NTK/N_Calendar.H>
+#include <NTK/N_Double_Window.H>
+#include <NTK/N_Popover.H>
+
+TEST(date_counts_days) {
+  CHECK_EQ(N_Date(1, 1, 1).number(), 0L);
+  CHECK_EQ(N_Date(1970, 1, 1).number(), 719162L);
+  CHECK_EQ(N_Date(1970, 1, 1).weekday(), 4);       // a Thursday
+  CHECK_EQ(N_Date(2026, 12, 15).weekday(), 2);
+  N_Date d(1, 1, 1);
+  for (long n = 0; d.year < 2500; n++) {           // every day follows the one before
+    if (N_Date::from_number(n) != d || d.number() != n) { check_failed(__FILE__, __LINE__, d.text()); break; }
+    if (++d.day > N_Date::days_in(d.year, d.month)) { d.day = 1; if (++d.month > 12) { d.month = 1; d.year++; } }
+  }
+  CHECK(!N_Date(2025, 2, 29).valid() && N_Date(2024, 2, 29).valid() && !N_Date(1900, 2, 29).valid());
+  CHECK_EQ(N_Date(2026, 1, 31).plus_months(1).text(), "2026-02-28");
+  CHECK_EQ(N_Date(2026, 1, 31).plus_months(-2).text(), "2025-11-30");
+  CHECK(!N_Date(9999, 12, 31).plus(1).valid());
+  CHECK(!N_Date(1, 1, 1).plus(-1).valid());
+  CHECK(!N_Date(1, 1, 1).plus_months(-1).valid());
+}
+
+TEST(date_text) {
+  N_Date d(2026, 3, 9);
+  CHECK_EQ(d.text("%-d.%-m.%Y"), "9.3.2026");
+  CHECK_EQ(d.text("%d %B %Y"), "09 March 2026");
+  CHECK_EQ(N_Date::parse("2026-03-09").text(), "2026-03-09");
+  CHECK_EQ(N_Date::parse(" 2026/3/9 ").text(), "2026-03-09");
+  CHECK_EQ(N_Date::parse("20260309").text(), "2026-03-09");
+  CHECK_EQ(N_Date::parse("9.3.26", "%d.%m.%Y").text(), "2026-03-09");
+  for (const char *bad : { "", "x", "2026", "2026-13-01", "2025-02-29", "2026-03-09-1" })
+    if (N_Date::parse(bad).valid()) check_failed(__FILE__, __LINE__, bad);
+}
+
+TEST(calendar_picks_days) {
+  N_Double_Window win(300, 340);
+  N_Calendar c(10, 10, 280, 320);
+  win.end();
+  c.first_weekday(1);
+  c.value(N_Date(2026, 12, 15));
+  int picks = 0;
+  c.on([&] { picks++; });
+  show(&win);
+  c.take_focus();
+  key(&win, NTK_Right);
+  key(&win, NTK_Down);
+  CHECK_EQ(c.value().text(), "2026-12-15");        // moving doesn't pick
+  key(&win, NTK_Enter);
+  CHECK_EQ(c.value().text(), "2026-12-23");
+  key(&win, NTK_Home);
+  key(&win, NTK_Enter);
+  CHECK_EQ(c.value().text(), "2026-12-21");        // a Monday
+  key(&win, NTK_Page_Down);
+  CHECK_EQ(c.month(), 1);
+  CHECK_EQ(picks, 2);
+  // 1 January 2027 is a Friday: the fifth cell of the first week
+  click_at(&win, 10 + 4 * 40 + 20, 10 + 40 + 28 + 10);
+  CHECK_EQ(c.value().text(), "2027-01-01");
+  c.range(N_Date(2027, 1, 1), N_Date(2027, 1, 10));
+  key(&win, NTK_Page_Down);
+  key(&win, NTK_Enter);
+  CHECK_EQ(c.value().text(), "2027-01-10");
+  click_at(&win, 10 + 20, 10 + 40 + 28 + 10);      // 28 December: before the range
+  CHECK_EQ(c.value().text(), "2027-01-10");
+}
+
+TEST(popover_opens_and_closes) {
+  N_Double_Window win(300, 200);
+  N_Button b(10, 10, 100, 30, "Open"), other(10, 100, 100, 30, "Other");
+  win.end();
+  N_Popover pop(150, 80);
+  N_Input in(10, 10, 130, 30);
+  pop.end();
+  int closed = 0;
+  pop.closed.connect([&] { closed++; });
+  show(&win);
+  b.take_focus();
+  pop.popup(&b);
+  wait_until([&] { return pop.shown() != 0; });
+  CHECK(N_Popover::current() == &pop);
+  CHECK(Ntk::focus() == &in);
+  type(&pop, "hi");
+  CHECK_EQ(std::string(in.value()), "hi");
+  key(&pop, NTK_Escape);
+  CHECK(!pop.visible());
+  CHECK(Ntk::focus() == &b);
+  CHECK(!Ntk::grab());
+  CHECK_EQ(closed, 1);
+  pop.popup(&b);                                   // again
+  wait_until([&] { return pop.shown() != 0; });
+  click_at(&pop, 280, 190);                        // outside it
+  CHECK(!pop.visible());
+  CHECK_EQ(closed, 2);
+}
+
+TEST(date_input) {
+  N_Double_Window win(300, 200);
+  N_Date_Input *d = new N_Date_Input(10, 10, 200, 36);
+  N_Button b(10, 60, 100, 30, "Other");
+  win.end();
+  int calls = 0;
+  d->on([&] { calls++; });
+  show(&win);
+  d->take_focus();
+  type(&win, "2026-03-09");
+  key(&win, NTK_Enter);
+  CHECK_EQ(d->value().text(), "2026-03-09");
+  CHECK_EQ(calls, 1);
+  d->input()->insert_position(0, 10);
+  type(&win, "nonsense");
+  key(&win, NTK_Enter);
+  CHECK_EQ(std::string(d->input()->value()), "2026-03-09");
+  CHECK_EQ(calls, 1);
+  key(&win, NTK_Down);                             // opens the calendar
+  N_Popover *p = N_Popover::current();
+  CHECK(p != 0);
+  if (!p) return;
+  wait_until([&] { return p->shown() != 0; });
+  key(p, NTK_Right);
+  key(p, NTK_Enter);
+  CHECK(!N_Popover::current());
+  CHECK_EQ(d->value().text(), "2026-03-10");
+  CHECK_EQ(calls, 2);
+  d->open_calendar();
+  win.remove(d);
+  delete d;                                        // with its calendar open
+  CHECK(!N_Popover::current());
+}

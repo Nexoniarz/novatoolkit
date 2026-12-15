@@ -265,6 +265,11 @@ public:
   virtual void scale(float f);
   /** Return whether the graphics driver can do alpha blending */
   virtual char can_do_alpha_blending();
+  /* internal, see src/n_line_layout.h */
+  virtual class N_Line_Layout *line_layout(const char *, int, const struct N_Line_Run *, int, bool, double) { return 0; }
+  /** see n_alpha() */
+  virtual bool alpha(double) { return false; }
+  virtual double alpha() { return 1; }
   virtual void point(int x, int y);
   virtual void rect(int x, int y, int w, int h);
   virtual void focus_rect(int x, int y, int w, int h);

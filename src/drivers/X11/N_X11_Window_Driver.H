@@ -81,6 +81,14 @@ private:
   void combine_mask();
   void shape_bitmap_(N_Image* b);
   void shape_alpha_(N_Image* img, int offset) NTK_OVERRIDE;
+#if NTK_USE_CAIRO
+  bool translucent_;
+  bool translucent() NTK_OVERRIDE { return translucent_; }
+  void translucency_changed() NTK_OVERRIDE;
+  void clear_to_transparent() NTK_OVERRIDE;
+#endif
+  void opacity_changed() NTK_OVERRIDE;
+  void blur_behind_changed() NTK_OVERRIDE;
   void flush_double(int erase_overlay);
   void sendxjunk();
   void activate_window();

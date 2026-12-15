@@ -16,8 +16,12 @@
 #include <NTK/n_draw.H>
 #include <NTK/N_Icyus.H>
 #include "n_icyus.h"
+#include "N_Window_Driver.H"
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <NTK/N_RGB_Image.H>
 
 // ------------------------------------------------------------------ shapes
 
@@ -31,7 +35,8 @@ static double radius_for(int kind, int w, int h) {
   double r;
   switch (kind) {
     case 0:
-      if (s <= ICYUS_SIZE_CONTROL_LG + 4 && l <= 8 * s) r = s / 2.0;   // a pill
+      if (s < ICYUS_SIZE_CONTROL_SM - 4)                r = ICYUS_SHAPE_SM; // small, often packed in rows
+      else if (s <= ICYUS_SIZE_CONTROL_LG + 4 && l <= 8 * s) r = s / 2.0;   // a pill
       else if (s <= ICYUS_SIZE_CONTROL_LG + 4)          r = ICYUS_SHAPE_SM; // a long bar
       else                                              r = ICYUS_SHAPE_LG; // a card
       break;
@@ -48,8 +53,15 @@ static double radius_for(int kind, int w, int h) {
   return r;
 }
 
+// NTK's paths count from the middle of a pixel: (0, 0) is the centre of the
+// first one. Shapes here are given by their edges, as widgets are, so paths
+// move by half a pixel. Without it edges blur over two pixels, and the last
+// one lies outside the widget, where nobody clears it.
+static const double HALF = 0.5;
+
 // A rounded rectangle path for n_begin_complex_polygon()/n_begin_loop().
 static void rrect_path(double x, double y, double w, double h, double r) {
+  x -= HALF; y -= HALF;
   if (r <= 0.5) {
     n_vertex(x, y); n_vertex(x + w, y); n_vertex(x + w, y + h); n_vertex(x, y + h);
     return;
@@ -83,8 +95,20 @@ void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Colo
 void n_icyus_circle_fill(double cx, double cy, double r, N_Color c) {
   n_color(c);
   n_begin_complex_polygon();
-  n_arc(cx, cy, r, 0, 360);
+  n_arc(cx - HALF, cy - HALF, r, 0, 360);
   n_end_complex_polygon();
+}
+
+void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim) {
+  N_Color line = N_Icyus::color(ICYUS_OUTLINE_VARIANT);
+  if (!w->translucent()) {
+    n_rectf(0, 0, w->w(), w->h(), fill);
+    if (rim) { n_color(line); n_rect(0, 0, w->w(), w->h()); }
+    return;
+  }
+  N_Window_Driver::driver(w)->clear_to_transparent();
+  n_icyus_rrect_fill(0, 0, w->w(), w->h(), ICYUS_SHAPE_SM, fill);
+  if (rim) n_icyus_rrect_line(0, 0, w->w(), w->h(), ICYUS_SHAPE_SM, line, 1);
 }
 
 // Colours of a box: shown greyed when the widget is inactive.
@@ -121,9 +145,17 @@ static void up_frame(int x, int y, int w, int h, N_Color) {
   n_icyus_rrect_line(x, y, w, h, radius_for(0, w, h), rim(), 1);
 }
 
-// Sunken: fields and lists have no rim, just a deeper container colour.
+// The rim of a field that other widgets have been drawn over.
+void n_icyus_field_rim(int x, int y, int w, int h, N_Color c) {
+  if (c == NTK_BACKGROUND2_COLOR) n_icyus_rrect_line(x, y, w, h, radius_for(1, w, h), rim(), 1);
+}
+
+// Sunken: fields and lists. In the colours a field has by itself they get the
+// rim too, or they would look like a disabled button on the window's colour.
 static void down_box(int x, int y, int w, int h, N_Color c) {
-  n_icyus_rrect_fill(x, y, w, h, morph(radius_for(1, w, h), w, h), shown(Ntk::box_color(c)));
+  double r = morph(radius_for(1, w, h), w, h);
+  n_icyus_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c)));
+  if (c == NTK_BACKGROUND2_COLOR) n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
 }
 
 static void down_frame(int x, int y, int w, int h, N_Color) {
@@ -185,11 +217,11 @@ void n_icyus_install_boxtypes() {
   // dx, dy, dw, dh: how far inside the box its content starts. Fields keep
   // their text clear of the rounded corners.
   Ntk::set_boxtype(NTK_UP_BOX,          up_box,         1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_BOX,        down_box,       3, 2, 6, 4, focus_ring);
+  Ntk::set_boxtype(NTK_DOWN_BOX,        down_box,       7, 2, 14, 4, focus_ring);
   Ntk::set_boxtype(NTK_THIN_UP_BOX,     thin_up_box,    1, 1, 2, 2, focus_ring);
   Ntk::set_boxtype(NTK_THIN_DOWN_BOX,   thin_down_box,  1, 1, 2, 2, focus_ring);
   Ntk::set_boxtype(NTK_UP_FRAME,        up_frame,       1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_FRAME,      down_frame,     1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(NTK_DOWN_FRAME,      down_frame,     4, 4, 8, 8, focus_ring);
   Ntk::set_boxtype(NTK_THIN_UP_FRAME,   thin_frame,     1, 1, 2, 2, focus_ring);
   Ntk::set_boxtype(NTK_THIN_DOWN_FRAME, thin_frame,     1, 1, 2, 2, focus_ring);
   Ntk::set_boxtype(_FL_ROUND_UP_BOX,    round_up_box,   2, 2, 4, 4, focus_ring);
@@ -216,8 +248,9 @@ void n_icyus_draw_check(int x, int y, int s, double t, int active, N_Color bg) {
     double w = s / 9.0 < 2 ? 2 : s / 9.0;
     n_line_style(NTK_SOLID | NTK_CAP_ROUND | NTK_JOIN_ROUND, (int)(w + .5));
     // the tick draws itself in: short stroke first, then the long one
-    double ax = x + s * .24, ay = y + s * .52, bx = x + s * .42, by = y + s * .70;
-    double cx = x + s * .77, cy = y + s * .32;
+    double ox = x - HALF, oy = y - HALF;
+    double ax = ox + s * .24, ay = oy + s * .52, bx = ox + s * .42, by = oy + s * .70;
+    double cx = ox + s * .77, cy = oy + s * .32;
     double d = t * 2;
     n_begin_line();
     n_vertex(ax, ay);
@@ -331,7 +364,8 @@ int n_icyus_box_is_round(N_Boxtype b) {
 
 N_Color n_icyus_parent_bg(const N_Widget *w) {
   for (N_Widget *p = w->parent(); p; p = p->parent())
-    if (p->box() != NTK_NO_BOX || p->as_window()) return p->color();
+    // a list without a box type draws a field box by itself
+    if (p->box() != NTK_NO_BOX || p->as_window() || p->color() == NTK_BACKGROUND2_COLOR) return p->color();
   return NTK_BACKGROUND_COLOR;
 }
 
@@ -342,6 +376,7 @@ void n_icyus_rrect4_fill(double x, double y, double w, double h,
   if (w <= 0 || h <= 0) return;
   double m = (w < h ? w : h) / 2;
   if (tl > m) tl = m; if (tr > m) tr = m; if (br > m) br = m; if (bl > m) bl = m;
+  x -= HALF; y -= HALF;
   n_color(c);
   n_begin_complex_polygon();
   if (tr > 0.5) n_arc(x + w - tr, y + tr, tr, 90, 0); else n_vertex(x + w, y);
@@ -363,9 +398,43 @@ void n_icyus_gradient_pill(double x, double y, double w, double h, N_Color c1, N
   int n = (int)(span / 2) + 1;
   for (int i = 0; i < n; i++) {
     double a = x + r + span * i / n, b = x + r + span * (i + 1) / n;
-    n_color(n_color_average(c2, c1, (float)((i + 0.5) / n)));
+    n_color(n_icyus_dawn(c1, c2, (i + 0.5) / n));
     n_rectf((int)floor(a), (int)y, (int)ceil(b) - (int)floor(a), (int)ceil(h));
   }
+}
+
+// An arrow: small, round-cornered lines. In the text colour it would be the
+// darkest thing on the widget, so it takes the quiet one.
+int n_icyus_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
+  if (t == NTK_ARROW_CHOICE) o = NTK_ORIENT_DOWN;
+  int dx = 0, dy = 0;
+  switch (o) {
+    case NTK_ORIENT_LEFT:  dx = -1; break;
+    case NTK_ORIENT_RIGHT: dx =  1; break;
+    case NTK_ORIENT_UP:    dy = -1; break;
+    case NTK_ORIENT_DOWN:  dy =  1; break;
+    default: return 0;
+  }
+  int along = dx ? r.w() : r.h(), across = dx ? r.h() : r.w();
+  int n = t == NTK_ARROW_DOUBLE ? 2 : 1;
+  double s = (across - 2) / 2.0;                     // half the width; depth is the same
+  if (s > (along - 2.0) / n) s = (along - 2.0) / n;
+  if (s > 4) s = 4;
+  if (s < 2) s = 2;
+  if (col == NTK_FOREGROUND_COLOR) col = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+  n_color(col);
+  n_line_style(NTK_SOLID | NTK_CAP_ROUND | NTK_JOIN_ROUND, s < 3 ? 1 : 2);
+  for (int i = 0; i < n; i++) {
+    double off = n == 2 ? (i ? 1 : -1) * s * 0.65 : 0;
+    double cx = r.x() + r.w() / 2.0 - HALF + dx * off, cy = r.y() + r.h() / 2.0 - HALF + dy * off;
+    n_begin_line();
+    n_vertex(cx - dx * s / 2 - dy * s, cy - dy * s / 2 - dx * s);
+    n_vertex(cx + dx * s / 2,          cy + dy * s / 2);
+    n_vertex(cx - dx * s / 2 + dy * s, cy - dy * s / 2 + dx * s);
+    n_end_line();
+  }
+  n_line_style(0);
+  return 1;
 }
 
 // How much of a shadow (blurred edge) reaches d pixels outside the edge.
@@ -375,34 +444,67 @@ static double shadow_cover(double d, double blur) {
   return 0.5 * erfc(d / (sigma * 1.4142135623730951));
 }
 
-// Icyus elevation 1..3 under a rounded box, painted onto the colour \p bg
-// that is behind it (so it needs no alpha blending from the platform).
-void n_icyus_shadow(int x, int y, int w, int h, double r, int level, N_Color bg) {
+// How far a point is from the edge of a rounded box (negative: inside it).
+static double box_distance(double px, double py, double x, double y, double w, double h, double r) {
+  double qx = fabs(px - x - w / 2) - w / 2 + r, qy = fabs(py - y - h / 2) - h / 2 + r;
+  double ax = qx > 0 ? qx : 0, ay = qy > 0 ? qy : 0;
+  double in = qx > qy ? qx : qy;
+  return sqrt(ax * ax + ay * ay) + (in < 0 ? in : 0) - r;
+}
+
+// Icyus elevation 1..3 around a rounded box, see-through, so it may fall on
+// anything. The box itself has to be drawn on top of it. Each level is two layers, a near one and a wide one, with their own offsets.
+void n_icyus_shadow(int x, int y, int w, int h, double r, int level) {
   static const Icyus_Shadow E[ICYUS_ELEVATION_COUNT][2] = ICYUS_ELEVATIONS;
-  if (level <= 0) return;
+  if (level <= 0 || w <= 0 || h <= 0) return;
   if (level >= ICYUS_ELEVATION_COUNT) level = ICYUS_ELEVATION_COUNT - 1;
   const Icyus_Shadow *L = E[level];
-  // one shared offset, weighted by how strong each layer is
-  double wsum = 0, ox = 0, oy = 0;
-  int reach = 0;
-  for (int i = 0; i < 2; i++) {
-    double wt = L[i].alpha * (L[i].blur + 1);
-    wsum += wt; ox += L[i].dx * wt; oy += L[i].dy * wt;
-    int rr = L[i].blur + L[i].spread;
-    if (rr > reach) reach = rr;
-  }
-  if (wsum > 0) { ox /= wsum; oy /= wsum; }
-  N_Color sc = n_rgb_color((uchar)(L[0].rgb >> 16), (uchar)(L[0].rgb >> 8), (uchar)L[0].rgb);
   // dark surfaces: shadows read as a deeper dark, keep them a bit stronger
-  float boost = N_Icyus::is_dark() ? 1.4f : 1.0f;
-  for (int d = reach; d >= 0; d--) {
-    double keep = 1;
-    for (int i = 0; i < 2; i++)
-      keep *= 1 - L[i].alpha * shadow_cover(d - L[i].spread, L[i].blur);
-    double a = (1 - keep) * boost;
-    if (a < 0.004) continue;
-    if (a > 1) a = 1;
-    n_icyus_rrect_fill(x - d + ox, y - d + oy, w + 2 * d, h + 2 * d, r + d,
-                       n_color_average(sc, bg, (float)a));
+  const double boost = N_Icyus::is_dark() ? 1.4 : 1.0;
+  const uchar ink[3] = { (uchar)(L[0].rgb >> 16), (uchar)(L[0].rgb >> 8), (uchar)L[0].rgb };
+
+  struct At {                                // one pixel, red green blue alpha
+    int x, y, w, h; double r, boost; const Icyus_Shadow *L; const uchar *ink;
+    void operator()(int px, int py, uchar *out) const {
+      double keep = 1;
+      for (int i = 0; i < 2; i++) {
+        double s = L[i].spread, rr = r + s > 0 ? r + s : 0;
+        double d = box_distance(px + 0.5, py + 0.5, x + L[i].dx - s, y + L[i].dy - s, w + 2 * s, h + 2 * s, rr);
+        keep *= 1 - L[i].alpha * shadow_cover(d, L[i].blur);
+      }
+      double a = (1 - keep) * boost;
+      if (a > 1) a = 1;
+      out[0] = ink[0]; out[1] = ink[1]; out[2] = ink[2]; out[3] = (uchar)(a * 255 + 0.5);
+    }
+  } at = { x, y, w, h, r, boost, L, ink };
+
+  int pad = 0, move = 0;                     // how far it reaches; the largest offset
+  for (int i = 0; i < 2; i++) {
+    int o = abs(L[i].dx) > abs(L[i].dy) ? abs(L[i].dx) : abs(L[i].dy);
+    int p = L[i].blur + L[i].spread + o;
+    if (p > pad) pad = p;
+    if (o + abs(L[i].spread) > move) move = o + abs(L[i].spread);
+  }
+  // Eight pieces around the box. Only the corners change in both directions;
+  // an edge repeats one row (or column) of colours, however long it is.
+  int m = (int)ceil(r) + move + 2, mx = m < w / 2 ? m : w / 2, my = m < h / 2 ? m : h / 2;
+  int xs[4] = { x - pad, x + mx, x + w - mx, x + w + pad };
+  int ys[4] = { y - pad, y + my, y + h - my, y + h + pad };
+  for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++) {
+    if (row == 1 && col == 1) continue;
+    int X = xs[col], Y = ys[row], W = xs[col + 1] - X, H = ys[row + 1] - Y;
+    // edges: only the part outside the box
+    if (col == 1) { H = pad; if (row == 2) Y = y + h; }
+    if (row == 1) { W = pad; if (col == 2) X = x + w; }
+    if (W <= 0 || H <= 0 || !n_not_clipped(X, Y, W, H)) continue;
+    uchar *img = new uchar[(size_t)W * H * 4], *p = img;
+    for (int yy = 0; yy < H; yy++)
+      for (int xx = 0; xx < W; xx++, p += 4) {
+        if (col == 1 && xx)      memcpy(p, p - 4, 4);
+        else if (row == 1 && yy) memcpy(p, p - (size_t)W * 4, 4);
+        else at(X + xx, Y + yy, p);
+      }
+    N_RGB_Image(img, W, H, 4).draw(X, Y);
+    delete[] img;
   }
 }

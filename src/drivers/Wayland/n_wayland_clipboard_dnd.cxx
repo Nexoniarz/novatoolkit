@@ -27,6 +27,7 @@
 #  include "N_Wayland_Graphics_Driver.H"
 #  include "../../flstring.h" // includes <string.h>
 
+#  include <string>
 #  include <errno.h>
 #  include <stdio.h>
 #  include <stdlib.h>
@@ -34,6 +35,11 @@
 
 ////////////////////////////////////////////////////////////////
 // Code used for copy and paste and DnD into the program:
+
+// in Ntk.cxx: see Ntk::copy_html()
+extern std::string n_clipboard_html, n_clipboard_html_next;
+extern std::string n_html_from(const char *data, size_t len);
+static struct wl_data_offer *html_offer = NULL; // the last one that has HTML
 
 static char *n_selection_buffer[2];
 static int n_selection_length[2];
@@ -48,25 +54,26 @@ static const char wld_plain_text_clipboard[] = "text/plain;charset=utf-8";
 
 int N_Wayland_Screen_Driver::clipboard_contains(const char *type)
 {
+  if (type == Ntk::clipboard_html)
+    return n_i_own_selection[1] ? !n_clipboard_html.empty() : n_selection_offer && html_offer == n_selection_offer;
   return n_selection_type[1] == type;
 }
 
 
 struct data_source_write_struct {
-  size_t rest;
-  char *from;
+  std::string data;                // a copy: the next one may be put there meanwhile
+  size_t at;
 };
 
 void write_data_source_cb(NTK_SOCKET fd, data_source_write_struct *data) {
-  while (data->rest) {
-    ssize_t n = write(fd, data->from, data->rest);
+  while (data->at < data->data.size()) {
+    ssize_t n = write(fd, data->data.data() + data->at, data->data.size() - data->at);
     if (n == -1) {
       if (errno == EAGAIN) return;
       Ntk::error("write_data_source_cb: error while writing clipboard data\n");
       break;
     }
-    data->from += n;
-    data->rest -= n;
+    data->at += n;
   }
   Ntk::remove_fd(fd, NTK_WRITE);
   delete data;
@@ -78,13 +85,15 @@ static void data_source_handle_send(void *data, struct wl_data_source *source,
                                     const char *mime_type, int fd) {
   n_intptr_t rank = (n_intptr_t)data;
 //fprintf(stderr, "data_source_handle_send: %s fd=%d l=%d\n", mime_type, fd, n_selection_length[1]);
-  if (((!strcmp(mime_type, wld_plain_text_clipboard) || !strcmp(mime_type, "text/plain")) &&
+  bool html = !strcmp(mime_type, "text/html") && rank == 1 && !n_clipboard_html.empty();
+  if (html || ((!strcmp(mime_type, wld_plain_text_clipboard) || !strcmp(mime_type, "text/plain")) &&
        n_selection_type[rank] == Ntk::clipboard_plain_text)
       ||
     (!strcmp(mime_type, "image/bmp") && n_selection_type[rank] == Ntk::clipboard_image) ) {
     data_source_write_struct *write_data = new data_source_write_struct;
-    write_data->rest = n_selection_length[rank];
-    write_data->from = n_selection_buffer[rank];
+    if (html) write_data->data = n_clipboard_html;
+    else write_data->data.assign(n_selection_buffer[rank], n_selection_length[rank]);
+    write_data->at = 0;
     Ntk::add_fd(fd, NTK_WRITE, (N_FD_Handler)write_data_source_cb, write_data);
   } else {
     //Ntk::error("Destination client requested unsupported MIME type: %s\n", mime_type);
@@ -284,6 +293,7 @@ static void data_offer_handle_offer(void *data, struct wl_data_offer *offer,
                                     const char *mime_type) {
   // runs when app becomes active and lists possible clipboard types
 //fprintf(stderr, "Clipboard offer=%p supports MIME type: %s\n", offer, mime_type);
+  if (strcmp(mime_type, "text/html") == 0) html_offer = offer;
   if (strcmp(mime_type, "image/png") == 0) {
     n_selection_type[1] = Ntk::clipboard_image;
     n_selection_offer_type = "image/png";
@@ -345,6 +355,7 @@ static void data_device_handle_data_offer(void *data, struct wl_data_device *dat
 //fprintf(stderr, "data_device_handle_data_offer offer=%p\n", offer);
   n_selection_type[1] = NULL;
   n_selection_offer_type = NULL;
+  if (html_offer == offer) html_offer = NULL;
   wl_data_offer_add_listener(offer, &data_offer_listener, NULL);
 }
 
@@ -515,6 +526,7 @@ static void data_device_handle_drop(void *data, struct wl_data_device *data_devi
   }
 
   if (doing_dnd) {
+    Ntk::e_clipboard_type = Ntk::clipboard_plain_text;
     Ntk::e_text = n_selection_buffer[0];
     Ntk::e_length = n_selection_length[0];
   } else {
@@ -614,14 +626,40 @@ static int get_clipboard_image() {
 }
 
 
+static std::string get_clipboard_html() {
+  std::string s;
+  int fds[2];
+  if (pipe(fds)) return s;
+  wl_data_offer_receive(n_selection_offer, "text/html", fds[1]);
+  close(fds[1]);
+  wl_display_flush(N_Wayland_Screen_Driver::wl_display);
+  char buf[4096];
+  ssize_t n;
+  while ((n = read(fds[0], buf, sizeof(buf))) > 0 || (n < 0 && errno == EINTR)) if (n > 0) s.append(buf, n);
+  close(fds[0]);
+  return n_html_from(s.data(), s.size());
+}
+
+
 void N_Wayland_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *type) {
   if (clipboard != 1) return;
   if (n_i_own_selection[1]) {
     // We already have it, do it quickly without compositor.
+    if (clipboard == 1 && type == Ntk::clipboard_html && !n_clipboard_html.empty()) {
+      std::string html = n_clipboard_html;
+      Ntk::e_text = &html[0];
+      Ntk::e_length = (int)html.size();
+      Ntk::e_clipboard_type = Ntk::clipboard_html;
+      receiver.handle(NTK_PASTE);
+      Ntk::e_text = 0;
+      return;
+    }
+    if (type == Ntk::clipboard_html) type = Ntk::clipboard_plain_text;
     if (type == Ntk::clipboard_plain_text && n_selection_type[1] == type) {
       Ntk::e_text = n_selection_buffer[1];
       Ntk::e_length = n_selection_length[1];
       if (!Ntk::e_text) Ntk::e_text = (char *)"";
+      Ntk::e_clipboard_type = Ntk::clipboard_plain_text;
     } else if (type == Ntk::clipboard_image && n_selection_type[1] == type) {
       Ntk::e_clipboard_data = N_Unix_System_Driver::own_bmp_to_RGB(n_selection_buffer[1]);
       Ntk::e_clipboard_type = Ntk::clipboard_image;
@@ -631,6 +669,19 @@ void N_Wayland_Screen_Driver::paste(N_Widget &receiver, int clipboard, const cha
   }
   // otherwise get the compositor to return it:
   if (!n_selection_offer) return;
+  if (type == Ntk::clipboard_html) {
+    std::string html;
+    if (clipboard_contains(type)) html = get_clipboard_html();
+    if (!html.empty()) {
+      Ntk::e_text = &html[0];
+      Ntk::e_length = (int)html.size();
+      Ntk::e_clipboard_type = Ntk::clipboard_html;
+      receiver.handle(NTK_PASTE);
+      Ntk::e_text = 0;
+      return;
+    }
+    type = Ntk::clipboard_plain_text;
+  }
   if (type == Ntk::clipboard_plain_text && clipboard_contains(Ntk::clipboard_plain_text)) {
     get_clipboard_or_dragged_text(n_selection_offer);
     Ntk::e_text = n_selection_buffer[1];
@@ -668,17 +719,19 @@ void N_Wayland_Screen_Driver::copy(const char *stuff, int len, int clipboard,
     n_selection_buffer[clipboard] = new char[len+100];
     n_selection_buffer_length[clipboard] = len+100;
   }
+  if (clipboard == 1) n_clipboard_html = n_clipboard_html_next;
   memcpy(n_selection_buffer[clipboard], stuff, len);
   n_selection_buffer[clipboard][len] = 0; // needed for direct paste
   n_selection_length[clipboard] = len;
   n_i_own_selection[clipboard] = 1;
   n_selection_type[clipboard] = Ntk::clipboard_plain_text;
-  if (clipboard == 1) {
+  if (clipboard == 1 && seat && seat->data_device) {   // without a seat, only we can paste it
     if (seat->data_source) wl_data_source_destroy(seat->data_source);
     seat->data_source = wl_data_device_manager_create_data_source(seat->data_device_manager);
     // we transmit the adequate value of index in n_selection_buffer[index]
     wl_data_source_add_listener(seat->data_source, &data_source_listener, (void*)1);
     wl_data_source_offer(seat->data_source, wld_plain_text_clipboard);
+    if (!n_clipboard_html.empty()) wl_data_source_offer(seat->data_source, "text/html");
     wl_data_device_set_selection(seat->data_device,
                                  seat->data_source,
                                  seat->keyboard_enter_serial);
@@ -690,12 +743,14 @@ void N_Wayland_Screen_Driver::copy(const char *stuff, int len, int clipboard,
 // takes a raw RGB image and puts it in the copy/paste buffer
 void N_Wayland_Screen_Driver::copy_image(const unsigned char *data, int W, int H){
   if (!data || W <= 0 || H <= 0) return;
+  n_clipboard_html.clear();
   delete[] n_selection_buffer[1];
   n_selection_buffer[1] =
     (char *)N_Unix_System_Driver::create_bmp(data,W,H,&n_selection_length[1]);
   n_selection_buffer_length[1] = n_selection_length[1];
   n_i_own_selection[1] = 1;
   n_selection_type[1] = Ntk::clipboard_image;
+  if (!seat || !seat->data_device) return;
   if (seat->data_source) wl_data_source_destroy(seat->data_source);
   seat->data_source = wl_data_device_manager_create_data_source(seat->data_device_manager);
   // we transmit the adequate value of index in n_selection_buffer[index]

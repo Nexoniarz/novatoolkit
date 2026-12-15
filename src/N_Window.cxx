@@ -40,6 +40,8 @@ char N_Window::show_next_window_iconic_ = 0;
 N_Window *N_Window::current_;
 
 void N_Window::_Fl_Window() {
+  opacity_ = background_opacity_ = 1;
+  blur_behind_ = false;
   cursor_default = NTK_CURSOR_DEFAULT;
   type(NTK_WINDOW);
   box(NTK_FLAT_BOX);
@@ -88,6 +90,7 @@ N_Group((N_Group::current(0),0), 0, W, H, l)
 
 N_Window::~N_Window() {
   hide();
+  if (current_ == this) current_ = 0;           // drawing code looks at it
   if (xclass_) {
     free(xclass_);
   }
@@ -533,6 +536,28 @@ void N_Window::draw_backdrop() {
     l1.draw(0,0,w(),h(),align());
   }
 }
+
+static double unit(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+void N_Window::opacity(double o) {
+  opacity_ = (float)unit(o);
+  if (shown()) pWindowDriver->opacity_changed();
+}
+
+void N_Window::background_opacity(double o) {
+  float was = background_opacity_;
+  background_opacity_ = (float)unit(o);
+  if (was == background_opacity_ || !shown()) return;
+  if ((was < 1) != (background_opacity_ < 1)) pWindowDriver->translucency_changed();
+  redraw();
+}
+
+void N_Window::blur_behind(bool on) {
+  blur_behind_ = on;
+  if (shown()) pWindowDriver->blur_behind_changed();
+}
+
+bool N_Window::translucent() const { return flx_ && pWindowDriver->translucent(); }
 
 void N_Window::make_current()
 {

@@ -1063,6 +1063,18 @@ public:
   /**  Denotes image data
    */
   static char const * const clipboard_image;
+  /** Denotes formatted text, as HTML. See copy_html(). */
+  static char const * const clipboard_html;
+
+  /**
+    Puts formatted text on the clipboard: programs that understand HTML get \p html,
+    all others \p plain. Where HTML isn't supported (macOS), it is only the plain text.
+
+    paste(widget, 1, Ntk::clipboard_html) asks for it. The widget then gets NTK_PASTE
+    with Ntk::event_clipboard_type() == Ntk::clipboard_html and the HTML in
+    Ntk::event_text(), or plain text with Ntk::clipboard_plain_text if there is no HTML.
+  */
+  static void copy_html(const char *html, const char *plain);
 
   /**
     Initiate a Drag And Drop operation. The selection buffer should be

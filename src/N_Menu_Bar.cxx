@@ -18,6 +18,7 @@
 #include <NTK/N_Menu_Bar.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 void N_Menu_Bar::draw() {
   if (N_Icyus::active() && (box() == NTK_UP_BOX || box() == NTK_THIN_UP_BOX)) {
@@ -32,17 +33,18 @@ void N_Menu_Bar::draw() {
   int X = x()+6;
   for (m=menu()->first(); m->text; m = m->next()) {
     int W = m->measure(0,this) + 16;
-    m->draw(X, y(), W, h(), this);
+    m->draw(n_rtl ? 2 * x() + w() - X - W : X, y(), W, h(), this);
     X += W;
     if (m->flags & NTK_MENU_DIVIDER) {
       int y1 = y() + Ntk::box_dy(box());
       int y2 = y1 + h() - Ntk::box_dh(box()) - 1;
 
       // Draw a vertical divider between menus...
+      int dx = n_rtl ? 2 * x() + w() - X + 5 : X - 6;
       n_color(NTK_DARK3);
-      n_yxline(X - 6, y1, y2);
+      n_yxline(dx, y1, y2);
       n_color(NTK_LIGHT3);
-      n_yxline(X - 5, y1, y2);
+      n_yxline(dx + 1, y1, y2);
     }
   }
 }

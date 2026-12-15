@@ -109,69 +109,9 @@ static bool object_of(const char *path, N_Widget **w, int *item) {
 
 // ------------------------------------------------------------------ the tree
 
-static bool exposed(N_Widget *w) {
-  if (!w->visible()) return false;
-  if (N_Accessible::role(w) == N_ROLE_NONE) return false;
-  return true;
-}
-
-// Top-level windows are the app's children.
-static int top_windows(N_Window **out, int max) {
-  int n = 0;
-  for (N_Window *win = Ntk::first_window(); win; win = Ntk::next_window(win)) {
-    if (win->parent() || win->override() || win->tooltip_window() || win->menu_window()) continue;
-    if (N_Accessible::role(win) == N_ROLE_NONE) continue;
-    if (n < max && out) out[n] = win;
-    n++;
-  }
-  return n;
-}
-
-// Children: shown children of a group; a hidden-role child hands its own up.
-static int children_of(N_Widget *w, N_Widget **out, int max) {
-  if (!w) {
-    N_Window *wins[64];
-    int n = top_windows(wins, 64);
-    for (int i = 0; i < n && i < max; i++) if (out) out[i] = wins[i];
-    return n;
-  }
-  N_Group *g = w->as_group();
-  if (!g) return 0;
-  // composite widgets read as one thing: no children
-  N_Role r = N_Accessible::role(w);
-  if (r == N_ROLE_SPIN_BUTTON || r == N_ROLE_TEXT_AREA || r == N_ROLE_TERMINAL ||
-      r == N_ROLE_LIST || r == N_ROLE_TREE || r == N_ROLE_TABLE) return 0;
-  // a closed tab is still listed (it just shows nothing inside)
-  if (r == N_ROLE_TAB && !w->visible()) return 0;
-  bool all_tabs = (r == N_ROLE_TAB_LIST);
-  int n = 0;
-  for (int i = 0; i < g->children(); i++) {
-    N_Widget *c = g->child(i);
-    if (!c->visible() && !all_tabs) continue;
-    if (N_Accessible::role(c) == N_ROLE_NONE) {
-      if (c->as_group()) {                      // pass its children through
-        N_Widget *sub[256];
-        int m = children_of(c, sub, 256);
-        for (int k = 0; k < m; k++) { if (n < max && out) out[n] = sub[k]; n++; }
-      }
-      continue;
-    }
-    if (n < max && out) out[n] = c;
-    n++;
-  }
-  return n;
-}
-
-static N_Widget *parent_of(N_Widget *w) {          // 0: the app
-  if (w->as_window() && !w->parent()) return 0;
-  N_Widget *p = w->parent();
-  while (p && !exposed(p) && p->parent()) p = p->parent();
-  return p;
-}
-
 static int index_in_parent(N_Widget *w) {
   N_Widget *kids[512];
-  int n = children_of(parent_of(w), kids, 512);
+  int n = n_a11y_children(n_a11y_parent(w), kids, 512);
   for (int i = 0; i < n && i < 512; i++) if (kids[i] == w) return i;
   return -1;
 }
@@ -280,7 +220,7 @@ static void append_item_ref(DBusMessageIter *it, N_Widget *w, int i) {
 }
 
 static void append_parent_ref(DBusMessageIter *it, N_Widget *w) {
-  if (w) { append_ref(it, parent_of(w)); return; }
+  if (w) { append_ref(it, n_a11y_parent(w)); return; }
   // the app's parent: the registry's desktop object
   DBusMessageIter s;
   const char *n = parent_name, *p = parent_path;
@@ -344,7 +284,7 @@ static bool append_property(DBusMessageIter *it, N_Widget *w, const char *iface,
   if (!strcmp(iface, IF_ACC)) {
     if (!strcmp(prop, "Name")) {
       const char *n = w ? N_Accessible::name(w) : "NTK app";
-      if (!w) { N_Window *wins[1]; if (top_windows(wins, 1)) n = N_Accessible::name(wins[0]); }
+      if (!w) { N_Window *wins[1]; if (n_a11y_windows(wins, 1)) n = N_Accessible::name(wins[0]); }
       n = safe(n); append_variant(it, DBUS_TYPE_STRING, &n); return true;
     }
     if (!strcmp(prop, "Description")) {
@@ -359,7 +299,7 @@ static bool append_property(DBusMessageIter *it, N_Widget *w, const char *iface,
       return true;
     }
     if (!strcmp(prop, "ChildCount")) {
-      dbus_int32_t n = (w && N_Accessible::items(w)) ? N_Accessible::items(w) : children_of(w, 0, 0);
+      dbus_int32_t n = (w && N_Accessible::items(w)) ? N_Accessible::items(w) : n_a11y_children(w, 0, 0);
       append_variant(it, DBUS_TYPE_INT32, &n); return true;
     }
     if (!strcmp(prop, "Locale")) { const char *l = "en"; append_variant(it, DBUS_TYPE_STRING, &l); return true; }
@@ -498,17 +438,18 @@ static DBusHandlerResult accessible(DBusMessage *msg, N_Widget *w, const char *m
     dbus_int32_t i = 0;
     dbus_message_get_args(msg, NULL, DBUS_TYPE_INT32, &i, DBUS_TYPE_INVALID);
     N_Widget *kids[512];
-    int n = children_of(w, kids, 512);
+    int n = n_a11y_children(w, kids, 512);
     int ni = w ? N_Accessible::items(w) : 0;
     if (ni) { if (i >= 0 && i < ni) append_item_ref(&it, w, i); else append_ref(&it, 0, true); }
     else if (i >= 0 && i < n && i < 512) append_ref(&it, kids[i]); else append_ref(&it, 0, true);
   } else if (!strcmp(m, "GetChildren")) {
     N_Widget *kids[512];
-    int n = children_of(w, kids, 512);
+    int n = n_a11y_children(w, kids, 512);
     int ni = w ? N_Accessible::items(w) : 0;
     DBusMessageIter a;
     dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "(so)", &a);
-    for (int i = 0; i < ni; i++) append_item_ref(&a, w, i);
+    // a list can have millions of rows: the first ones here, the rest by GetChildAtIndex
+    for (int i = 0; i < ni && i < 1000; i++) append_item_ref(&a, w, i);
     for (int i = 0; !ni && i < n && i < 512; i++) append_ref(&a, kids[i]);
     dbus_message_iter_close_container(&it, &a);
   } else if (!strcmp(m, "GetIndexInParent")) {
@@ -562,7 +503,7 @@ static DBusHandlerResult application(DBusMessage *msg, const char *m) {
 
 static N_Widget *widget_at(N_Widget *w, int sx, int sy) {
   N_Widget *kids[512];
-  int n = children_of(w, kids, 512);
+  int n = n_a11y_children(w, kids, 512);
   for (int i = n - 1; i >= 0; i--) {
     if (i >= 512) continue;
     int X, Y, W, H;
@@ -1232,7 +1173,7 @@ void n_a11y_bridge_changed(N_Widget *w) {
   emit(w, EV_OBJ, "PropertyChange", "accessible-name", 0, 0, DBUS_TYPE_STRING, &n);
 }
 
-#else // no D-Bus
+#elif !defined(_WIN32) // no D-Bus (Windows: n_uia.cxx)
 
 void n_a11y_bridge_start() {}
 bool n_a11y_bridge_active() { return false; }

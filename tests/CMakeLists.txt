@@ -1,0 +1,29 @@
+#
+# NTK's automated tests: one program, ntk-tests. It needs a display;
+# `./ntk test` gives it one without a screen, on X11 and on Wayland.
+#
+# Copyright 2026 by the NovaToolkit authors.
+#
+
+add_executable(ntk-tests
+  main.cxx
+  test_bidi.cxx
+  test_calendar.cxx
+  test_data_view.cxx
+  test_glass.cxx
+  test_language.cxx
+  test_model.cxx
+  test_rich.cxx
+  test_signal.cxx
+  test_task.cxx
+  test_action.cxx
+  test_uia.cxx
+  test_undo.cxx
+  test_widgets.cxx
+)
+target_link_libraries(ntk-tests PRIVATE ntk::ntk)
+set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+add_test(NAME ntk-tests COMMAND ntk-tests)
+set_tests_properties(ntk-tests PROPERTIES
+  ENVIRONMENT "NTK_ICYUS_FOLLOW_SYSTEM=0;NTK_A11Y=0;NTK_REDUCED_MOTION=1")

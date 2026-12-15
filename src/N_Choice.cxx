@@ -15,6 +15,7 @@
 //
 
 #include <NTK/Ntk.H>
+#include "n_icyus.h"
 #include <NTK/N_Choice.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
@@ -57,6 +58,18 @@ void N_Choice::draw() {
       box_color = n_lighter(color());
   }
 
+  // Icyus: a field that opens a list, not a button
+  bool icyus = Ntk::is_scheme("icyus") && box() == NTK_UP_BOX;
+  if (icyus) {
+    btype = NTK_DOWN_BOX;
+    if (box_color == NTK_BACKGROUND_COLOR) box_color = NTK_BACKGROUND2_COLOR;
+    dx = Ntk::box_dx(btype); dy = Ntk::box_dy(btype);
+    W = 16; H = h() - 2 * dy; X = x() + w() - W - dx; Y = y() + dy;
+    ab = N_Rect(X, Y, W, H);
+  }
+
+  if (n_rtl) ab.x(x() + dx);       // right to left: the arrow is at the left end
+
   // Draw the widget box
 
   draw_box(btype, box_color);
@@ -74,7 +87,7 @@ void N_Choice::draw() {
         Ntk::is_scheme("gleam") ||
         Ntk::is_scheme("oxy")) {
       // draw the divider
-      int x1 = x() + w() - W - 2 * dx;
+      int x1 = n_rtl ? x() + W + 2 * dx : x() + w() - W - 2 * dx;
       int y1 = y() + dy;
       int y2 = y() + h() - dy;
 
@@ -102,6 +115,8 @@ void N_Choice::draw() {
 
     // Clip
     int xx = x() + dx, yy = y() + dy + 1, ww = w() - W, hh = H - 2;
+    if (icyus) { yy = y(); hh = h(); }    // centred like the text of a button next to it
+    if (n_rtl) xx = x() + w() - dx - ww;
     n_push_clip(xx, yy, ww, hh);
 
     if (Ntk::scheme()) {
@@ -116,9 +131,13 @@ void N_Choice::draw() {
       l.h_margin_ = l.v_margin_ = l.spacing = 0;
       if (!m.active()) l.color = n_inactive((N_Color)l.color);
       n_draw_shortcut = 2; // hack value to make '&' disappear
-      l.draw(xx+3, yy, ww>6 ? ww-6 : 0, hh, NTK_ALIGN_LEFT);
+      int in = icyus ? 1 : 3;
+      l.draw(xx+in, yy, ww>2*in ? ww-2*in : 0, hh, n_rtl_align(NTK_ALIGN_LEFT));
       n_draw_shortcut = 0;
-      if ( Ntk::focus() == this ) draw_focus(box(), xx, yy, ww, hh);
+      if ( Ntk::focus() == this ) {
+        if (icyus) draw_focus(btype, x(), y(), w(), h());
+        else draw_focus(box(), xx, yy, ww, hh);
+      }
     }
     else {
       n_draw_shortcut = 2; // hack value to make '&' disappear

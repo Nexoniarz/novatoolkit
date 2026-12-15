@@ -42,6 +42,10 @@
 
 enum {LEFT, RIGHT, SELECTED};
 
+// Right to left the bar is mirrored: all positions are kept as if it ran left to
+// right, and turned around here, when drawing and when the pointer comes.
+static int turn(const N_Widget *t, int X, int W = 1) { return n_rtl ? 2 * t->x() + t->w() - X - W : X; }
+
 static int n_min(int a, int b) { return a < b ? a : b; }
 
 /** Make sure that we redraw all tabs when new children are added. */
@@ -291,6 +295,7 @@ N_Widget *N_Tabs::which(int event_x, int event_y) {
   } else {
     if (event_y > y()+H || event_y < y()) return 0;
   }
+  event_x = turn(this, event_x);
   if (event_x < x()) return 0;
   N_Widget *ret = 0L;
   const int nc = children();
@@ -317,6 +322,7 @@ N_Widget *N_Tabs::which(int event_x, int event_y) {
  */
 int N_Tabs::hit_close(N_Widget *o, int event_x, int event_y) {
   (void)event_y;
+  event_x = turn(this, event_x);
   for (int i=0; i<children(); i++) {
     if (child(i)==o) {
       // never hit the "close" button on a compressed tab unless it's the active one
@@ -339,6 +345,7 @@ int N_Tabs::hit_close(N_Widget *o, int event_x, int event_y) {
 int N_Tabs::hit_overflow_menu(int event_x, int event_y) {
   if (!has_overflow_menu)
     return 0;
+  event_x = turn(this, event_x);
   int H = tab_height();
   if (event_x < x()+w()-abs(H)+OV_BORDER)
     return 0;
@@ -358,6 +365,7 @@ int N_Tabs::hit_overflow_menu(int event_x, int event_y) {
  \return 1 if we hit the tabs area, and 0 otherwise
  */
 int N_Tabs::hit_tabs_area(int event_x, int event_y) {
+  event_x = turn(this, event_x);
   int H = tab_height();
   if (H >= 0) {
     if (event_y > y()+H)
@@ -466,7 +474,7 @@ void N_Tabs::handle_overflow_menu() {
   }
 
   // show the menu and handle the selection
-  const N_Menu_Item *m = overflow_menu->popup(x()+w()-H+OV_BORDER, (tab_height()>0)?(y()+H):(y()+h()-OV_BORDER));
+  const N_Menu_Item *m = overflow_menu->popup(n_rtl ? x()+H-OV_BORDER : x()+w()-H+OV_BORDER, (tab_height()>0)?(y()+H):(y()+h()-OV_BORDER));
   if (m) {
     N_Widget *o = (N_Widget*)m->user_data();
     push(0);
@@ -490,16 +498,17 @@ void N_Tabs::draw_overflow_menu_button() {
   if (H > 0) {
     X = x() + w() - H + OV_BORDER;
     if (OV_BORDER > 0)
-      n_rectf(X, y(), H - OV_BORDER, OV_BORDER, color());
+      n_rectf(turn(this, X, H - OV_BORDER), y(), H - OV_BORDER, OV_BORDER, color());
     Y = y() + OV_BORDER;
   } else {
     H = -H;
     X = x() + w() - H + OV_BORDER;
     Y = y() + h() - H;
     if (OV_BORDER > 0)
-      n_rectf(X, Y + H - OV_BORDER, H - OV_BORDER, OV_BORDER, color());
+      n_rectf(turn(this, X, H - OV_BORDER), Y + H - OV_BORDER, H - OV_BORDER, OV_BORDER, color());
   }
   H -= OV_BORDER;
+  X = turn(this, X, H);
   draw_box(box(), X, Y, H, H, color());
   N_Rect r(X, Y, H, H);
   // labelcolor() is historically used to contrast selectioncolor() and is
@@ -556,7 +565,7 @@ int N_Tabs::handle(int event) {
         (children() > 0) &&
         hit_tabs_area(Ntk::event_x(), Ntk::event_y()) ) {
       int original_tab_offset = tab_offset;
-      tab_offset -= 2 * Ntk::event_dx();
+      tab_offset -= (n_rtl ? -2 : 2) * Ntk::event_dx();
       if (tab_offset > 0)
         tab_offset = 0;
       int m = 0;
@@ -596,7 +605,7 @@ int N_Tabs::handle(int event) {
       if (tab_pos[children()] < w() && tab_offset == 0) {
         // fall through
       } else if (!Ntk::event_is_click()) {
-        tab_offset = initial_tab_offset + Ntk::event_x() - initial_x;
+        tab_offset = initial_tab_offset + (n_rtl ? initial_x - Ntk::event_x() : Ntk::event_x() - initial_x);
         int m = 0;
         if (overflow_type == OVERFLOW_PULLDOWN) m = abs(tab_height()) - OV_BORDER;
         if (tab_offset > 0) {
@@ -654,8 +663,10 @@ int N_Tabs::handle(int event) {
       if (Ntk::event() == NTK_UNFOCUS) return 0;
       else return 1;
     } else return N_Group::handle(event);
-  case NTK_KEYBOARD:
-    switch (Ntk::event_key()) {
+  case NTK_KEYBOARD: {
+    int k = Ntk::event_key();
+    if (n_rtl && (k == NTK_Left || k == NTK_Right)) k = NTK_Left + NTK_Right - k;
+    switch (k) {
       case NTK_Left:
         if (!children()) return 0;
         if (child(0)->visible()) return 0;
@@ -680,7 +691,7 @@ int N_Tabs::handle(int event) {
       default:
         break;
     }
-    return N_Group::handle(event);
+    return N_Group::handle(event); }
   case NTK_SHORTCUT:
     for (i = 0; i < children(); ++i) {
       N_Widget *c = child(i);
@@ -909,6 +920,7 @@ void N_Tabs::draw() {
     if (selected != -1) {
       int stem_x = x() + tab_pos[selected] + tab_offset;
       int stem_w = n_min(tab_pos[selected+1] - tab_pos[selected], tab_width[selected]);
+      stem_x = turn(this, stem_x, stem_w);
       if (colored_selection_border) {
         if (tabs_at_top)
           n_rectf(stem_x, selection_border_y, stem_w, selection_border_h/2, selection_color());
@@ -930,7 +942,7 @@ void N_Tabs::draw() {
     clip_left = x();
     for (i=0; i<safe_selected; i++) {
       clip_right = (i<tab_count-1) ? x()+(tab_offset+tab_pos[i+1]+tab_width[i+1]/2) : x() + w();
-      n_push_clip(clip_left, tabs_y, clip_right-clip_left, tabs_h);
+      n_push_clip(turn(this, clip_left, clip_right-clip_left), tabs_y, clip_right-clip_left, tabs_h);
       draw_tab(x()+tab_pos[i], x()+tab_pos[i+1],
                tab_width[i], H, child(i), tab_flags[i], LEFT);
       n_pop_clip();
@@ -939,7 +951,7 @@ void N_Tabs::draw() {
     clip_right = x() + w();
     for (i=children()-1; i > safe_selected; i--) {
       clip_left = (i>0) ? (tab_offset+tab_pos[i]-tab_width[i-1]/2) : x();
-      n_push_clip(clip_left, tabs_y, clip_right-clip_left, tabs_h);
+      n_push_clip(turn(this, clip_left, clip_right-clip_left), tabs_y, clip_right-clip_left, tabs_h);
       draw_tab(x()+tab_pos[i], x()+tab_pos[i+1],
                tab_width[i], H, child(i), tab_flags[i], RIGHT);
       n_pop_clip();
@@ -1024,6 +1036,8 @@ void N_Tabs::draw_tab(int x1, int x2, int W, int H, N_Widget* o, int flags, int 
   int yofs = sel ? 0 : BORDER;
 
   if ((x2 < x1+W) && what == RIGHT) x1 = x2 - W;
+  bool close = (o->when() & NTK_WHEN_CLOSED) && (H >= 0 ? !(flags & 1) : x1 + W < x2);
+  x1 = turn(this, x1, W);
 
   if (H >= 0) {
     H += dh;
@@ -1034,17 +1048,17 @@ void N_Tabs::draw_tab(int x1, int x2, int W, int H, N_Widget* o, int flags, int 
     o->labelcolor(sel ? labelcolor() : o->labelcolor());
 
     // Draw the "close" button if requested
-    if ( (o->when() & NTK_WHEN_CLOSED) && !(flags & 1) ) {
+    if (close) {
       int sz = labelsize()/2, sy = (H - sz)/2;
       N_Color close_color = n_contrast(NTK_GRAY_RAMP+0, bc);
       if (!active_r())
         close_color = n_inactive(close_color);
-      n_draw_symbol("@3+", x1 + EXTRASPACE/2, y() + yofs/2 + sy, sz, sz, close_color);
+      n_draw_symbol("@3+", n_rtl ? x1 + W - EXTRASPACE/2 - sz : x1 + EXTRASPACE/2, y() + yofs/2 + sy, sz, sz, close_color);
       wc = sz + EXTRAGAP;
     }
 
     // Draw the label text
-    o->draw_label(x1 + wc, y() + yofs, W - wc, H - yofs, tab_align());
+    o->draw_label(n_rtl ? x1 : x1 + wc, y() + yofs, W - wc, H - yofs, tab_align());
 
     // Draw the focus box
     if (Ntk::focus() == this && o->visible())
@@ -1059,17 +1073,17 @@ void N_Tabs::draw_tab(int x1, int x2, int W, int H, N_Widget* o, int flags, int 
     o->labelcolor(sel ? labelcolor() : o->labelcolor());
 
     // Draw the "close" button if requested
-    if ( (o->when() & NTK_WHEN_CLOSED) && (x1+W < x2) ) {
+    if (close) {
       int sz = labelsize()/2, sy = (H - sz)/2;
       N_Color close_color = n_contrast(NTK_GRAY_RAMP+0, bc);
       if (!active_r())
         close_color = n_inactive(close_color);
-      n_draw_symbol("@3+", x1 + EXTRASPACE/2, y() + h() - H -yofs/2 + sy, sz, sz, close_color);
+      n_draw_symbol("@3+", n_rtl ? x1 + W - EXTRASPACE/2 - sz : x1 + EXTRASPACE/2, y() + h() - H -yofs/2 + sy, sz, sz, close_color);
       wc = sz + EXTRAGAP;
     }
 
     // Draw the label text
-    o->draw_label(x1 + wc, y() + h() - H, W - wc, H - yofs, tab_align());
+    o->draw_label(n_rtl ? x1 : x1 + wc, y() + h() - H, W - wc, H - yofs, tab_align());
 
     // Draw the focus box
     if (Ntk::focus() == this && o->visible())
@@ -1272,6 +1286,7 @@ void N_Tabs::draw_icyus() {
       int x1 = x() + tab_pos[i] + tab_offset;
       int W = tab_pos[i + 1] - tab_pos[i];
       if (tab_width[i] < W) W = tab_width[i];
+      x1 = turn(this, x1, W);
       bool is_sel = (i == selected);
       double r = ICYUS_SHAPE_MD;
 
@@ -1286,7 +1301,7 @@ void N_Tabs::draw_icyus() {
       int wc = 0;
       if (o->when() & NTK_WHEN_CLOSED) {
         int sz = labelsize() / 2, sy = (th - sz) / 2;
-        n_draw_symbol("@3+", x1 + EXTRASPACE / 2, ty + sy, sz, sz, N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
+        n_draw_symbol("@3+", n_rtl ? x1 + W - EXTRASPACE / 2 - sz : x1 + EXTRASPACE / 2, ty + sy, sz, sz, N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
         wc = sz + EXTRAGAP;
       }
 
@@ -1299,7 +1314,9 @@ void N_Tabs::draw_icyus() {
       if (is_sel && of == NTK_HELVETICA) o->labelfont(NTK_HELVETICA_BOLD);
       int prev = n_draw_shortcut;
       n_draw_shortcut = 1;
-      o->draw_label(x1 + wc, ty, W - wc, th, tab_align());
+      n_push_clip(x1, ty, W, th);          // squeezed tabs must not run into the next
+      o->draw_label(n_rtl ? x1 : x1 + wc, ty, W - wc, th, tab_align());
+      n_pop_clip();
       n_draw_shortcut = prev;
       o->labelcolor(oc);
       o->labelfont(of);
@@ -1311,8 +1328,9 @@ void N_Tabs::draw_icyus() {
         if (gw > iw) gw = iw;
         if (gw > 0) {
           int iy = top ? ty + th - 3 : ty;
-          n_push_clip(ix, iy, gw, 3);
-          n_icyus_gradient_pill(ix, iy, iw, 6, N_Icyus::color(ICYUS_PRIMARY), N_Icyus::color(ICYUS_SIGNAL));
+          N_Color from = N_Icyus::color(ICYUS_PRIMARY), to = N_Icyus::color(ICYUS_SIGNAL);
+          n_push_clip(n_rtl ? ix + iw - gw : ix, iy, gw, 3);
+          n_icyus_gradient_pill(ix, iy, iw, 6, n_rtl ? to : from, n_rtl ? from : to);
           n_pop_clip();
         }
         if (Ntk::focus() == this && N_Icyus::focus_visible())

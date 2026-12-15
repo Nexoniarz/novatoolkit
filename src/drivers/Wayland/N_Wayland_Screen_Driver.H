@@ -104,6 +104,8 @@ public:
   struct libdecor *libdecor_context;
   struct xdg_wm_base *xdg_wm_base;
   struct zwp_text_input_manager_v3 *text_input_base;
+  struct ext_background_effect_manager_v1 *ext_blur;  // blur behind windows, if the compositor can
+  struct org_kde_kwin_blur_manager *kde_blur;
 
 // constructor
   N_Wayland_Screen_Driver();

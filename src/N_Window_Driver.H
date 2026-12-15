@@ -131,6 +131,16 @@ public:
 
   // --- window management
   virtual void take_focus();
+  // see-through windows: N_Window::opacity(), background_opacity(), blur_behind()
+  virtual bool translucent() { return false; }        // was made with an alpha channel
+  virtual void opacity_changed() {}
+  virtual void translucency_changed() {}              // background_opacity() crossed 1
+  virtual void blur_behind_changed() {}
+  virtual void clear_to_transparent() {}              // inside the clip
+  bool wants_translucency() {                         // popups: for their round corners
+    return pWindow->background_opacity() < 1 ||
+           (!pWindow->parent() && (pWindow->menu_window() || pWindow->tooltip_window()));
+  }
   virtual void flush(); // the default implementation may be enough
   virtual void flush_double();
   virtual void flush_overlay();
@@ -208,7 +218,7 @@ public:
   static bool is_floating_title(N_Window *);
   static void scroll_to_selected_item(N_Window *);
   // non-NULL when an N_Menu_Button is being pulled down
-  static class N_Menu_Button *current_menu_button;
+  static class N_Widget *current_menu_button; // what a menu or popover hangs on
 
   virtual n_uintptr_t os_id() { return 0; }
   virtual void allow_expand_outside_parent() {}

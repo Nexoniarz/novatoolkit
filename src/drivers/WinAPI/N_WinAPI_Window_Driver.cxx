@@ -573,6 +573,16 @@ void N_WinAPI_Window_Driver::make_fullscreen(int X, int Y, int W, int H) {
 
 #endif // !defined(NTK_DOXYGEN) // FIXME - silence Doxygen warning
 
+// N_Window::opacity()
+void N_WinAPI_Window_Driver::opacity_changed() {
+  if (pWindow->parent()) return;
+  HWND h = n_xid(pWindow);
+  LONG style = GetWindowLong(h, GWL_EXSTYLE);
+  if (pWindow->opacity() >= 1) { SetWindowLong(h, GWL_EXSTYLE, style & ~WS_EX_LAYERED); return; }
+  SetWindowLong(h, GWL_EXSTYLE, style | WS_EX_LAYERED);
+  SetLayeredWindowAttributes(h, 0, (BYTE)(pWindow->opacity() * 255 + 0.5), LWA_ALPHA);
+}
+
 
 void N_WinAPI_Window_Driver::fullscreen_on() {
   pWindow->_set_fullscreen();

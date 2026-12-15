@@ -19,6 +19,8 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Roller.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 #include <math.h>
 
 int N_Roller::handle(int event) {
@@ -90,7 +92,34 @@ int N_Roller::handle(int event) {
   }
 }
 
+// Icyus: a flat wheel. Its ridges get closer and fainter towards the ends.
+static void icyus_roller(N_Roller *o, int horiz, double shift) {
+  int x = o->x(), y = o->y(), w = o->w(), h = o->h();
+  int len = horiz ? w : h, thick = horiz ? h : w;
+  N_Color face = N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST);
+  N_Color ridge = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+  if (!o->active_r()) { face = n_inactive(face); ridge = n_inactive(ridge); }
+  n_rectf(x, y, w, h, n_icyus_parent_bg(o));
+  double r = thick / 2.0 < ICYUS_SHAPE_SM ? thick / 2.0 : ICYUS_SHAPE_SM;
+  n_icyus_rrect_fill(x, y, w, h, r, face);
+  const double ARC = 1.5, delta = .2;
+  double junk, in = thick / 4.0;
+  for (double a = -ARC + modf(shift / delta, &junk) * delta; a < ARC; a += delta) {
+    double p = (sin(a) / sin(ARC) + 1) * len / 2;
+    if (p < r || p > len - r) continue;
+    N_Color c = N_Icyus::mix(face, ridge, (float)(0.75 * cos(a)));
+    if (horiz) n_icyus_rrect_fill(x + p - 1, y + in, 2, thick - 2 * in, 1, c);
+    else       n_icyus_rrect_fill(x + in, y + p - 1, thick - 2 * in, 2, 1, c);
+  }
+}
+
 void N_Roller::draw() {
+  if (Ntk::is_scheme("icyus") && box() == NTK_UP_BOX) {
+    int l = (horizontal() ? w() : h()) / 2;
+    icyus_roller(this, horizontal(), step() && l ? int(value() / step()) * sin(1.5) / l : 0);
+    if (Ntk::focus() == this) draw_focus(NTK_THIN_UP_FRAME, x(), y(), w(), h());
+    return;
+  }
   if (damage()&NTK_DAMAGE_ALL) draw_box();
   int X = x()+Ntk::box_dx(box());
   int Y = y()+Ntk::box_dy(box());

@@ -16,11 +16,18 @@
           # libdecor, cairo, pango, fontconfig, OpenGL, image libraries, ...
           inputsFrom = [ pkgs.fltk_1_4 ];
           # dbus: following the desktop (dark mode, accent) through the portal
-          packages = with pkgs; [ cmake ninja ccache pkg-config python3 git gdb dbus ];
+          # xvfb-run, weston: displays without a screen, for ./ntk test
+          packages = with pkgs; [ cmake ninja ccache pkg-config python3 git gdb dbus xvfb-run weston ];
 
           shellHook = ''
             export CCACHE_BASEDIR="$PWD"
           '';
+        };
+      } // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.isx86_64) {
+        # Builds Windows programs on Linux: ./ntk windows
+        windows = pkgs.pkgsCross.mingwW64.mkShell {
+          nativeBuildInputs = with pkgs; [ cmake ninja ccache ];
+          buildInputs = [ pkgs.pkgsCross.mingwW64.windows.mcfgthreads ];
         };
       });
     };

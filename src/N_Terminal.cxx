@@ -3736,6 +3736,9 @@ void N_Terminal::draw(void) {
        (hscrollbar->visible() && hscrollbar->h() != Ntk::scrollbar_size()))) {
     update_scrollbar();
   }
+  // Icyus: the frame's round corners are filled with the terminal's colour
+  if (Ntk::is_scheme("icyus") && box() == NTK_DOWN_FRAME && (damage() & ~NTK_DAMAGE_CHILD))
+    draw_box(NTK_DOWN_BOX, N_Group::color());
   // Draw group first, terminal last
   N_Group::draw();
   // Draw that little square between the scrollbars:

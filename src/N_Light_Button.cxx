@@ -43,6 +43,9 @@ void N_Light_Button::draw() {
     int dx = bx + 3;
     int on = value() != 0, act = active_r() != 0;
     int cx = x() + dx, cy = y() + (h() - W) / 2, cw = W, ch = W;
+    // right to left: the control is at the right end, its label to the left
+    #define SIDE(left, width) (n_rtl ? 2 * x() + w() - (left) - (width) : (left))
+    cx = SIDE(cx, cw);
     double cr;                      // corner radius, for the focus ring
     // what shows behind the control: the button's own box, or its parent
     N_Color bg = color();
@@ -58,14 +61,28 @@ void N_Light_Button::draw() {
     } else {
       ch = W + 2;
       if (ch > h() - 4) ch = h() - 4;
+      int lw = 0, lh = 0;
+      if (label()) measure_label(lw, lh);
+      if (lw && dx + n_icyus_switch_width(ch) + 8 + lw > w() - bx) {   // no room: a lamp
+        int d = labelsize() / 2 + 1;
+        N_Color on_c = N_Icyus::color(ICYUS_PRIMARY), off_c = N_Icyus::color(ICYUS_OUTLINE_VARIANT);
+        N_Color c = N_Icyus::mix(off_c, on_c, (float)(on ? 1 : 0));
+        n_icyus_circle_fill(SIDE(x() + bx + 6, d) + d / 2.0, y() + h() / 2.0, d / 2.0, act ? c : n_inactive(c));
+        int lx = bx + d + 10;
+        draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
+        if (Ntk::focus() == this) draw_focus();
+        return;
+      }
       cy = y() + (h() - ch) / 2;
       cw = n_icyus_switch_width(ch);
+      cx = SIDE(x() + dx, cw);
       double held = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_FAST);
       n_icyus_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held);
       cr = ch / 2.0;
     }
     int lx = dx + cw + 8;
-    draw_label(x() + lx, y(), w() - lx - bx, h());
+    draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
+    #undef SIDE
     if (Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
       n_icyus_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Icyus::color(ICYUS_SIGNAL), 2);
     return;

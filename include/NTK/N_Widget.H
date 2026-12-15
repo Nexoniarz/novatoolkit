@@ -791,6 +791,30 @@ public:
     user_data((void*)(n_intptr_t)p);
   }
 
+  /** Sets a lambda (or any function object) as the widget's callback.
+      \code
+      button->on([=] { counter->value(0); });
+      \endcode
+      It replaces callback() and user_data(), and is freed with the widget.
+      The lambda may delete the widget or set another callback.
+      \param[in] f called without arguments, when() as any callback
+   */
+  template <class F> void on(F f) {
+    struct Holder : public N_Callback_User_Data {
+      struct Shared { F f; int refs; Shared(const F &g) : f(g), refs(1) {} } *s;
+      Holder(const F &g) : s(new Shared(g)) {}
+      ~Holder() { drop(s); }
+      static void drop(Shared *s) { if (!--s->refs) delete s; }
+      static void call(N_Widget *, void *d) {
+        Shared *s = static_cast<Holder *>(static_cast<N_Callback_User_Data *>(d))->s;
+        s->refs++;          // the widget, and so the holder, may go away in f
+        s->f();
+        drop(s);
+      }
+    };
+    callback(&Holder::call, new Holder(f), true);
+  }
+
   /** Gets the user data for this widget.
       Gets the current user data (void *) argument that is passed to the callback function.
       \return user data as a pointer

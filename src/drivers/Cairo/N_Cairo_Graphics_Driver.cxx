@@ -18,6 +18,8 @@
     Implementation of class N_Cairo_Graphics_Driver .
 */
 
+#include <NTK/N_Window.H>
+#include "../../n_line_layout.h"
 #include <config.h>
 #if USE_PANGO
 
@@ -110,6 +112,7 @@ N_Cairo_Graphics_Driver::N_Cairo_Graphics_Driver() : N_Graphics_Driver() {
   pango_context_ = NULL;
   dummy_cairo_ = NULL;
   linestyle_ = NTK_SOLID;
+  alpha_ = 1;
   clip_ = NULL;
   scale_x = scale_y = 1;
   wld_scale = 1;
@@ -146,6 +149,20 @@ void N_Cairo_Graphics_Driver::rectf(int x, int y, int w, int h) {
   if (w < 1 || h < 1) return;
   cairo_rectangle(cairo_, x-0.5, y-0.5, w, h);
   cairo_set_antialias(cairo_, CAIRO_ANTIALIAS_NONE);
+  // N_Window::background_opacity(): what is painted in the window's colour is
+  // background, whoever paints it, and replaces what was there
+  N_Window *win = N_Window::current();
+  if (win && alpha_ == 1 && win->background_opacity() < 1 && win->translucent() &&
+      (cairo_surface_get_content(cairo_get_group_target(cairo_)) & CAIRO_CONTENT_ALPHA) &&
+      ((Ntk::get_color(color()) ^ Ntk::get_color(win->color())) & ~0xffu) == 0) {
+    uchar r, g, b;
+    Ntk::get_color(win->color(), r, g, b);
+    cairo_save(cairo_);
+    cairo_set_operator(cairo_, CAIRO_OPERATOR_SOURCE);
+    cairo_set_source_rgba(cairo_, r/255., g/255., b/255., win->background_opacity());
+    cairo_fill(cairo_);
+    cairo_restore(cairo_);
+  } else
   cairo_fill(cairo_);
   cairo_set_antialias(cairo_, CAIRO_ANTIALIAS_DEFAULT);
   surface_needs_commit();
@@ -380,7 +397,7 @@ void N_Cairo_Graphics_Driver::color(unsigned char r, unsigned char g, unsigned c
   fr = r/255.0;
   fg = g/255.0;
   fb = b/255.0;
-  cairo_set_source_rgb(cairo_, fr, fg, fb);
+  cairo_set_source_rgba(cairo_, fr, fg, fb, alpha_);
   check_status();
 }
 
@@ -406,7 +423,7 @@ void N_Cairo_Graphics_Driver::color(N_Color i) {
   double fr = r/255.0;
   double fg = g/255.0;
   double fb = b/255.0;
-  cairo_set_source_rgba(cairo_, fr, fg, fb, fa);
+  cairo_set_source_rgba(cairo_, fr, fg, fb, fa * alpha_);
 }
 
 N_Color N_Cairo_Graphics_Driver::color() { return N_Graphics_Driver::color(); }
@@ -1289,6 +1306,16 @@ void N_Cairo_Graphics_Driver::font(N_Font fnum, N_Fontsize s) {
     pango_context_ = pango_context_new();
     pango_context_set_font_map(pango_context_, def_font_map);
 #endif
+    // Place letters where the font says, not on whole pixels: rounding each one
+    // makes uneven gaps in proportional fonts at small sizes.
+    cairo_font_options_t *fo = cairo_font_options_create();
+    cairo_font_options_set_hint_metrics(fo, CAIRO_HINT_METRICS_OFF);
+    cairo_font_options_set_hint_style(fo, CAIRO_HINT_STYLE_NONE); // else glyphs still snap
+    pango_cairo_context_set_font_options(pango_context_, fo);
+    cairo_font_options_destroy(fo);
+#if PANGO_VERSION_CHECK(1,44,0)
+    pango_context_set_round_glyph_positions(pango_context_, FALSE); // 1.44
+#endif
     pango_layout_ = pango_layout_new(pango_context_);
   }
   font_descriptor( find(fnum, s, pango_context_) );
@@ -1346,6 +1373,94 @@ void N_Cairo_Graphics_Driver::draw(const char* str, int n, float x, float y) {
   pango_cairo_show_layout(cairo_, pango_layout_); // 1.1O
   cairo_restore(cairo_);
   surface_needs_commit();
+}
+
+
+// A line that runs in both directions, laid out by Pango.
+class Pango_Line : public N_Line_Layout {
+  N_Cairo_Graphics_Driver *d_;
+  PangoLayout *l_;
+  int length_;
+  int moved(int index, int chars) const {
+    const char *s = pango_layout_get_text(l_), *p = s + index;
+    while (chars-- > 0 && *p) p = g_utf8_next_char(p);
+    return int(p - s);
+  }
+public:
+  Pango_Line(N_Cairo_Graphics_Driver *d, PangoLayout *l, int n) : d_(d), l_(l), length_(n) {}
+  ~Pango_Line() { g_object_unref(l_); }
+  double width() NTK_OVERRIDE {
+    int w;
+    pango_layout_get_size(l_, &w, NULL);
+    return w / double(PANGO_SCALE);
+  }
+  double x(int index) NTK_OVERRIDE {
+    PangoRectangle r;
+    pango_layout_get_cursor_pos(l_, index > length_ ? length_ : index, &r, NULL);
+    return r.x / double(PANGO_SCALE);
+  }
+  int index(double x, bool nearest) NTK_OVERRIDE {
+    int i, trailing;
+    pango_layout_xy_to_index(l_, int(x * PANGO_SCALE), 0, &i, &trailing);
+    return nearest ? moved(i, trailing) : i;
+  }
+  int ranges(int from, int to, double *x, int max) NTK_OVERRIDE {
+    int *r, n;
+    pango_layout_line_get_x_ranges(pango_layout_get_line_readonly(l_, 0), from, to, &r, &n);
+    if (n > max) n = max;
+    for (int i = 0; i < 2 * n; i++) x[i] = r[i] / double(PANGO_SCALE);
+    g_free(r);
+    return n;
+  }
+  int step(int index, int dir) NTK_OVERRIDE {
+    int i, trailing;
+    pango_layout_move_cursor_visually(l_, TRUE, index, 0, dir, &i, &trailing);
+    return i < 0 || i == G_MAXINT ? i : moved(i, trailing);
+  }
+  void draw(double x, double baseline) NTK_OVERRIDE {
+    cairo_t *cr = d_->cr();
+    cairo_save(cr);
+    cairo_translate(cr, x - 0.5, baseline - pango_layout_get_baseline(l_) / double(PANGO_SCALE) - 0.5);
+    pango_cairo_show_layout(cr, l_);
+    cairo_restore(cr);
+    d_->surface_needs_commit();
+  }
+};
+
+N_Line_Layout *N_Cairo_Graphics_Driver::line_layout(const char *s, int n, const N_Line_Run *runs, int nruns, bool rtl, double tab) {
+  if (!font_descriptor() || !g_utf8_validate(s, n, NULL)) return NULL;
+  static PangoContext *contexts[2];                    // left to right, right to left
+  if (!contexts[rtl]) {
+    PangoContext *c = pango_font_map_create_context(pango_context_get_font_map(pango_context_));
+    pango_cairo_context_set_font_options(c, pango_cairo_context_get_font_options(pango_context_));
+#if PANGO_VERSION_CHECK(1,44,0)
+    pango_context_set_round_glyph_positions(c, FALSE);
+#endif
+    pango_context_set_base_dir(c, rtl ? PANGO_DIRECTION_RTL : PANGO_DIRECTION_LTR);
+    contexts[rtl] = c;
+  }
+  PangoLayout *l = pango_layout_new(contexts[rtl]);
+  pango_layout_set_auto_dir(l, FALSE);
+  pango_layout_set_single_paragraph_mode(l, TRUE);
+  pango_layout_set_text(l, s, n);
+  pango_layout_set_font_description(l, ((N_Cairo_Font_Descriptor*)font_descriptor())->fontref);
+  if (nruns) {
+    PangoAttrList *list = pango_attr_list_new();
+    for (int i = 0, at = 0; i < nruns; at += runs[i++].length) {
+      PangoAttribute *a = pango_attr_font_desc_new(((N_Cairo_Font_Descriptor*)find(runs[i].font, runs[i].size, pango_context_))->fontref);
+      a->start_index = at;
+      a->end_index = at + runs[i].length;
+      pango_attr_list_insert(list, a);
+    }
+    pango_layout_set_attributes(l, list);
+    pango_attr_list_unref(list);
+  }
+  if (tab > 0) {
+    PangoTabArray *t = pango_tab_array_new_with_positions(1, FALSE, PANGO_TAB_LEFT, int(tab * PANGO_SCALE));
+    pango_layout_set_tabs(l, t);
+    pango_tab_array_free(t);
+  }
+  return new Pango_Line(this, l, n);
 }
 
 
