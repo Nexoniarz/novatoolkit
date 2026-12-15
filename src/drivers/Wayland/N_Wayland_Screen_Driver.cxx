@@ -1173,6 +1173,19 @@ static void output_scale(void *data, struct wl_output *wl_output, int32_t factor
 }
 
 
+// Create the seat the first time any seat-related global arrives.
+// The compositor may announce wl_data_device_manager before wl_seat (weston
+// does), so every field the rest of the driver relies on must be valid here.
+static struct N_Wayland_Screen_Driver::seat *ensure_seat(N_Wayland_Screen_Driver *scr_driver) {
+  if (!scr_driver->seat) {
+    scr_driver->seat = (struct N_Wayland_Screen_Driver::seat*)calloc(1,
+        sizeof(struct N_Wayland_Screen_Driver::seat));
+    wl_list_init(&scr_driver->seat->pointer_outputs);
+  }
+  return scr_driver->seat;
+}
+
+
 static struct wl_output_listener output_listener = {
   output_geometry,
   output_mode,
@@ -1208,11 +1221,7 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
       Ntk::fatal("%s version 3 required but only version %i is available\n",
                 interface, version);
     }
-    if (!scr_driver->seat) scr_driver->seat =
-      (struct N_Wayland_Screen_Driver::seat*)calloc(1,
-          sizeof(struct N_Wayland_Screen_Driver::seat));
-//fprintf(stderr, "registry_handle_global: seat=%p\n", scr_driver->seat);
-    wl_list_init(&scr_driver->seat->pointer_outputs);
+    ensure_seat(scr_driver);
     scr_driver->seat->wl_seat = (wl_seat*)wl_registry_bind(wl_registry, id,
                                                            &wl_seat_interface, 3);
     scr_driver->seat->xkb_context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
@@ -1242,9 +1251,7 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
     }
 
   } else if (strcmp(interface, wl_data_device_manager_interface.name) == 0) {
-    if (!scr_driver->seat) scr_driver->seat =
-      (struct N_Wayland_Screen_Driver::seat*)calloc(1,
-              sizeof(struct N_Wayland_Screen_Driver::seat));
+    ensure_seat(scr_driver);
     scr_driver->seat->data_device_manager =
       (struct wl_data_device_manager*)wl_registry_bind(wl_registry, id,
                                                        &wl_data_device_manager_interface,
