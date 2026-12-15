@@ -18,6 +18,7 @@
 #include "N_Wayland_Screen_Driver.H"
 #include "N_Wayland_Window_Driver.H"
 #include <NTK/N_Image_Surface.H>
+#include <NTK/Ntk.H>
 #include <sys/mman.h>
 #include <unistd.h> // for close()
 #include <errno.h>
@@ -123,6 +124,17 @@ static void surface_frame_done(void *data, struct wl_callback *cb, uint32_t time
   struct wld_window *window = (struct wld_window *)data;
   wl_callback_destroy(cb);
   window->frame_cb = NULL;
+  // A configured window whose frame the compositor has shown is exposed.
+  // The driver otherwise waits for a second configure event, which
+  // compositors need not send (headless weston doesn't): the window would
+  // then never redraw after its first frame.
+  if (window->n_win && window->configured_width) {
+    N_Window_Driver *d = N_Window_Driver::driver(window->n_win);
+    if (d->wait_for_expose_value) {
+      d->wait_for_expose_value = 0;
+      if (window->n_win->damage()) Ntk::damage(NTK_DAMAGE_CHILD);
+    }
+  }
   if (window->buffer && window->buffer->draw_buffer_needs_commit) {
     N_Wayland_Graphics_Driver::buffer_commit(window);
   }
