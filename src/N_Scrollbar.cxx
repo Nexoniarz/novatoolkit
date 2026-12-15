@@ -229,7 +229,9 @@ static void icyus_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, int
     if (val > 1) val = 1; else if (val < 0) val = 0;
   }
   int S = int(slider_size * len + .5);
-  int T = thick / 2 + 1;
+  int T = 2 * thick;                      // a thumb you can see and grab
+  if (T > len / 3) T = len / 3;
+  if (T < thick / 2 + 1) T = thick / 2 + 1;
   if (S < T) S = T;
   int pos = int(val * (len - S) + .5);
   int in = thick >= 12 ? 3 : 2;           // thumb inset from the track edges

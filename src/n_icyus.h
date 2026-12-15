@@ -40,6 +40,7 @@ void n_icyus_draw_radio(int x, int y, int size, double on, int active, N_Color b
 void n_icyus_draw_switch(int x, int y, int h, double on, int active, double press);
 extern double n_icyus_press_morph;     // 0..1 while a button draws pressed, else -1
 int  n_icyus_switch_width(int h);
-void n_icyus_draw_slider(int x, int y, int w, int h, double val, int horizontal, int active);
+void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
+                         int from_end = 0, int fill = 0);
 
 #endif

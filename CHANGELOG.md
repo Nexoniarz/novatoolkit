@@ -11,6 +11,10 @@
   title and description, main button filled at the end; `n_message_danger()`.
   `N_Return_Button` is the primary button.
 - **Tabs** in the Icyus style: label row, accent label, growing gradient line, hover.
+- Icyus polish: fill sliders as meters, sliders put the accent on the right
+  side when reversed, bigger scrollbar thumbs, spinner and input choice as
+  one field, counter arrows, tree chevrons without connectors,
+  `N_Scheme_Choice` knows "icyus".
 - `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
 
 **NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**

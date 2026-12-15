@@ -23,6 +23,8 @@
 #include <NTK/N_Spinner.H>
 #include <NTK/N_Rect.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 /*
   This widget is a combination of the input widget and repeat buttons.
@@ -128,6 +130,33 @@ N_Spinner::N_Spinner(int X, int Y, int W, int H, const char *L)
 }
 
 void N_Spinner::draw() {
+  if (N_Icyus::active()) {
+    // Icyus: one field with the arrows inside it
+    N_Color fc = input_.color();
+    if (damage() & ~NTK_DAMAGE_CHILD) {
+      draw_box(NTK_DOWN_BOX, x(), y(), w(), h(), fc);
+      draw_child(input_);
+    } else {
+      update_child(input_);
+    }
+    N_Color ac = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+    if (!active_r()) ac = n_inactive(ac);
+    N_Repeat_Button *b[2] = { &up_button_, &down_button_ };
+    for (int i = 0; i < 2; i++) {
+      N_Rect r(*b[i]);
+      n_push_clip(r.x(), r.y(), r.w() - 2, r.h());
+      n_rectf(r.x(), r.y(), r.w(), r.h(), fc);
+      if (b[i]->value()) {
+        double d = (r.w() < r.h() ? r.w() : r.h()) - 2;
+        n_icyus_circle_fill(r.x() + r.w() / 2.0 - 1, r.y() + r.h() / 2.0, d / 2.0,
+                            N_Icyus::mix(fc, N_Icyus::color(ICYUS_ON_SURFACE), (float)ICYUS_STATE_PRESSED));
+      }
+      N_Rect a(r.x() + 2, r.y() + 2, r.w() - 6, r.h() - 4);
+      n_draw_arrow(a, NTK_ARROW_SINGLE, i == 0 ? NTK_ORIENT_UP : NTK_ORIENT_DOWN, ac);
+      n_pop_clip();
+    }
+    return;
+  }
   // let group draw itself; buttons are blank as they have no labels
   N_Group::draw();
 

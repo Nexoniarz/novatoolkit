@@ -25,6 +25,7 @@
 #include <NTK/N_Input_Choice.H>
 
 #include <NTK/n_draw.H>
+#include <NTK/N_Icyus.H>
 #include <string.h>
 
 /**
@@ -346,6 +347,17 @@ int N_Input_Choice::update_menubutton() {
 }
 
 void N_Input_Choice::draw() {
+  if (N_Icyus::active()) {
+    // Icyus: one field (the field colour, soft corners), arrow inside
+    N_Color fc = (color() == NTK_BACKGROUND_COLOR) ? inp_->color() : color();
+    draw_box(NTK_DOWN_BOX, fc);
+    draw_child(*menu_);
+    n_push_clip(inp_x(), inp_y(), inp_w(), inp_h());
+    draw_child(*inp_);
+    n_pop_clip();
+    draw_label();
+    return;
+  }
   // This is copied from N_Choice::draw() and customized
   N_Boxtype btype = Ntk::scheme() ? NTK_UP_BOX           // non-default uses up box
                                   : NTK_DOWN_BOX;        // default scheme uses down box

@@ -267,28 +267,49 @@ int n_icyus_switch_width(int h) { return (h * 52 + 16) / 32; }
 
 // The slider: a 16px pill track, accent before the handle and quiet after
 // it, with a gap around a thin tall handle.
-void n_icyus_draw_slider(int x, int y, int w, int h, double val, int horizontal, int active) {
+// pos: where the handle is, 0..1 from the left (or top), as NTK places it.
+// from_end: the accent runs from the right (or bottom) end to the handle.
+// fill: a meter: no handle, the accent part simply fills the track.
+void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
+                         int from_end, int fill) {
   N_Color on   = N_Icyus::color(ICYUS_PRIMARY);
   N_Color off  = N_Icyus::color(ICYUS_SECONDARY_CONTAINER);
   if (!active) { on = n_inactive(on); off = n_inactive(off); }
   int len = horizontal ? w : h, thick = horizontal ? h : w;
   double t = thick * 16.0 / 44; if (t < 6) t = 6; if (t > 16) t = 16;
-  double hw = thick >= 24 ? 4 : 3;                  // handle width
-  double gap = hw / 2 + 4;
+  double hw = fill ? 0 : (thick >= 24 ? 4 : 3);      // handle width
+  double gap = fill ? 0 : hw / 2 + 4;
   double r = t / 2;
-  double pad = r;                                   // keep the round ends inside
-  double pos = pad + val * (len - 2 * pad);         // middle of the handle
+  double pad = fill ? 0 : r;                          // keep the round ends inside
+  double p = pad + pos * (len - 2 * pad);             // middle of the handle
+  // the two parts of the track: [0, p - gap] and [p + gap, len]
+  double a_len = p - gap, b_start = p + gap, b_len = len - p - gap;
+  N_Color ca = from_end ? off : on, cb = from_end ? on : off;
+  if (fill) {
+    // one track, the accent on top of it, both round
+    if (horizontal) {
+      double ty = y + (h - t) / 2;
+      n_icyus_rrect_fill(x, ty, len, t, r, off);
+      if (!from_end && p > 0) n_icyus_rrect_fill(x, ty, p < t ? t : p, t, r, on);
+      if (from_end && len - p > 0) n_icyus_rrect_fill(x + len - (len - p < t ? t : len - p), ty, len - p < t ? t : len - p, t, r, on);
+    } else {
+      double tx = x + (w - t) / 2;
+      n_icyus_rrect_fill(tx, y, t, len, r, off);
+      if (!from_end && p > 0) n_icyus_rrect_fill(tx, y, t, p < t ? t : p, r, on);
+      if (from_end && len - p > 0) n_icyus_rrect_fill(tx, y + len - (len - p < t ? t : len - p), t, len - p < t ? t : len - p, r, on);
+    }
+    return;
+  }
   if (horizontal) {
     double ty = y + (h - t) / 2;
-    if (pos - gap > 0) n_icyus_rrect_fill(x, ty, pos - gap, t, r, on);
-    if (len - pos - gap > 0) n_icyus_rrect_fill(x + pos + gap, ty, len - pos - gap, t, r, off);
-    n_icyus_rrect_fill(x + pos - hw / 2, y, hw, h, hw / 2, on);
+    if (a_len > 0) n_icyus_rrect_fill(x, ty, a_len, t, r, ca);
+    if (b_len > 0) n_icyus_rrect_fill(x + b_start, ty, b_len, t, r, cb);
+    n_icyus_rrect_fill(x + p - hw / 2, y, hw, h, hw / 2, on);
   } else {
-    // vertical sliders grow upwards: val 0 is at the bottom in NTK when min < max
     double tx = x + (w - t) / 2;
-    if (pos - gap > 0) n_icyus_rrect_fill(tx, y, t, pos - gap, r, off);
-    if (len - pos - gap > 0) n_icyus_rrect_fill(tx, y + pos + gap, t, len - pos - gap, r, on);
-    n_icyus_rrect_fill(x, y + pos - hw / 2, w, hw, hw / 2, on);
+    if (a_len > 0) n_icyus_rrect_fill(tx, y, t, a_len, r, ca);
+    if (b_len > 0) n_icyus_rrect_fill(tx, y + b_start, t, b_len, r, cb);
+    n_icyus_rrect_fill(x, y + p - hw / 2, w, hw, hw / 2, on);
   }
 }
 

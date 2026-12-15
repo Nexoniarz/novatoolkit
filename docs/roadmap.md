@@ -31,7 +31,8 @@ See [icyus.md](icyus.md).
 - [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
       selection, tooltips
 - [x] Icyus tabs
-- [ ] Icyus drawing for counter, dial, roller, tree and table headers
+- [x] Icyus counter, spinner, input choice, tree
+- [ ] Icyus drawing for dial, roller, adjuster, table headers
 - [x] Live colour roles; button styles (`N_Icyus::style()`)
 - [x] Motion: `N_Motion` springs and fades; buttons, switches, checks,
       radios, nav, toasts; reduced motion respected

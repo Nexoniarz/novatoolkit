@@ -15,6 +15,8 @@
 //
 
 #include <NTK/Ntk.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 #include <NTK/N_Counter.H>
 #include <NTK/N_Simple_Counter.H>
 #include <NTK/n_draw.H>
@@ -116,7 +118,20 @@ void N_Counter::draw() {
   // draw arrow boxes
   int xo = x();
   for (int i = 0; i < 4; i++) {
-    if (ab[i].width > 0) {
+    if (ab[i].width > 0 && N_Icyus::active()) {
+      // Icyus: plain arrows; a soft round layer while pressed
+      N_Color bg = n_icyus_parent_bg(this);
+      n_rectf(xo, y(), ab[i].width, h(), bg);
+      if (mouseobj_ == i + 1) {
+        double d = ab[i].width < h() ? ab[i].width : h();
+        n_icyus_circle_fill(xo + ab[i].width / 2.0, y() + h() / 2.0, d / 2.0 - 1,
+                            N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE), (float)ICYUS_STATE_PRESSED));
+      }
+      N_Rect bb(xo, y(), ab[i].width, h());
+      n_draw_arrow(bb, ab[i].arrow_type, ab[i].orientation,
+                   active_r() ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : n_inactive(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT)));
+      xo += ab[i].width;
+    } else if (ab[i].width > 0) {
       draw_box(ab[i].boxtype, xo, y(), ab[i].width, h(), color());
       N_Rect bb(xo, y(), ab[i].width, h(), ab[i].boxtype);
       n_draw_arrow(bb, ab[i].arrow_type, ab[i].orientation, arrow_color);

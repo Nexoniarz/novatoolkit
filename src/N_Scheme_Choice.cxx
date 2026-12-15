@@ -56,10 +56,7 @@ N_Scheme_Choice::N_Scheme_Choice(int X, int Y, int W, int H, const char *L)
 */
 void N_Scheme_Choice::init_value() {
   const char *current = Ntk::scheme();
-
-  value(0);
-  if (!current)
-    return;
+  if (!current) current = "base";       // no scheme: the classic look
 
   const char * const * names = N_Scheme::names();
   int i = 0;

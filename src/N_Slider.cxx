@@ -148,20 +148,15 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     wsl = W;
   }
 
-  if (Ntk::is_scheme("icyus") && type() != NTK_HOR_FILL_SLIDER && type() != NTK_VERT_FILL_SLIDER) {
-    // Icyus slider: accent track up to a thin handle, quiet track after it.
+  if (Ntk::is_scheme("icyus")) {
+    // Icyus slider: accent track up to a thin handle, quiet track after it;
+    // fill sliders are meters. The accent starts at the end showing the
+    // smaller number (NTK puts minimum() at the left/top).
     // no box: the slider sits right on its parent, so clear with its colour
     N_Color bg = n_icyus_parent_bg(this);
     n_rectf(x(), y(), w(), h(), bg);
-    double v = val;
-    if (horizontal()) {
-      if (minimum() > maximum()) v = 1 - v;
-      n_icyus_draw_slider(X, Y, W, H, v, 1, active_r());
-    } else {
-      // NTK's vertical sliders put the minimum at the top
-      if (minimum() > maximum()) v = 1 - v;
-      n_icyus_draw_slider(X, Y, W, H, v, 0, active_r());
-    }
+    int fill = (type() == NTK_HOR_FILL_SLIDER || type() == NTK_VERT_FILL_SLIDER);
+    n_icyus_draw_slider(X, Y, W, H, val, horizontal(), active_r(), minimum() > maximum(), fill);
     draw_label(X, Y, W, H);
     if (Ntk::focus() == this) draw_focus();
     return;

@@ -132,7 +132,10 @@ In your own widgets use `N_Icyus::focus_visible()`.
 | Big panels | card corners (18) |
 | `N_Check_Button` / `N_Round_Button` | Icyus check box / radio button |
 | `N_Light_Button` | a switch |
-| `N_Slider`, `N_Scrollbar` | accent track and thin handle; pill thumb |
+| `N_Slider`, `N_Scrollbar` | accent track and thin handle (fill sliders: a meter); pill thumb |
+| `N_Spinner`, `N_Input_Choice` | one field with the arrows inside |
+| `N_Counter` | plain arrows beside a field |
+| `N_Tree` | chevrons, no connector lines |
 | `N_Progress` | pill, primary-to-signal gradient; `indeterminate(true)` |
 | Menus, menu bar | flat container, rounded hover rows; flat bar |
 | `N_Tabs` | labels over a thin line; the chosen one in the accent colour with a growing gradient line; flat page |
