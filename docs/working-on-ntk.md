@@ -7,6 +7,7 @@
 ./ntk build --debug    # debug build
 ./ntk run <name>       # run a demo, example or tool
 ./ntk run              # list them
+./ntk test             # run the automated tests on X11 and Wayland
 ./ntk fluid            # open FLUID
 ./ntk clean            # delete build/
 ```
@@ -15,7 +16,28 @@
 (clangd, VS Code, CLion).
 
 Inside the dev shell (`nix develop`) you can use CMake directly:
-`cmake --build build`, `cmake --install build`, etc. (There is no automated test suite yet: the `unittests` demo is a GUI test runner. An automated suite is on the roadmap.)
+`cmake --build build`, `cmake --install build`, etc.
+
+## Automated tests
+
+```sh
+./ntk test                    # everything, on X11 and then on Wayland
+./ntk test --x11 view task    # only X11, only tests with "view" or "task" in their name
+```
+
+They need no screen: `./ntk test` starts a virtual X server and a headless
+Wayland compositor of its own. The tests are in `tests/`; `tests/test.h` has
+the checks and a pretend user (`click()`, `key()`, `type()`, `drag()`).
+Every bug that is fixed gets a test that failed before.
+
+Tests don't see ugliness: look at a screenshot, too (below). The `unittests`
+demo is a separate, visual check of drawing.
+
+## Windows
+
+`./ntk windows` builds everything with MinGW into `build/windows/bin`;
+`./ntk windows --test` also runs the tests in Wine, in a temporary Wine folder.
+Wine is not Windows: try important changes on a real machine, too.
 
 ## Testing on X11 and Wayland
 
@@ -66,6 +88,6 @@ WAYLAND_DEBUG=1 NTK_BACKEND=wayland build/bin/demos/<name>   # Wayland protocol 
 ## Commits
 
 - One topic per commit, with a message that says what and why.
-- `./ntk build` must pass and the change must be tried on X11 and Wayland.
+- `./ntk test` must pass and the change must be tried on X11 and Wayland.
 - User-visible changes go in `CHANGELOG.md`.
 - Decisions that shape NTK go in [Decisions](decisions.md).

@@ -30,7 +30,7 @@ NTK works all of this out from the widgets themselves:
 | `N_Counter`, `N_Spinner`, `N_Value_Input` | spin button | label |
 | `N_Progress` | progress bar (busy when indeterminate) | label |
 | `N_Choice` | combo box | label |
-| `N_Browser`, `N_Nav` | list, with list items | label |
+| `N_Browser`, `N_Nav`, `N_Data_View` | list, with list items | label |
 | `N_Tabs` | page tab list, page tabs | each page's label |
 | `N_Card` | grouping | label |
 | `N_Avatar` | image | the person's name |
@@ -72,13 +72,16 @@ The full API (roles, states, values, text, items) is in
 | Platform | Status |
 |---|---|
 | Linux, BSD | **AT-SPI2** (Orca, Accerciser, dogtail, …) |
-| Windows | UI Automation: planned |
+| Windows | **UI Automation** (Narrator, NVDA). Tested in Wine, not yet with a real screen reader |
 | macOS | NSAccessibility: planned |
 
 On Linux NTK switches accessibility on by itself when assistive technology
 runs (also when it starts after the app), and costs nothing otherwise.
 `NTK_A11Y=1` forces it on (handy for test tools), `NTK_A11Y=0` keeps it off.
 It needs D-Bus at build time (`dbus` in the dev shell).
+
+On Windows it starts when a screen reader asks a window; `NTK_A11Y=0` keeps it
+off there, too. Lines are read up to their newline, not as they are wrapped.
 
 ## Trying it
 

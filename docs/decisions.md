@@ -58,6 +58,44 @@ They are milestones 0.2 and 0.3 of the [roadmap](roadmap.md), before new
 widgets: a toolkit that looks dated or can't be used with a screen reader
 is not finished.
 
+## C++11 in public headers
+
+*2026-12-15*
+
+`on()`, `N_Signal`, `N_Model` and `N_Task` need lambdas, `std::function` and
+`std::string`. C++11 is the oldest standard that has them, and every compiler
+in use does. `ntk::ntk` asks for it, so apps need to set nothing. Callbacks
+with a function pointer and `void *` keep working.
+
+## Data views are new widgets, not a new N_Browser
+
+*2026-12-15*
+
+`N_Browser` and `N_Table` keep their data or draw through one virtual
+function; apps and FLUID files depend on how they behave. Separating data and
+view inside them would break that, so `N_Model` / `N_Data_View` stand beside
+them, with one model interface for lists and tables, not two.
+
+## Rich text stands on N_Text_Editor
+
+*2026-12-15*
+
+`N_Rich_Editor` adds formats, its own undo, HTML and Markdown to the text
+editor we have, instead of a new layout engine. `N_Text_Display` got a few
+hooks for it (height of a line, pictures, parts of a line for table cells); plain
+text editors work as before. The price: the text scrolls by lines, so a high
+picture or table row leaves at once.
+
+## Blur is there, but Icyus doesn't use it
+
+*2026-12-15*
+
+Icyus says "no glass or blur", so nothing in NTK's own look is see-through. Apps
+can ask for it: `N_Window::blur_behind()`, `N_Glass`. What lies behind a window
+only the desktop can blur (KWin, and compositors with `ext-background-effect-v1`);
+elsewhere `background_opacity()` alone is hard to read, so apps should ask
+`translucent()` and keep it high.
+
 ## NTK's look is Icyus
 NTK's default look is [Icyus](https://github.com/Nexoniarz/Icyus), the
 project owner's own design system, not a new style made up for NTK. Icyus
@@ -70,6 +108,12 @@ motion and type. NTK apps and Icyus web pages then look like one family.
   The colour maths in `src/N_Icyus.cxx` is a direct port of Icyus's and must
   give the same colours (checked: all 210 palette colours match).
 - **Classic schemes stay.** `none`, `gtk+`, `gleam`, `oxy`, `plastic` still work.
+- **Where NTK differs from Icyus.** Fields and lists use
+  `surface-container-lowest` with a thin rim, not `surface-container-highest`:
+  desktop windows are full of them, and grey boxes looked disabled. Buttons are
+  pills only from 28px height. Arrows are chevrons.
+- **Text isn't hinted.** Hinting moved letters to whole pixels, so the gaps
+  between them were uneven. This is for every scheme.
 - **Licences.** Icyus is Apache-2.0 and belongs to the NTK project owner, who
   chose to use it here. Mona Sans is SIL OFL 1.1 and ships unchanged with its
   licence in `third_party/fonts/mona-sans/`.

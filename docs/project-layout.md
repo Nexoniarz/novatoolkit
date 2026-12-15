@@ -27,6 +27,8 @@ novatoolkit/
 ├── demos/                ~100 programs, one per feature; ./ntk run demo
 ├── examples/             ~50 short "how to" programs
 │
+├── tests/                automated tests (one program, ntk-tests); ./ntk test
+│
 ├── third_party/          bundled libraries, used when the system has none
 │   ├── jpeg/ png/ zlib/    image formats (symbols prefixed ntk_ to avoid clashes)
 │   ├── nanosvg/            SVG images

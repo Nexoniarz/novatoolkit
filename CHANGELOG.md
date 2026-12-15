@@ -2,6 +2,54 @@
 
 ## 0.2: Modern look (in progress)
 
+- **App building blocks** ([docs/building-apps.md](docs/building-apps.md)):
+  - `N_Widget::on()`: lambdas as callbacks. `N_Signal`: many listeners.
+  - `N_Model`, `N_Text_Model`, `N_Sort_Filter_Model` and `N_Data_View`: lists
+    and tables of any size, with sorting, search, multi-selection, column
+    resizing, type-ahead and screen-reader support.
+  - `N_Action`: one command for buttons, menus and shortcuts;
+    `N_Command_Palette` finds actions by typing.
+  - `N_Task`: work on other threads, results on the main one.
+  - `N_Split_View`: sidebar and page, one at a time in narrow windows.
+  - Editing in place and trees: `N_Tree_Model`, `N_Data_View::edit()`,
+    hidden columns.
+  - `N_Popover`, `N_Calendar`, `N_Date_Input`, `N_Date`.
+  - `N_Rich_Editor`: bold, headings, lists, links, pictures, tables, undo;
+    HTML and Markdown. Lines are as high as their own text.
+  - Rows can be dragged in `N_Data_View` (`allow_drag()` on the model), also
+    with Alt+Up/Down; in trees into other items.
+  - `N_Undo_Stack`: undo and redo for everything an app does.
+  - `N_Language`: translations from gettext catalogs, right-to-left layout.
+  - New examples: `app-library`, `app-notes`, `see-through`. NTK's headers now
+    need C++11.
+- **Transparency and blur:** `N_Window::opacity()`, `background_opacity()` and
+  `blur_behind()`, `n_alpha()` for drawing, and `N_Glass`, a panel that blurs
+  what lies under it. Off unless an app asks. Menus, popovers and tooltips have
+  real round corners where the desktop allows it.
+- **Formatted text on the clipboard:** `Ntk::copy_html()` and
+  `Ntk::clipboard_html`, on X11, Wayland and Windows. Ctrl+Shift+V in the rich
+  editor pastes without formats.
+- **Right to left:** tabs, menu bar, sliders, progress and search field are
+  mirrored; cursor, selection and arrow keys are right in mixed text.
+- **Icyus looks better:** even letter spacing, white fields and lists with a
+  thin rim in light mode, softer shadows, NTK-drawn chevrons, its own dial,
+  roller and adjuster; small buttons are no longer squeezed pills.
+- **Windows:** `./ntk windows` builds for Windows on Linux, `--test` runs the
+  tests in Wine. Filled shapes are smooth there now, not jagged.
+- **Windows:** screen readers (Narrator, NVDA) read NTK apps through UI
+  Automation.
+- Menus have room at their sides.
+- **Fixed:** text widgets read outside their text when their buffer was changed
+  while words wrap; `N_Window::current()` pointed to a deleted window; copying
+  crashed on Wayland without a keyboard and mouse.
+- A window that holds the grab can move the keyboard focus inside itself.
+- **Automated tests:** `./ntk test`, on X11 and Wayland, without a screen.
+- **Fixed:** Icyus shapes were drawn half a pixel off: edges were blurred and
+  left a line of old pixels beside widgets that changed colour.
+- **Fixed:** `N_Nav` and filled cards kept their old colour when the mode
+  changed (`ICYUS_SURFACE_CONTAINER_LOW` wasn't live).
+- **Fixed:** the search field's focus ring was cut off at the clear button.
+- **Fixed:** toasts were squashed when their window was resized.
 - **Accessibility (screen readers):** new `N_Accessible`. Every widget has
   a role, name, state, value, text and actions, worked out from the widget
   itself. Linux/BSD: AT-SPI2 bridge (Orca), on when assistive technology

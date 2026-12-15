@@ -60,8 +60,8 @@ inside the window ("Message deleted — Undo") is an `N_Toast`.
 ## Windows and macOS
 
 Native file dialogs and the system font, as before. Following the system's
-dark mode and accent, and the screen-reader bridges (UI Automation,
-NSAccessibility), are on the [roadmap](roadmap.md).
+dark mode and accent is on the [roadmap](roadmap.md). Windows has a
+[screen-reader](accessibility.md) bridge (UI Automation); macOS has none yet.
 
 ## Environment variables
 

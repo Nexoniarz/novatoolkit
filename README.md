@@ -8,7 +8,7 @@ NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
 developed as its own toolkit: own names, own layout, own direction.
 
 > **Status: 0.2 in progress.** NTK builds and runs on X11 and Wayland, and
-> draws with its own look, [Icyus](docs/icyus.md). Accessibility is next.
+> draws with its own look, [Icyus](docs/icyus.md). Milestones are in the [roadmap](docs/roadmap.md).
 > See the [roadmap](docs/roadmap.md).
 
 <p>
@@ -43,13 +43,16 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
   generators, no runtime. Ships its own image libraries.
 - **Fast.** Starts instantly, small binaries, can link statically.
 - **X11 and Wayland, both first-class.**
-- **Accessible.** Screen readers (Orca) read every widget: role, name,
+- **Accessible.** Screen readers (Orca; Narrator and NVDA on Windows) read every widget: role, name,
   state, value, text. Nothing to add for most apps; see
   [accessibility](docs/accessibility.md).
 - **Looks current and fits the desktop.** Its look is [Icyus](docs/icyus.md):
   one accent colour, light and dark, springy motion. It follows the
   desktop's dark mode, accent colour, contrast and reduced-motion settings
   live.
+- **Made for whole apps.** Models and views for millions of rows, actions,
+  a command palette, background tasks and adaptive windows are part of NTK;
+  see [Building apps](docs/building-apps.md).
 - **Its own direction.** No company decides what NTK keeps or drops.
 
 ## Quick start
@@ -60,6 +63,10 @@ With [Nix](https://nixos.org) (flakes enabled):
 ./ntk build          # build NTK, tools, demos and examples
 ./ntk run welcome    # open the welcome example
 ./ntk run            # list all ~150 demos and examples
+./ntk run app-library  # a small but whole app
+./ntk run app-notes    # another: trees, rich text, tables, dates
+./ntk run see-through  # transparency and blur
+./ntk test           # run the automated tests (X11 and Wayland, no screen needed)
 ./ntk fluid          # open FLUID, the visual UI designer
 ```
 
@@ -80,6 +87,7 @@ novatoolkit/
 ├── demos/              ~100 demo programs, one per feature
 ├── examples/           ~50 short "how to" programs
 ├── third_party/        bundled libraries: jpeg, png, zlib, nanosvg, libdecor
+├── tests/              automated tests (./ntk test)
 ├── cmake/              build system
 ├── docs/               documentation
 └── scripts/            ntk command, import script, developer utilities
@@ -92,6 +100,7 @@ More: [Project layout](docs/project-layout.md).
 | | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Build NTK and write the first app |
+| [Building apps](docs/building-apps.md) | Data views, actions, command palette, background work, adaptive windows |
 | [Icyus](docs/icyus.md) | NTK's look: accent colour, dark mode, colour roles |
 | [Names](docs/names.md) | How NTK names things, and the FLTK → NTK name map |
 | [Project layout](docs/project-layout.md) | What lives where |
