@@ -15,6 +15,9 @@
   side when reversed, bigger scrollbar thumbs, spinner and input choice as
   one field, counter arrows, tree chevrons without connectors,
   `N_Scheme_Choice` knows "icyus".
+- **File dialogs** through the freedesktop portal: the desktop's own dialog
+  (GNOME, KDE), also in Flatpak; filters, folders, multi-select.
+  `NTK_FILE_CHOOSER` picks a backend. docs/desktop.md lists all settings.
 - `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
 
 **NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**

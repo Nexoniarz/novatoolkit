@@ -252,7 +252,8 @@ if(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)
 
     list(APPEND DRIVER_FILES
       N_Native_File_Chooser_Kdialog.cxx
-      N_Native_File_Chooser_Zenity.cxx)
+      N_Native_File_Chooser_Zenity.cxx
+      N_Native_File_Chooser_Portal.cxx)
 
   if(NTK_USE_CAIRO)
     list(APPEND DRIVER_FILES
@@ -325,7 +326,8 @@ elseif(NTK_BACKEND_WAYLAND)
 
     list(APPEND DRIVER_FILES
       N_Native_File_Chooser_Kdialog.cxx
-      N_Native_File_Chooser_Zenity.cxx)
+      N_Native_File_Chooser_Zenity.cxx
+      N_Native_File_Chooser_Portal.cxx)
 
   if(NTK_USE_X11)
     list(APPEND DRIVER_FILES
@@ -743,6 +745,9 @@ if(NTK_USE_DBUS AND DBUS_FOUND)
   # accessibility: AT-SPI2 for screen readers
   set_property(SOURCE n_atspi.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_A11Y_ATSPI=1)
   set_property(SOURCE n_atspi.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+  # file dialogs: the desktop's own, through the portal
+  set_property(SOURCE N_Native_File_Chooser_Portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_FILE_CHOOSER_PORTAL=1)
+  set_property(SOURCE N_Native_File_Chooser_Portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
 endif()
 
 if(USE_PANGO)

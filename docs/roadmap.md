@@ -62,10 +62,11 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [ ] Header bar (title bar with controls; client-side decorations on Wayland)
 - [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`
 - [ ] Adaptive layouts (window gets narrow → layout changes)
-- [ ] Modern file chooser (or the native one by default)
+- [x] The desktop's file dialog by default (portal on Linux/BSD; native on Windows/macOS)
+- [ ] NTK's own file chooser in the Icyus style (the fallback)
 
 ## 0.5: Desktop integration
-- [ ] xdg-desktop-portal: file chooser, color scheme, accent color
+- [x] xdg-desktop-portal: file chooser, color scheme, accent color, contrast, reduced motion
 - [ ] Theme bridge: GTK and Qt apps follow NTK's colors (export a GTK theme
       and Qt color scheme)
 - [ ] Input methods: verify IBus/Fcitx on X11 and Wayland, emoji input

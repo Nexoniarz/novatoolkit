@@ -4,6 +4,7 @@
 - [Getting started](getting-started.md): build NTK and write the first app
 - [Icyus](icyus.md): NTK's look; accent, dark mode, colour roles, motion, modern widgets
 - [Accessibility](accessibility.md): screen readers; names, roles, checklist for new widgets
+- [Fitting into the desktop](desktop.md): portal, file dialogs, environment variables
 - [Names](names.md): how NTK names things, and the FLTK → NTK name map
 - [Manual](manual/): full API manual (inherited from FLTK, see note below)
 

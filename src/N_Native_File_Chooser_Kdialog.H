@@ -29,6 +29,7 @@
 class N_Kdialog_Native_File_Chooser_Driver : public N_Native_File_Chooser_NTK_Driver {
   friend class N_Native_File_Chooser;
   friend class N_Zenity_Native_File_Chooser_Driver;
+  friend class N_Portal_Native_File_Chooser_Driver;
   struct fnfc_pipe_struct {
     char *all_files;
     int fd;

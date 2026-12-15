@@ -17,6 +17,7 @@
 
 #include <config.h>
 #include <NTK/N_Native_File_Chooser.H>
+#include "N_Native_File_Chooser_Portal.H"
 #include "N_Native_File_Chooser_Zenity.H"
 #include "N_Native_File_Chooser_Kdialog.H"
 
@@ -929,7 +930,17 @@ N_Native_File_Chooser::N_Native_File_Chooser(int val) {
   // otherwise, use NTK file chooser.
   platform_fnfc = NULL;
   n_open_display();
-  if (Ntk::option(Ntk::OPTION_FNFC_USES_ZENITY)&& val != BROWSE_MULTI_DIRECTORY) {
+  // NTK_FILE_CHOOSER=portal|zenity|kdialog|gtk|ntk picks one; by default the
+  // desktop portal comes first (the desktop's own dialog, also in Flatpak)
+  const char *want = getenv("NTK_FILE_CHOOSER");
+  if (want && !*want) want = 0;
+  if (want && !strcmp(want, "portal")) want = 0;       // and if there is none, the usual order
+  if (!want) platform_fnfc = n_portal_file_chooser(val);
+  if (want && !strcmp(want, "ntk")) platform_fnfc = new N_Native_File_Chooser_NTK_Driver(val);
+  bool try_zenity  = !want || !strcmp(want, "zenity");
+  bool try_kdialog = !want || !strcmp(want, "kdialog");
+  bool try_gtk     = !want || !strcmp(want, "gtk");
+  if (!platform_fnfc && try_zenity && Ntk::option(Ntk::OPTION_FNFC_USES_ZENITY)&& val != BROWSE_MULTI_DIRECTORY) {
     if (!N_Zenity_Native_File_Chooser_Driver::have_looked_for_zenity) {
       // First Time here, try to find zenity
       FILE *pipe = popen("zenity --version 2> /dev/null", "r");
@@ -944,7 +955,7 @@ N_Native_File_Chooser::N_Native_File_Chooser(int val) {
     // if we found zenity, we will use the N_Zenity_Native_File_Chooser_Driver
     if (N_Zenity_Native_File_Chooser_Driver::did_find_zenity) platform_fnfc = new N_Zenity_Native_File_Chooser_Driver(val);
   }
-  if (!platform_fnfc && Ntk::option(Ntk::OPTION_FNFC_USES_KDIALOG) && val != BROWSE_MULTI_DIRECTORY) {
+  if (!platform_fnfc && try_kdialog && Ntk::option(Ntk::OPTION_FNFC_USES_KDIALOG) && val != BROWSE_MULTI_DIRECTORY) {
     if (!N_Kdialog_Native_File_Chooser_Driver::have_looked_for_kdialog) {
       // First Time here, try to find kdialog
       FILE *pipe = popen("kdialog -v 2> /dev/null", "r");
@@ -960,7 +971,7 @@ N_Native_File_Chooser::N_Native_File_Chooser(int val) {
     if (N_Kdialog_Native_File_Chooser_Driver::did_find_kdialog) platform_fnfc = new N_Kdialog_Native_File_Chooser_Driver(val);
   }
 #if HAVE_DLSYM && HAVE_DLFCN_H
-  if (!platform_fnfc) {
+  if (!platform_fnfc && try_gtk) {
     if (Ntk::option(Ntk::OPTION_FNFC_USES_GTK)) {
       if ( N_GTK_Native_File_Chooser_Driver::have_looked_for_GTK_libs == 0) {
         // First Time here, try to find the GTK libs if they are installed
@@ -971,6 +982,8 @@ N_Native_File_Chooser::N_Native_File_Chooser(int val) {
       if (N_GTK_Native_File_Chooser_Driver::did_find_GTK_libs) platform_fnfc = new N_GTK_Native_File_Chooser_Driver(val);
     }
   }
+#else
+  (void)try_gtk;
 #endif // HAVE_DLSYM && HAVE_DLFCN_H
 
   if (!platform_fnfc) platform_fnfc = new N_Native_File_Chooser_NTK_Driver(val);
