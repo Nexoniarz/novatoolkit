@@ -12,8 +12,8 @@ developed as its own toolkit: own names, own layout, own direction.
 > See the [roadmap](docs/roadmap.md).
 
 <p>
-  <img src="docs/images/icyus-light.png" width="45%" alt="NTK widgets in the Icyus light mode">
-  <img src="docs/images/icyus-dark-teal.png" width="45%" alt="NTK widgets in the Icyus dark mode with a teal accent">
+  <img src="docs/images/icyus-widgets-light.png" width="49%" alt="An NTK app in the Icyus light mode: sidebar, search, chips, cards, switches and a toast">
+  <img src="docs/images/icyus-widgets-dark.png" width="49%" alt="The same NTK app in dark mode with a teal accent">
 </p>
 
 ```cpp
@@ -43,6 +43,10 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
   generators, no runtime. Ships its own image libraries.
 - **Fast.** Starts instantly, small binaries, can link statically.
 - **X11 and Wayland, both first-class.**
+- **Looks current and fits the desktop.** Its look is [Icyus](docs/icyus.md):
+  one accent colour, light and dark, springy motion. It follows the
+  desktop's dark mode, accent colour, contrast and reduced-motion settings
+  live.
 - **Its own direction.** No company decides what NTK keeps or drops.
 
 ## Quick start

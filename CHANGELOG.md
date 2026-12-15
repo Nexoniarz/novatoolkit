@@ -16,6 +16,21 @@
 - Check boxes, radio buttons, switches and sliders drawn the Icyus way;
   buttons show hover and press layers; focus ring uses the signal colour.
 - New example: `icyus-gallery`.
+- **Live colours:** common Icyus roles live in NTK's colour map, so widgets
+  follow accent and mode changes by themselves. `N_Icyus::style()` for
+  primary, tonal, subtle, danger and success buttons. `add_listener()`.
+- **Follows the desktop** (Linux/BSD, freedesktop portal): dark mode,
+  accent colour, high contrast, reduced motion; live.
+- **Motion:** new `N_Motion` (Icyus springs and fades). Buttons, switches,
+  check boxes, radio buttons, navigation and toasts move; reduced motion
+  turns it off.
+- **More Icyus drawing:** menus, menu bar, scrollbars, list selection,
+  progress (gradient, `indeterminate()`), tooltips.
+- **New widgets:** `N_Switch`, `N_Card`, `N_Chip`, `N_Badge`, `N_Avatar`,
+  `N_Nav`, `N_Search_Input`, `N_Toast`.
+- `N_Widget::draw_shadow()`: shadows are drawn under every neighbour.
+- Focus rings show after keyboard use only.
+- New example: `icyus-widgets`.
 - Verified on X11 and Wayland.
 
 ## 0.1: Foundation (unreleased)

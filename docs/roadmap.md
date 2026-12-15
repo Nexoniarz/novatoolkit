@@ -24,14 +24,19 @@ See [icyus.md](icyus.md).
 - [x] Icyus check boxes, radio buttons, switches (light buttons), sliders
 - [x] Hover and press state layers on buttons; focus ring in the signal colour
 - [x] Gallery example: `./ntk run icyus-gallery`
-- [ ] Follow the system: dark mode and accent from the desktop (freedesktop
-      portal on Linux, system settings on Windows/macOS)
+- [x] Follow the desktop on Linux/BSD: dark mode, accent, contrast, reduced
+      motion, live (freedesktop portal)
+- [ ] Follow the desktop on Windows and macOS
 - [ ] Mona Sans on Windows and macOS
-- [ ] Icyus drawing for the rest: menus, tabs, scrollbars, choice, counter,
-      dial, progress, browser selection
-- [ ] Primary / tonal / danger button styles as API (today: set colours)
-- [ ] Motion: springs for press, switch and radio (reduced-motion aware)
-- [ ] Elevation shadows for menus, tooltips and dialogs
+- [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
+      selection, tooltips
+- [ ] Icyus drawing for tabs, counter, dial, roller, tree and table headers
+- [x] Live colour roles; button styles (`N_Icyus::style()`)
+- [x] Motion: `N_Motion` springs and fades; buttons, switches, checks,
+      radios, nav, toasts; reduced motion respected
+- [x] Elevation shadows (cards, toasts); shadows drawn under neighbours
+- [ ] Shadows for menus and tooltips (needs translucent windows)
+- [x] Focus rings only after keyboard use (focus-visible)
 - [ ] HiDPI / fractional scaling check on X11 and Wayland
 
 ## 0.3: Accessibility
@@ -47,12 +52,12 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [ ] Accessibility checklist for new widgets
 
 ## 0.4: Modern widgets
-- [ ] Switch as its own widget (today: `N_Light_Button` draws as a switch)
-- [ ] Toast / in-app notification
+- [x] `N_Switch`, `N_Toast`, `N_Nav` (sidebar), `N_Search_Input`
+- [x] `N_Card`, `N_Chip`, `N_Badge`, `N_Avatar`
+- [x] Indeterminate progress
 - [ ] Header bar (title bar with controls; client-side decorations on Wayland)
-- [ ] Sidebar / navigation list
-- [ ] Search field
-- [ ] Spinner / indeterminate progress
+- [ ] Dialogs in the Icyus style (message, confirm, input)
+- [ ] Tabs as `N_Nav`-style segmented tabs
 - [ ] Adaptive layouts (window gets narrow → layout changes)
 - [ ] Modern file chooser (or the native one by default)
 
