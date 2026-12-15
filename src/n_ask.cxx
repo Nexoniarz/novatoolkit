@@ -696,4 +696,8 @@ void n_message_icon_label(const char *str) {
   N_Message::icon_label(str);
 }
 
+void n_message_danger() {
+  N_Message::danger(1);
+}
+
 /** @} */

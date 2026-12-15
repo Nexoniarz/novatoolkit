@@ -52,6 +52,7 @@
 #include <NTK/N_Window.H>
 #include <NTK/N_Box.H>
 #include <NTK/N_Button.H>
+#include <NTK/N_Icyus.H>
 #include <NTK/N_Return_Button.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Secret_Input.H>
@@ -74,6 +75,7 @@ char *N_Message::input_buffer_;
 int N_Message::input_size_;
 
 int N_Message::enable_hotspot_ = 1;
+int N_Message::danger_ = 0;
 int N_Message::form_x_ = 0;
 int N_Message::form_y_ = 0;
 int N_Message::form_position_ = 0; // 0 = not set, 1 = absolute, 2 = centered
@@ -154,6 +156,11 @@ N_Message::N_Message(const char *iconlabel)
 
   input_ = new N_Input(60, 37, 340, 23);
   input_->hide();
+
+  heading_ = new N_Box(60, 10, 340, 20);
+  heading_->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE | NTK_ALIGN_WRAP);
+  heading_->hide();
+  heading_text_ = body_text_ = 0;
 
   N_Box *icon_template = message_icon(); // use template for icon box
 
@@ -289,6 +296,122 @@ void N_Message::resizeform() {
   window_->init_sizes();
 }
 
+/*
+  Icyus dialog: surface-container-high, 24px padding, the first line as a
+  title and the rest as a quieter description, no icon, buttons at the end
+  with the main one filled (primary, or danger after n_message_danger()).
+*/
+void N_Message::resizeform_icyus() {
+  const int pad = ICYUS_SPACE_6, gap = ICYUS_SPACE_2, bh = ICYUS_SIZE_CONTROL_MD;
+  const int min_inner = 360 - 2 * pad, max_inner = 560 - 2 * pad;
+
+  icon_->hide();
+  window_->color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGH));
+
+  // split "Title\nDescription"
+  free(heading_text_); free(body_text_);
+  heading_text_ = body_text_ = 0;
+  const char *msg = message_->label() ? message_->label() : "";
+  const char *nl = strchr(msg, '\n');
+  if (nl && nl[1]) {
+    heading_text_ = (char *)malloc(nl - msg + 1);
+    memcpy(heading_text_, msg, nl - msg);
+    heading_text_[nl - msg] = 0;
+    body_text_ = strdup(nl + 1);
+  } else {
+    body_text_ = strdup(msg);
+  }
+  const Icyus_Type_Style &ht = N_Icyus::type(ICYUS_TYPE_TITLE_LG);
+  heading_->label(heading_text_);
+  heading_->labelsize(ht.size);
+  heading_->labelfont(ht.weight >= 600 ? NTK_HELVETICA_BOLD : NTK_HELVETICA);
+  heading_->labelcolor(N_Icyus::color(ICYUS_ON_SURFACE));
+  message_->label(body_text_);
+  message_->labelcolor(N_Icyus::color(heading_text_ ? ICYUS_ON_SURFACE_VARIANT : ICYUS_ON_SURFACE));
+
+  // buttons: text + padding; the main one is wider
+  int bw[3] = { 0, 0, 0 }, total = 0, shown = 0;
+  for (int i = 0; i < 3; i++) {
+    if (!button_[i]->visible()) continue;
+    int tw = 0, th = 0;
+    n_font(button_[i]->labelfont(), button_[i]->labelsize());
+    n_measure(button_[i]->label(), tw, th, 0);
+    bw[i] = tw + (i == 1 ? 2 * ICYUS_SPACE_6 : 2 * ICYUS_SPACE_4);
+    if (bw[i] < (i == 1 ? 96 : 80)) bw[i] = (i == 1 ? 96 : 80);
+    total += bw[i];
+    shown++;
+  }
+  if (shown > 1) total += (shown - 1) * gap;
+
+  // width: the text's own width, between the compact and default sizes
+  int inner, th = 0, tw = 0;
+  n_font(message_->labelfont(), message_->labelsize());
+  n_measure(body_text_, tw, th, 0);
+  inner = tw;
+  if (heading_text_) {
+    int hw = 0, hh = 0;
+    n_font(heading_->labelfont(), heading_->labelsize());
+    n_measure(heading_text_, hw, hh, 0);
+    if (hw > inner) inner = hw;
+  }
+  if (input_->visible() && inner < 400 - 2 * pad) inner = 400 - 2 * pad;
+  if (total > inner) inner = total;
+  if (inner < min_inner) inner = min_inner;
+  if (inner > max_inner) inner = max_inner;
+
+  // heights, wrapped to that width
+  int y = pad;
+  if (heading_text_) {
+    int hw = inner, hh = 0;
+    n_font(heading_->labelfont(), heading_->labelsize());
+    n_measure(heading_text_, hw, hh);
+    heading_->resize(pad, y, inner, hh);
+    heading_->show();
+    y += hh + ICYUS_SPACE_3;
+  } else {
+    heading_->hide();
+  }
+  int mw = inner, mh = 0;
+  n_font(message_->labelfont(), message_->labelsize());
+  n_measure(body_text_, mw, mh);
+  if (mh < message_->labelsize() + 4) mh = message_->labelsize() + 4;
+  message_->resize(pad, y, inner, mh);
+  y += mh;
+  if (input_->visible()) {
+    y += ICYUS_SPACE_4;
+    input_->resize(pad, y, inner, ICYUS_SIZE_FIELD - 4);
+    y += ICYUS_SIZE_FIELD - 4;
+  }
+  y += pad;
+
+  // footer, right to left: the main button at the end, then the others
+  int W = inner + 2 * pad, H = y + bh + pad;
+  static const int order[3] = { 1, 0, 2 };
+  int x = W - pad;
+  for (int k = 0; k < 3; k++) {
+    int i = order[k];
+    if (!bw[i]) continue;
+    x -= bw[i];
+    button_[i]->resize(x, y, bw[i], bh);
+    x -= gap;
+    if (i == 1) N_Icyus::style(button_[i], danger_ ? ICYUS_STYLE_DANGER : ICYUS_STYLE_PRIMARY);
+    else N_Icyus::style(button_[i], ICYUS_STYLE_SUBTLE);
+  }
+  // Tab goes left to right
+  for (int k = 2; k >= 0; k--) {
+    window_->remove(button_[order[k]]);
+    window_->add(button_[order[k]]);
+  }
+
+  // size the window without stretching what was just placed
+  N_Widget *r = window_->resizable();
+  window_->resizable(0);
+  window_->size(W, H);
+  window_->resizable(r);
+  window_->size_range(W, H, W, H);
+  window_->init_sizes();
+}
+
 /**
   Does all N_Message window internals for messages with and w/o an input field.
 
@@ -354,7 +477,11 @@ int N_Message::innards(const char *fmt, va_list ap, const char *b0, const char *
   } else
     button_[2]->hide();
 
-  resizeform();
+  extern bool n_scheme_chosen;               // a dialog may be the first window
+  if (!n_scheme_chosen) Ntk::scheme(NULL);
+  if (N_Icyus::active()) resizeform_icyus();
+  else resizeform();
+  danger_ = 0;
 
   if (button_[1]->visible() && !input_->visible())
     button_[1]->take_focus();

@@ -7,6 +7,9 @@
   itself. Linux/BSD: AT-SPI2 bridge (Orca), on when assistive technology
   runs. List and nav items, tabs, focus, checked, value and text events.
   See docs/accessibility.md.
+- **Dialogs** (`n_message`, `n_choice`, `n_input`…) in the Icyus layout:
+  title and description, main button filled at the end; `n_message_danger()`.
+  `N_Return_Button` is the primary button.
 - `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
 
 **NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**

@@ -17,6 +17,7 @@
 #ifndef _src_Fl_Message_h_
 #define _src_Fl_Message_h_
 
+#include <stdlib.h>
 #include <NTK/N_Window.H>
 #include <NTK/N_Box.H>
 #include <NTK/n_ask.H>
@@ -151,6 +152,13 @@ private:
   N_Window *window_;         ///< message window
   N_Message_Box *message_;   ///< message text (handles ctrl-c)
   N_Box *icon_;              ///< contains the icon
+  N_Box *heading_;           ///< Icyus: the first line, as a title
+  char *heading_text_, *body_text_;
+  static int danger_;        ///< n_message_danger(): next main button is red
+  void resizeform_icyus();
+public:
+  static void danger(int on) { danger_ = on; }
+private:
   N_Button *button_[3];      ///< buttons used internally
   N_Input *input_;           ///< normal text or secret input
   int retval_;                ///< internally used to store the return value
@@ -167,7 +175,7 @@ public:
   // Constructor
   N_Message(const char *iconlabel);
   /** Destructor. */
-  ~N_Message() { delete window_; }
+  ~N_Message() { delete window_; free(heading_text_); free(body_text_); }
 
   int innards(const char *fmt, va_list ap, const char *b0, const char *b1, const char *b2);
 

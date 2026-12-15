@@ -138,6 +138,26 @@ In your own widgets use `N_Icyus::focus_visible()`.
 | List rows | rounded selection in primary-container |
 | Tooltips | inverse surface |
 
+## Dialogs
+
+`n_message()`, `n_alert()`, `n_choice()`, `n_input()` and `n_password()`
+follow Icyus: the first line of the text is the title, the rest a quieter
+description, and the main button sits at the end, filled. Write them as
+"what happened / what to do":
+
+```cpp
+n_message_danger();       // the main button deletes: draw it red
+if (n_choice("Delete \"Trip photos\"?\nIt will be gone for good.",
+             "Cancel", "Delete", 0) == 1)
+  delete_album();
+```
+
+Ask only when the answer is needed before going on. If the action can be
+undone, do it and offer Undo in an `N_Toast` instead.
+
+`N_Return_Button` (the button that Enter presses) is the filled primary
+button, without the old arrow.
+
 ## Modern widgets
 
 | Widget | What for |
