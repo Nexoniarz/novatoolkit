@@ -98,8 +98,20 @@ static N_Color rim() { return shown(N_Icyus::color(ICYUS_OUTLINE_VARIANT)); }
 // ------------------------------------------------------------------ box types
 // The rectangle passed in is the widget's; shapes fill it exactly.
 
+// Set by a button while it draws: 0 at rest, 1 fully pressed. Pressed
+// corners tighten to Icyus's "press" shape (shape morphing).
+double n_icyus_press_morph = -1;
+
+static double morph(double r, int w, int h) {
+  if (n_icyus_press_morph < 0) return r;
+  double p = ICYUS_SHAPE_PRESS, s = (w < h ? w : h) / 2.0;
+  if (p > s) p = s;
+  double m = r + (p - r) * n_icyus_press_morph;     // springs may overshoot a little
+  return m < 0 ? 0 : (m > s ? s : m);
+}
+
 static void up_box(int x, int y, int w, int h, N_Color c) {
-  double r = radius_for(0, w, h);
+  double r = morph(radius_for(0, w, h), w, h);
   N_Color f = Ntk::box_color(c);
   n_icyus_rrect_fill(x, y, w, h, r, shown(f));
   if (n_icyus_has_rim(f)) n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
@@ -111,7 +123,7 @@ static void up_frame(int x, int y, int w, int h, N_Color) {
 
 // Sunken: fields and lists have no rim, just a deeper container colour.
 static void down_box(int x, int y, int w, int h, N_Color c) {
-  n_icyus_rrect_fill(x, y, w, h, radius_for(1, w, h), shown(Ntk::box_color(c)));
+  n_icyus_rrect_fill(x, y, w, h, morph(radius_for(1, w, h), w, h), shown(Ntk::box_color(c)));
 }
 
 static void down_frame(int x, int y, int w, int h, N_Color) {
@@ -185,50 +197,68 @@ void n_icyus_install_boxtypes() {
 
 // ------------------------------------------------------------------ controls
 
-// The check box Icyus draws: 2px rounded square, filled with the accent and
-// a tick when on.
-void n_icyus_draw_check(int x, int y, int s, int on, int active) {
+static double clamp01(double t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
+
+// The check box Icyus draws: 2px rounded square that fills with the accent
+// and shows a tick. \p t goes 0 (off) .. 1 (on); in between it fades.
+void n_icyus_draw_check(int x, int y, int s, double t, int active, N_Color bg) {
+  t = clamp01(t);
   N_Color edge = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
   N_Color fill = N_Icyus::color(ICYUS_PRIMARY);
   N_Color tick = N_Icyus::color(ICYUS_ON_PRIMARY);
   if (!active) { edge = n_inactive(edge); fill = n_inactive(fill); tick = n_inactive(tick); }
   double r = s * double(ICYUS_SHAPE_XS) / 18;
-  if (on) {
-    n_icyus_rrect_fill(x, y, s, s, r, fill);
-    n_color(tick);
+  if (t > 0) n_icyus_rrect_fill(x, y, s, s, r, N_Icyus::mix(bg, fill, (float)t));
+  n_icyus_rrect_line(x, y, s, s, r, N_Icyus::mix(edge, fill, (float)t), 2);
+  if (t > 0.05) {
+    n_color(N_Icyus::mix(fill, tick, (float)t));
     double w = s / 9.0 < 2 ? 2 : s / 9.0;
     n_line_style(NTK_SOLID | NTK_CAP_ROUND | NTK_JOIN_ROUND, (int)(w + .5));
+    // the tick draws itself in: short stroke first, then the long one
+    double ax = x + s * .24, ay = y + s * .52, bx = x + s * .42, by = y + s * .70;
+    double cx = x + s * .77, cy = y + s * .32;
+    double d = t * 2;
     n_begin_line();
-    n_vertex(x + s * .24, y + s * .52);
-    n_vertex(x + s * .42, y + s * .70);
-    n_vertex(x + s * .77, y + s * .32);
+    n_vertex(ax, ay);
+    if (d < 1) n_vertex(ax + (bx - ax) * d, ay + (by - ay) * d);
+    else {
+      n_vertex(bx, by);
+      double e = d - 1 > 1 ? 1 : d - 1;
+      n_vertex(bx + (cx - bx) * e, by + (cy - by) * e);
+    }
     n_end_line();
     n_line_style(0);
-  } else {
-    n_icyus_rrect_line(x, y, s, s, r, edge, 2);
   }
 }
 
-// The radio button: a 2px ring, and an accent dot when on.
-void n_icyus_draw_radio(int x, int y, int s, int on, int active) {
-  N_Color edge = on ? N_Icyus::color(ICYUS_PRIMARY) : N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+// The radio button: a 2px ring, and an accent dot that grows in (\p t may
+// go a little past 1: the spring).
+void n_icyus_draw_radio(int x, int y, int s, double t, int active, N_Color) {
+  double c = clamp01(t);
+  N_Color edge = N_Icyus::mix(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT), N_Icyus::color(ICYUS_PRIMARY), (float)c);
   if (!active) edge = n_inactive(edge);
   n_icyus_rrect_line(x, y, s, s, s / 2.0, edge, 2);
-  if (on) n_icyus_circle_fill(x + s / 2.0, y + s / 2.0, s / 2.0 - s * 5.0 / 18, edge);
+  double r = (s / 2.0 - s * 5.0 / 18) * (t < 0 ? 0 : t);
+  if (r > 0.3) n_icyus_circle_fill(x + s / 2.0, y + s / 2.0, r, edge);
 }
 
 // The switch (52x32 in Icyus): an outlined track with a small handle when
-// off, an accent track with a big handle on the right when on.
-void n_icyus_draw_switch(int x, int y, int h, int on, int active) {
-  int w = (h * 52 + 16) / 32;
-  N_Color track = on ? N_Icyus::color(ICYUS_PRIMARY) : N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST);
+// off, an accent track with a big handle on the right when on. \p t moves
+// the handle (spring); \p press grows it while held.
+void n_icyus_draw_switch(int x, int y, int h, double t, int active, double press) {
+  int w = n_icyus_switch_width(h);
+  double c = clamp01(t);
+  N_Color off_track = N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST);
+  N_Color on_track  = N_Icyus::color(ICYUS_PRIMARY);
   N_Color line  = N_Icyus::color(ICYUS_OUTLINE);
-  N_Color knob  = on ? N_Icyus::color(ICYUS_ON_PRIMARY) : N_Icyus::color(ICYUS_OUTLINE);
+  N_Color track = N_Icyus::mix(off_track, on_track, (float)c);
+  N_Color knob  = N_Icyus::mix(line, N_Icyus::color(ICYUS_ON_PRIMARY), (float)c);
   if (!active) { track = n_inactive(track); line = n_inactive(line); knob = n_inactive(knob); }
   n_icyus_rrect_fill(x, y, w, h, h / 2.0, track);
-  if (!on) n_icyus_rrect_line(x, y, w, h, h / 2.0, line, 2);
-  double k = on ? h * 24.0 / 32 : h * 16.0 / 32;      // handle size
-  double cx = on ? x + w - h / 2.0 : x + h / 2.0;
+  if (c < 1) n_icyus_rrect_line(x, y, w, h, h / 2.0, N_Icyus::mix(line, track, (float)c), 2);
+  double k = h * (16.0 + 8.0 * c) / 32;                 // handle: 16 off, 24 on
+  if (press > 0) k += (h * 28.0 / 32 - k) * clamp01(press);   // 28 while held
+  double cx = x + h / 2.0 + (w - h) * t;
   n_icyus_circle_fill(cx, y + h / 2.0, k / 2, knob);
 }
 

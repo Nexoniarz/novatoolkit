@@ -162,6 +162,13 @@ static const Icyus_Ref icyus_recipe[{len(MODES)}][{len(roles)}] = {{
                        for k, v in items(found["motion"]["duration"]))
     motion += "\n" + "\n".join(f"static const int ICYUS_SPRING_{c_ident(k)} = {round(px(v))}; // ms"
                                for k, v in items(found["motion"]["spring"]))
+    for k, v in items(found["motion"]["spring"]):
+        sp = v["$extensions"]["dev.icyus.spring"]
+        motion += (f"\nstatic const double ICYUS_SPRING_{c_ident(k)}_STIFFNESS = {fmt(sp['stiffness'])};"
+                   f"\nstatic const double ICYUS_SPRING_{c_ident(k)}_DAMPING = {fmt(sp['damping'])};")
+    for k, v in items(found["motion"]["easing"]):
+        c = v["$value"]
+        motion += f"\nstatic const double ICYUS_EASING_{c_ident(k)}[4] = {{ {', '.join(fmt(x) for x in c)} }};"
     weights = "\n".join(f"static const int ICYUS_WEIGHT_{c_ident(k)} = {v['$value']};"
                         for k, v in items(typ["font"]["weight"]))
     type_rows = []

@@ -121,6 +121,16 @@ static const int ICYUS_DURATION_LONG = 500; // ms
 static const int ICYUS_SPRING_FAST = 260; // ms
 static const int ICYUS_SPRING_DEFAULT = 420; // ms
 static const int ICYUS_SPRING_SLOW = 620; // ms
+static const double ICYUS_SPRING_FAST_STIFFNESS = 1400.0;
+static const double ICYUS_SPRING_FAST_DAMPING = 0.6;
+static const double ICYUS_SPRING_DEFAULT_STIFFNESS = 700.0;
+static const double ICYUS_SPRING_DEFAULT_DAMPING = 0.65;
+static const double ICYUS_SPRING_SLOW_STIFFNESS = 300.0;
+static const double ICYUS_SPRING_SLOW_DAMPING = 0.75;
+static const double ICYUS_EASING_STANDARD[4] = { 0.2, 0.0, 0.0, 1.0 };
+static const double ICYUS_EASING_ENTER[4] = { 0.05, 0.7, 0.1, 1.0 };
+static const double ICYUS_EASING_EXIT[4] = { 0.3, 0.0, 0.8, 0.15 };
+static const double ICYUS_EASING_EFFECTS[4] = { 0.31, 0.94, 0.34, 1.0 };
 
 // Font weights (variable font axis)
 static const int ICYUS_WEIGHT_REGULAR = 400;

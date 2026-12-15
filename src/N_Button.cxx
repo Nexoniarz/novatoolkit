@@ -23,6 +23,8 @@
 #include <NTK/N_Radio_Button.H>
 #include <NTK/N_Toggle_Button.H>
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Motion.H>
+#include "n_icyus.h"
 
 
 N_Widget_Tracker *N_Button::key_release_tracker = 0;
@@ -70,13 +72,18 @@ void N_Button::draw() {
   if (type() == NTK_HIDDEN_BUTTON) return;
   N_Color col = value() ? selection_color() : color();
   N_Boxtype bt = value() ? (down_box()?down_box():n_down(box())) : box();
-  if (Ntk::is_scheme("icyus") && active_r() && box()) {
+  double press = -1;
+  if (N_Icyus::active() && box() && !compact_) {
     // Icyus state layers: a little of the label colour over the button,
-    // 8% under the pointer, 12% while pressed.
-    if (value() && Ntk::pushed() == this)
-      col = N_Icyus::mix(color(), labelcolor(), ICYUS_STATE_PRESSED);
-    else if (Ntk::belowmouse() == this)
-      col = N_Icyus::mix(col, labelcolor(), ICYUS_STATE_HOVER);
+    // fading to 8% under the pointer and 12% while pressed; pressed corners
+    // tighten with a spring. Toggled buttons keep their pill shape.
+    bool held = active_r() && Ntk::pushed() == this && value();
+    double hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
+    press = N_Motion::value(this, 1, held ? 1 : 0, N_MOTION_FAST);
+    N_Color base = (value() && !held) ? selection_color() : color();
+    double layer = ICYUS_STATE_HOVER * hover + (ICYUS_STATE_PRESSED - ICYUS_STATE_HOVER) * (press < 0 ? 0 : press);
+    col = layer > 0.001 ? N_Icyus::mix(base, labelcolor(), (float)layer) : base;
+    bt = box();
   }
   if (compact_ && parent()) {
     N_Widget *p = parent();
@@ -98,7 +105,9 @@ void N_Button::draw() {
       n_xyline(x()+ww, y()+h()-1, x()+w()-1-ww);
     }
   } else {
+    n_icyus_press_morph = press;
     draw_box(bt, col);
+    n_icyus_press_morph = -1;
   }
   draw_backdrop();
   if (labeltype() == NTK_NORMAL_LABEL && value()) {

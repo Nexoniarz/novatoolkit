@@ -322,8 +322,9 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
     int W = h - 4;
     if (W > 18) W = 18;
     int d = (h - W) / 2;
-    if (flags & NTK_MENU_RADIO) n_icyus_draw_radio(x + 6, y + d, W, value() != 0, active());
-    else                        n_icyus_draw_check(x + 6, y + d, W, value() != 0, active());
+    N_Color bg = N_Icyus::color(ICYUS_SURFACE_CONTAINER);
+    if (flags & NTK_MENU_RADIO) n_icyus_draw_radio(x + 6, y + d, W, value() ? 1 : 0, active(), bg);
+    else                        n_icyus_draw_check(x + 6, y + d, W, value() ? 1 : 0, active(), bg);
     x += W + 10;
     w -= W + 10;
   } else if (flags & (NTK_MENU_TOGGLE|NTK_MENU_RADIO)) {

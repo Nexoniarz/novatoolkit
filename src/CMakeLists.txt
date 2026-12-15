@@ -166,6 +166,7 @@ set(CPPFILES
   n_icyus.cxx
   n_icyus_portal.cxx
   N_Icyus.cxx
+  N_Motion.cxx
   n_gtk.cxx
   n_labeltype.cxx
   n_open_uri.cxx

@@ -27,6 +27,8 @@
 #include <NTK/n_draw.H>
 #include "flstring.h"
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Motion.H>
+#include <NTK/N_Group.H>
 #include "n_icyus.h"
 
 void N_Light_Button::draw() {
@@ -42,18 +44,26 @@ void N_Light_Button::draw() {
     int on = value() != 0, act = active_r() != 0;
     int cx = x() + dx, cy = y() + (h() - W) / 2, cw = W, ch = W;
     double cr;                      // corner radius, for the focus ring
+    // what shows behind the control: the button's own box, or its parent
+    N_Color bg = color();
+    if (!box()) {
+      bg = NTK_BACKGROUND_COLOR;
+      for (N_Widget *p = parent(); p; p = p->parent())
+        if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+    }
     if (down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX) {
-      n_icyus_draw_radio(cx, cy, W, on, act);
+      n_icyus_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FAST), act, bg);
       cr = W / 2.0;
     } else if (down_box()) {
-      n_icyus_draw_check(cx, cy, W, on, act);
+      n_icyus_draw_check(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FADE), act, bg);
       cr = W * double(ICYUS_SHAPE_XS) / 18;
     } else {
       ch = W + 2;
       if (ch > h() - 4) ch = h() - 4;
       cy = y() + (h() - ch) / 2;
       cw = n_icyus_switch_width(ch);
-      n_icyus_draw_switch(cx, cy, ch, on, act);
+      double held = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_FAST);
+      n_icyus_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held);
       cr = ch / 2.0;
     }
     int lx = dx + cw + 8;
