@@ -30,7 +30,8 @@ See [icyus.md](icyus.md).
 - [ ] Mona Sans on Windows and macOS
 - [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
       selection, tooltips
-- [ ] Icyus drawing for tabs, counter, dial, roller, tree and table headers
+- [x] Icyus tabs
+- [ ] Icyus drawing for counter, dial, roller, tree and table headers
 - [x] Live colour roles; button styles (`N_Icyus::style()`)
 - [x] Motion: `N_Motion` springs and fades; buttons, switches, checks,
       radios, nav, toasts; reduced motion respected
@@ -59,7 +60,6 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Indeterminate progress
 - [ ] Header bar (title bar with controls; client-side decorations on Wayland)
 - [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`
-- [ ] Tabs as `N_Nav`-style segmented tabs
 - [ ] Adaptive layouts (window gets narrow → layout changes)
 - [ ] Modern file chooser (or the native one by default)
 

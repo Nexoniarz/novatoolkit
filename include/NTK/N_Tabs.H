@@ -248,6 +248,9 @@ struct N_Menu_Item;
 class NTK_EXPORT N_Tabs : public N_Group {
 
   N_Widget *push_;
+  int hover_;           // Icyus: the tab under the mouse, or -1
+  N_Widget *icyus_sel_; // Icyus: the tab the indicator last grew under
+  void draw_icyus();
 
 protected:
 

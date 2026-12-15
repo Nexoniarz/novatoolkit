@@ -10,6 +10,7 @@
 - **Dialogs** (`n_message`, `n_choice`, `n_input`…) in the Icyus layout:
   title and description, main button filled at the end; `n_message_danger()`.
   `N_Return_Button` is the primary button.
+- **Tabs** in the Icyus style: label row, accent label, growing gradient line, hover.
 - `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
 
 **NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**

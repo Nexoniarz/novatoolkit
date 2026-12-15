@@ -135,6 +135,8 @@ In your own widgets use `N_Icyus::focus_visible()`.
 | `N_Slider`, `N_Scrollbar` | accent track and thin handle; pill thumb |
 | `N_Progress` | pill, primary-to-signal gradient; `indeterminate(true)` |
 | Menus, menu bar | flat container, rounded hover rows; flat bar |
+| `N_Tabs` | labels over a thin line; the chosen one in the accent colour with a growing gradient line; flat page |
+| Dialogs (`n_choice`…) | title + description, main button filled at the end |
 | List rows | rounded selection in primary-container |
 | Tooltips | inverse surface |
 
