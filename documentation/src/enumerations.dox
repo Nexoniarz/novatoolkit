@@ -1,0 +1,351 @@
+/**
+
+ \page  enumerations    Constants and Enumerations
+
+ \note  This file is not actively maintained any more, but is left here
+        as a reference, until the doxygen documentation is completed.
+
+ \sa \ref NTK/Enumerations.H.
+
+This appendix lists the enumerations provided in the
+<NTK/Enumerations.H> header file, organized by section.
+Constants whose value are zero are marked with "(0)",
+this is often useful to know when programming.
+
+
+\section enumerations_versions Version Numbers
+
+The NTK version number is stored in a number of compile-time constants:
+
+  - NTK_MAJOR_VERSION - The major release number, currently  1
+  - NTK_MINOR_VERSION - The minor release number, currently  4
+  - NTK_PATCH_VERSION - The patch release number, currently  1
+  - NTK_VERSION - \b [Deprecated] A combined floating-point version number for
+      the major, minor, and patch release numbers, currently 1.0400
+  - NTK_API_VERSION - A combined integer version number for the major, minor,
+      and patch release numbers, currently 10400 (use this instead of
+      NTK_VERSION, if possible)
+  - NTK_ABI_VERSION - A combined integer version number for the application
+      binary interface (ABI) major, minor, and patch release numbers,
+      currently 10400 (default)
+
+  \note The ABI version (NTK_ABI_VERSION) is usually constant throughout one
+        major/minor release version, for instance 10300 if NTK_API_VERSION is 10304.
+        Hence the ABI is constant if only the patch version is changed.
+        You can change this with configure or CMake though if you want the
+        latest enhancements (called "ABI features", see CHANGES).
+
+\section enumerations_events Events
+
+Events are identified by an \ref N_Event enumeration value.  The
+following events are currently defined:
+
+  - NTK_NO_EVENT - No event (or an event ntk does not
+    understand) occurred (0).
+  - NTK_PUSH - A mouse button was pushed.
+  - NTK_RELEASE - A mouse button was released.
+  - NTK_ENTER - The mouse pointer entered a widget.
+  - NTK_LEAVE - The mouse pointer left a widget.
+  - NTK_DRAG - The mouse pointer was moved with a button pressed.
+  - NTK_FOCUS - A widget should receive keyboard focus.
+  - NTK_UNFOCUS - A widget loses keyboard focus.
+  - NTK_KEYBOARD - A key was pressed.
+  - NTK_CLOSE - A window was closed.
+  - NTK_MOVE - The mouse pointer was moved with no buttons pressed.
+  - NTK_SHORTCUT - The user pressed a shortcut key.
+  - NTK_DEACTIVATE - The widget has been deactivated.
+  - NTK_ACTIVATE - The widget has been activated.
+  - NTK_HIDE - The widget has been hidden.
+  - NTK_SHOW - The widget has been shown.
+  - NTK_PASTE - The widget should paste the contents of the
+    clipboard.
+  - NTK_SELECTIONCLEAR - The widget should clear any selections
+     made for the clipboard.
+  - NTK_MOUSEWHEEL - The horizontal or vertical mousewheel was turned.
+  - NTK_DND_ENTER - The mouse pointer entered a widget dragging data.
+  - NTK_DND_DRAG - The mouse pointer was moved dragging data.
+  - NTK_DND_LEAVE - The mouse pointer left a widget still dragging
+    data.
+  - NTK_DND_RELEASE - Dragged data is about to be dropped.
+  - NTK_SCREEN_CONFIGURATION_CHANGED - The screen configuration (number, positions) was changed.
+  - NTK_FULLSCREEN - The fullscreen state of the window has changed.
+
+
+\section enumerations_when Callback "When" Conditions
+
+The following constants determine when a callback is performed:
+
+  - NTK_WHEN_NEVER - Never call the callback (0).
+  - NTK_WHEN_CHANGED - Do the callback only when the  widget
+    value changes.
+  - NTK_WHEN_NOT_CHANGED - Do the callback whenever the  user
+    interacts with the widget.
+  - NTK_WHEN_RELEASE - Do the callback when the button or  key
+    is released and the value changes.
+  - NTK_WHEN_ENTER_KEY - Do the callback when the user presses
+    the ENTER key and the value changes.
+  - NTK_WHEN_RELEASE_ALWAYS - Do the callback when the button
+    or key is released, even if the value doesn't change.
+  - NTK_WHEN_ENTER_KEY_ALWAYS - Do the callback when the user
+    presses the ENTER key, even if the value doesn't change.
+
+
+\section enumeration_button_values Ntk::event_button() Values
+
+The following constants define the button numbers for NTK_PUSH and
+NTK_RELEASE events:
+
+  - NTK_LEFT_MOUSE    - the left mouse button
+  - NTK_MIDDLE_MOUSE  - the middle mouse button
+  - NTK_RIGHT_MOUSE   - the right mouse button
+  - NTK_BACK_MOUSE    - the back mouse button (side button 1)
+  - NTK_FORWARD_MOUSE - the forward mouse button (side button 2)
+
+
+\section enumerations_event_key Ntk::event_key() Values
+
+The following constants define the non-ASCII keys on the keyboard for
+NTK_KEYBOARD and NTK_SHORTCUT events:
+
+  - NTK_Button - A mouse button; use <tt>N_Button +  n</tt>
+    for mouse button <tt>n</tt>.
+  - NTK_BackSpace - The backspace key.
+  - NTK_Tab - The tab key.
+  - NTK_Enter - The enter key.
+  - NTK_Pause - The pause key.
+  - NTK_Scroll_Lock - The scroll lock key.
+  - NTK_Escape - The escape key.
+  - NTK_Home - The home key.
+  - NTK_Left - The left arrow key.
+  - NTK_Up - The up arrow key.
+  - NTK_Right - The right arrow key.
+  - NTK_Down - The down arrow key.
+  - NTK_Page_Up - The page-up key.
+  - NTK_Page_Down - The page-down key.
+  - NTK_End - The end key.
+  - NTK_Print - The print (or print-screen) key.
+  - NTK_Insert - The insert key.
+  - NTK_Menu - The menu key.
+  - NTK_Num_Lock - The num lock key.
+  - NTK_KP - One of the keypad numbers or keys; use <tt>NTK_KP + 'n'</tt>
+    for number <tt>n</tt> and, say, <tt>NTK_KP + '*'</tt>.
+  - NTK_KP_Enter - The enter key on the keypad.
+  - NTK_F - One of the function keys; use <tt>NTK_F +  n</tt>
+    for function key <tt>n</tt>.
+  - NTK_Shift_L - The lefthand shift key.
+  - NTK_Shift_R - The righthand shift key.
+  - NTK_Control_L - The lefthand control key.
+  - NTK_Control_R - The righthand control key.
+  - NTK_Caps_Lock - The caps lock key.
+  - NTK_Meta_L - The left meta/Windows key.
+  - NTK_Meta_R - The right meta/Windows key.
+  - NTK_Alt_L - The left alt key.
+  - NTK_Alt_R - The right alt key.
+  - NTK_Delete - The delete key.
+  - NTK_Alt_Gr - The AltGr key on some international keyboards.
+
+
+\section enumerations_event_state Ntk::event_state() Values
+
+The following constants define bits in the Ntk::event_state()
+value:
+
+  - NTK_SHIFT - One of the shift keys is down.
+  - NTK_CAPS_LOCK - The caps lock is on.
+  - NTK_CTRL - One of the ctrl keys is down.
+  - NTK_ALT - One of the alt keys is down.
+  - NTK_NUM_LOCK - The num lock is on.
+  - NTK_META - One of the meta/Windows keys is down.
+  - NTK_COMMAND - An alias for NTK_CTRL on Windows, X11 and Wayland,
+    or NTK_META on MacOS X.
+  - NTK_CONTROL - An alias for NTK_META on Windows, X11 and Wayland,
+    or NTK_CTRL on MacOS X.
+  - NTK_SCROLL_LOCK - The scroll lock is on.
+  - NTK_BUTTON1 - Mouse button 1 is pushed.
+  - NTK_BUTTON2 - Mouse button 2 is pushed.
+  - NTK_BUTTON3 - Mouse button 3 is pushed.
+  - NTK_BUTTON4 - Mouse button 4 (back) is pushed.
+  - NTK_BUTTON5 - Mouse button 5 (forward) is pushed.
+  - NTK_BUTTONS - Any mouse button (1..5) is pushed.
+  - NTK_BUTTON(n) - Mouse button \p n ( where <tt>n > 0</tt>) is pushed.
+
+\section enumerations_alignment Alignment Values
+
+The following constants define bits that can be used with
+N_Widget::align()
+to control the positioning of the label:
+
+  - NTK_ALIGN_CENTER - The label is centered (0).
+  - NTK_ALIGN_TOP - The label is top-aligned.
+  - NTK_ALIGN_BOTTOM - The label is bottom-aligned.
+  - NTK_ALIGN_LEFT - The label is left-aligned.
+  - NTK_ALIGN_RIGHT - The label is right-aligned.
+  - NTK_ALIGN_CLIP - The label is clipped to the widget.
+  - NTK_ALIGN_WRAP - The label text is wrapped as needed.
+  - NTK_ALIGN_TOP_LEFT - The label appears at the top of the widget, aligned to the left.
+  - NTK_ALIGN_TOP_RIGHT - The label appears at the top of the widget, aligned to the right.
+  - NTK_ALIGN_BOTTOM_LEFT - The label appears at the bottom of the widget, aligned to the left.
+  - NTK_ALIGN_BOTTOM_RIGHT - The label appears at the bottom of the widget, aligned to the right.
+  - NTK_ALIGN_LEFT_TOP - The label appears to the left of the widget, aligned at the top. Outside labels only.
+  - NTK_ALIGN_RIGHT_TOP - The label appears to the right of the widget, aligned at the top. Outside labels only.
+  - NTK_ALIGN_LEFT_BOTTOM - The label appears to the left of the widget, aligned at the bottom. Outside labels only.
+  - NTK_ALIGN_RIGHT_BOTTOM - The label appears to the right of the widget, aligned at the bottom. Outside labels only.
+  - NTK_ALIGN_INSIDE - 'or' this with other values to put label inside the widget.
+  - NTK_ALIGN_TEXT_OVER_IMAGE - Label text will appear above the image.
+  - NTK_ALIGN_IMAGE_OVER_TEXT - Label text will be below the image.
+  - NTK_ALIGN_IMAGE_NEXT_TO_TEXT - The image will appear to the left of the text.
+  - NTK_ALIGN_TEXT_NEXT_TO_IMAGE - The image will appear to the right of the text.
+  - NTK_ALIGN_IMAGE_BACKDROP - The image will be used as a background for the widget.
+
+\section enumerations_fonts Fonts
+
+The following constants define the standard NTK fonts:
+
+  - NTK_HELVETICA - Helvetica (or Arial) normal (0).
+  - NTK_HELVETICA_BOLD - Helvetica (or Arial) bold.
+  - NTK_HELVETICA_ITALIC - Helvetica (or Arial) oblique.
+  - NTK_HELVETICA_BOLD_ITALIC - Helvetica (or Arial) bold-oblique.
+  - NTK_COURIER - Courier normal.
+  - NTK_COURIER_BOLD - Courier bold.
+  - NTK_COURIER_ITALIC - Courier italic.
+  - NTK_COURIER_BOLD_ITALIC - Courier bold-italic.
+  - NTK_TIMES - Times roman.
+  - NTK_TIMES_BOLD - Times bold.
+  - NTK_TIMES_ITALIC - Times italic.
+  - NTK_TIMES_BOLD_ITALIC - Times bold-italic.
+  - NTK_SYMBOL - Standard symbol font.
+  - NTK_SCREEN - Default monospaced screen font.
+  - NTK_SCREEN_BOLD - Default monospaced bold screen font.
+  - NTK_ZAPF_DINGBATS - Zapf-dingbats font.
+
+
+\section enumerations_colors Colors
+
+The N_Color enumeration type holds a NTK color value.
+Colors are either 8-bit indexes into a <a href="ntk-colormap.png">virtual colormap</a>
+or 24-bit RGB color values. Color indices occupy the lower 8 bits of the
+value, while RGB colors occupy the upper 24 bits, for a byte organization
+of RGBI.
+
+\subsection enumerations_color_constants Color Constants
+
+Constants are defined for the user-defined foreground and background
+colors, as well as specific colors and the start of the grayscale ramp
+and color cube in the <a href="ntk-colormap.png">virtual colormap</a>.
+Inline functions are provided to retrieve specific grayscale, color cube,
+or RGB color values.
+
+The following color constants can be used to access the user-defined
+colors:
+
+  - NTK_BACKGROUND_COLOR - the default background color
+  - NTK_BACKGROUND2_COLOR - the default
+    background color for text, list, and valuator widgets
+  - NTK_FOREGROUND_COLOR - the default
+    foreground color (0) used for labels and text
+  - NTK_INACTIVE_COLOR - the inactive foreground color
+  - NTK_SELECTION_COLOR - the default selection/highlight color
+
+The following color constants can be used to access the colors from the
+NTK standard color cube:
+
+  - NTK_BLACK
+  - NTK_BLUE
+  - NTK_CYAN
+  - NTK_DARK_BLUE
+  - NTK_DARK_CYAN
+  - NTK_DARK_GREEN
+  - NTK_DARK_MAGENTA
+  - NTK_DARK_RED
+  - NTK_DARK_YELLOW
+  - NTK_GREEN
+  - NTK_MAGENTA
+  - NTK_RED
+  - NTK_WHITE
+  - NTK_YELLOW
+
+The following are named values within the standard grayscale:
+
+  - NTK_GRAY0
+  - NTK_DARK3
+  - NTK_DARK2
+  - NTK_DARK1
+  - NTK_LIGHT1
+  - NTK_LIGHT2
+  - NTK_LIGHT3
+
+The inline methods for getting a grayscale, color cube, or
+RGB color value are described in the
+\ref drawing_colors
+section of the
+\ref drawing
+chapter.
+
+
+\section enumerations_cursors Cursors
+
+The following constants define the mouse cursors that are available in
+NTK.  The  double-headed arrows are bitmaps
+provided by NTK on X, the others are provided by system-defined
+cursors.
+
+
+  - NTK_CURSOR_DEFAULT - the default cursor, usually an arrow (0)
+  - NTK_CURSOR_ARROW - an arrow pointer
+  - NTK_CURSOR_CROSS - crosshair
+  - NTK_CURSOR_WAIT - watch or hourglass
+  - NTK_CURSOR_INSERT - I-beam
+  - NTK_CURSOR_HAND - hand (uparrow on Windows)
+  - NTK_CURSOR_HELP - question mark
+  - NTK_CURSOR_MOVE - 4-pointed arrow
+  - NTK_CURSOR_NS - up/down arrow
+  - NTK_CURSOR_WE - left/right arrow
+  - NTK_CURSOR_NWSE - diagonal arrow
+  - NTK_CURSOR_NESW - diagonal arrow
+  - NTK_CURSOR_NONE - invisible
+
+
+\section enumerations_file_when FD "When" Conditions
+
+  - NTK_READ - Call the callback when there is data to be read.
+  - NTK_WRITE - Call the callback when data can be written without blocking.
+  - NTK_EXCEPT - Call the callback if an exception occurs on the file.
+
+
+\section enumerations_damage Damage Masks
+
+The following damage mask bits are used by the standard NTK widgets:
+
+  - NTK_DAMAGE_CHILD - A child needs to be redrawn.
+  - NTK_DAMAGE_EXPOSE - The window was exposed.
+  - NTK_DAMAGE_SCROLL - The N_Scroll widget was scrolled.
+  - NTK_DAMAGE_OVERLAY - The overlay planes need to be redrawn.
+  - NTK_DAMAGE_USER1 - First user-defined damage bit.
+  - NTK_DAMAGE_USER2 - Second user-defined damage bit.
+  - NTK_DAMAGE_ALL - Everything needs to be redrawn.
+
+
+\htmlonly
+<hr>
+<table summary="navigation bar" width="100%" border="0">
+<tr>
+  <td width="45%" align="LEFT">
+    <a class="el" href="unicode.html">
+    [Prev]
+    Unicode and UTF-8 Support
+    </a>
+  </td>
+  <td width="10%" align="CENTER">
+    <a class="el" href="index.html">[Index]</a>
+  </td>
+  <td width="45%" align="RIGHT">
+    <a class="el" href="glut.html">
+    GLUT Compatibility
+    [Next]
+    </a>
+  </td>
+</tr>
+</table>
+\endhtmlonly
+
+*/

@@ -1,0 +1,533 @@
+/**
+
+ \page basics NTK Basics
+
+This chapter teaches you the basics of writing and compiling programs
+that use NTK.
+
+\section basics_writing Writing Your First NTK Program
+
+Up to NTK 1.3.x all NTK programs were required to include the file
+<tt><NTK/Ntk.H></tt> as the first NTK header file.
+
+Since NTK 1.4.0 this requirement was relaxed and <tt><NTK/Ntk.H></tt> needs
+only be included if the class \c Ntk is used or if some other stuff like
+enumerations is used in the source code. Example code in this documentation
+may still include it "everywhere" even if it is no longer strictly required.
+
+In addition the program must include a header file for each NTK class it uses.
+Listing 1 shows a simple "Hello, World!" program that uses NTK to display the window.
+
+\par Listing 1 - "hello.cxx"
+\code
+#include <NTK/Ntk.H>
+#include <NTK/N_Window.H>
+#include <NTK/N_Box.H>
+
+int main(int argc, char **argv) {
+  N_Window *window = new N_Window(340, 180);
+  N_Box *box = new N_Box(20, 40, 300, 100, "Hello, World!");
+  box->box(NTK_UP_BOX);
+  box->labelfont(NTK_BOLD + NTK_ITALIC);
+  box->labelsize(36);
+  box->labeltype(NTK_SHADOW_LABEL);
+  window->end();
+  window->show(argc, argv);
+  return Ntk::run();
+}
+\endcode
+
+<!-- NEED 2in -->
+
+After including the required header files, the program then creates a
+window. All following widgets will automatically be children of this window.
+
+\code
+N_Window *window = new N_Window(340, 180);
+\endcode
+
+Then we create a box with the "Hello, World!" string in it. NTK automatically
+adds the new box to \p window, the current grouping widget.
+
+\code
+N_Box *box = new N_Box(20, 40, 300, 100, "Hello, World!");
+\endcode
+
+Next, we set the type of box and the font, size, and style of the label:
+
+\code
+box->box(NTK_UP_BOX);
+box->labelfont(NTK_BOLD + NTK_ITALIC);
+box->labelsize(36);
+box->labeltype(NTK_SHADOW_LABEL);
+\endcode
+
+We tell NTK that we will not add any more widgets to \p window.
+
+\code
+window->end();
+\endcode
+
+Finally, we show the window and enter the NTK event loop:
+
+\code
+window->show(argc, argv);
+return Ntk::run();
+\endcode
+
+The resulting program will display the "Hello, World!" window:
+
+\image html  hello_cxx.png "The Hello, World! Window"
+\image latex hello_cxx.png "The Hello, World! Window" width=8cm
+
+You can quit the program by closing the window or pressing the
+<tt>ESC</tt>ape key.
+
+\subsection basics_creating Creating the Widgets
+
+The widgets are created using the C++ \p new operator.  For
+most widgets the arguments to the constructor are:
+
+\code
+N_Widget(x, y, width, height, label)
+\endcode
+
+The \p x and \p y parameters determine where the
+widget or window is placed on the screen. In NTK the top left
+corner of the window or screen is the origin
+(i.e. <tt>x = 0, y = 0</tt>).
+
+The \p width and \p height parameters determine
+the size of the widget or window. The maximum widget
+size is typically governed by the underlying window system or
+hardware.
+
+\ref drawing_DrawingUnit describes the unit NTK employs for
+<tt>x, y, width</tt>, and \c height, and more generally, for
+all graphical quantities.
+
+\p label is a pointer to a character string to label
+the widget with or \p NULL. If not specified the label
+defaults to \p NULL. The label string must be in static
+storage such as a string constant because NTK does not make a
+copy of it - it just uses the pointer.
+
+\subsection basics_hierarchies Creating Widget Hierarchies
+
+Widgets are commonly ordered into functional groups, which
+in turn may be grouped again, creating a hierarchy of widgets.
+NTK makes it easy to fill groups by automatically adding all widgets
+that are created between a
+<tt>myGroup->begin()</tt>
+and
+<tt>myGroup->end()</tt>.
+In this example, \p myGroup would be the \e current group.
+
+Newly created groups and their derived widgets implicitly call
+\p begin() in the constructor, effectively adding all subsequently
+created widgets to itself until \p end() is called.
+
+Calling end() on one group widget transfers the "current group"
+property to the \b parent of that widget. Calling end() on a top
+level window (which has no parent) sets the current group to \p NULL.
+
+Setting the current group to \p NULL will stop automatic
+hierarchies. New widgets can now be added manually using
+<tt>N_Group::add(...)</tt>
+and
+<tt>N_Group::insert(...)</tt>.
+
+\subsection basics_getset Get/Set Methods
+
+<tt>box->box(NTK_UP_BOX)</tt>
+sets the type of box the N_Box draws, changing it from the default
+of \p NTK_NO_BOX, which means that no box is drawn. In our
+"Hello, World!" example we use \p NTK_UP_BOX, which means that a
+raised button border will be drawn around the widget.
+More details are available in the \ref common_boxtypes section.
+
+You could examine the boxtype by doing
+<tt>box->box()</tt>. NTK uses method name overloading to make
+short names for get/set methods. A "set" method is always of
+the form "void name(type)", and a "get" method is always
+of the form "type name() const".
+
+\subsection basics_redrawing Redrawing After Changing Attributes
+
+Almost all of the get/set pairs are very fast, short inline
+functions and thus very efficient. However, <i>the "set" methods
+do not call \p redraw()</i> - you have to call it
+yourself. This greatly reduces code size and execution time. The
+only common exceptions are \p value() which calls
+\p redraw() and \p label() which calls
+\p redraw_label() if necessary.
+
+\subsection basics_labels Labels
+
+All widgets support labels. In the case of window widgets,
+the label is used for the label in the title bar. Our example
+program calls the \p labelfont(), \p labelsize(),
+and \p labeltype() methods.
+
+The \p labelfont() method sets the typeface and style
+that is used for the label, which for this example we are using
+\p NTK_BOLD and \p NTK_ITALIC.
+
+The \p labelsize() method sets the height of the font in NTK units.
+
+The \p labeltype()
+method sets the type of label. NTK supports normal, embossed,
+and shadowed labels internally, and more types can be added as
+desired.
+
+A complete list of all label options can be found in the section on
+\ref common_labels.
+
+\subsection basics_showing Showing the Window
+
+The \p show() method shows the widget or window. For windows
+you can also provide the command-line arguments to allow users to
+customize the appearance, size, and position of your windows.
+
+\subsection basics_eventloop The Main Event Loop
+
+All NTK applications (and most GUI applications in general)
+are based on a simple event processing model. User actions such
+as mouse movement, button clicks, and keyboard activity generate
+events that are sent to an application. The application may then
+ignore the events or respond to the user, typically by redrawing
+a button in the "down" position, adding the text to an input
+field, and so forth.
+
+NTK also supports idle, timer, and file pseudo-events that
+cause a function to be called when they occur. Idle functions
+are called when no user input is present and no timers or files
+need to be handled - in short, when the application is not doing
+anything. Idle callbacks are often used to update a 3D display
+or do other background processing.
+
+Timer functions are called after a specific amount of time
+has expired. They can be used to pop up a progress dialog after
+a certain amount of time or do other things that need to happen
+at more-or-less regular intervals. NTK timers are not 100%
+accurate, so they should not be used to measure time intervals,
+for example.
+
+File functions are called when data is ready to read or
+write, or when an error condition occurs on a file. They are
+most often used to monitor network connections (sockets) for
+data-driven displays.
+
+NTK applications must periodically check (Ntk::check())
+or wait (Ntk::wait()) for events or use the Ntk::run()
+method to enter a standard event processing loop. Calling
+Ntk::run() is equivalent to the following code:
+
+\code
+while (Ntk::wait());
+\endcode
+
+Ntk::run() does not return until all of the windows
+under NTK control are closed by the user or your program.
+
+\section basics_naming Naming Conventions
+
+All public symbols in NTK start with the characters 'F' and 'L':
+
+\li Functions are either \p Ntk::foo() or \p n_foo().
+
+\li Class and type names are capitalized: \p N_Foo.
+
+\li \ref enumerations "Constants and Enumerations"
+    are uppercase: \p NTK_FOO.
+
+\li All header files start with <tt><NTK/...></tt>.
+
+<!-- NEED 5in -->
+
+\section basics_headerfiles Header Files
+
+The proper way to include NTK header files is:
+
+\code
+#include <NTK/N_xyz.H>
+\endcode
+
+\note
+Case \e is \e significant on many operating systems,
+and the C standard uses the forward slash (/) to
+separate directories. <i>Do not use any of the following
+include lines:</i>
+
+\code
+#include <NTK\N_xyz.H>
+#include <fl/n_xyz.h>
+#include <Ntk/n_xyz.h>
+\endcode
+
+
+\section basics_compiling Compiling Programs that Use NTK
+
+Since NTK 1.4 CMake is the recommended build system. The details below show
+the "old" methods and reference information in case you like to write your
+build configuration manually (e.g. Makefiles, Visual Studio, other IDE's ...).
+
+CMake can simplify this task substantially. For now, refer to README.CMake.txt
+for further information.
+
+\todo This section needs a major rework. Add a chapter "Building NTK with CMake".
+
+
+\subsection basics_standard_compiler Compiling Programs with Standard Compilers
+
+Under UNIX (and under Microsoft Windows when using the GNU development
+tools) you will probably need to tell the compiler where to find the
+header files. This is usually done using the \p -I option:
+
+\code
+c++ -I/usr/local/include ...
+\endcode
+
+\note You need a C++ compiler to build NTK. The commands given in this
+  chapter are \b examples using \p 'c++'. Please replace this command with
+  the C++ compiler suitable for your system or use the `ntk-config` script
+  as described below (this is recommended).
+
+\subsection basics_ntk_config Compiling Programs with the 'ntk-config' Script
+
+The \p ntk-config script included with NTK can be used on systems with
+a Posix compliant shell, for instance Unix/Linux, macOS, Windows with MinGW,
+MSYS2, or Cygwin.
+
+\note `ntk-config` is not designed to work on Windows with Visual Studio
+compilers. If it works, then only by accident and this is undefined behavior.
+
+\code
+ntk-config --help
+\endcode
+
+displays all available options.
+
+`ntk-config` can be used to get the compiler and the options that are
+required by your compiler to build a program using the NTK library:
+
+\code
+  ntk-config --cc
+  ntk-config --cxx
+\endcode
+
+return the C and C++ compiler commands used to build NTK.
+
+\code
+c++ `ntk-config --cxxflags` ...
+\endcode
+
+can be used to include the required compiler flags in the command line.
+
+Similarly, when linking your application you will need to tell the
+compiler to use the NTK library:
+
+\code
+c++ ... -L/usr/local/lib -lntk -lXext -lX11 ... -lm -ldl
+\endcode
+
+Aside from the "ntk" library, there are also the following libraries
+  - "ntk_forms" for the XForms compatibility classes (deprecated)
+  - "ntk_gl" for the OpenGL and GLUT classes
+  - "ntk_images" for the image file classes, N_Help_Dialog widget, and system icon support.
+
+The libraries are named `ntk.lib`, `ntk_forms.lib`, `ntk_gl.lib`, and
+`ntk_images.lib` under Windows.
+
+\note
+  The separate \p ntk_cairo library is no longer necessary since NTK 1.4.0.
+  However, this release of NTK builds a dummy `ntk_cairo` library for
+  backwards compatibility. You are advised to remove the usage of
+  the `ntk_cairo` library from your build systems and tools.
+  <b>The `ntk_cairo` library will be removed in a future release.</b>
+
+
+As before, the \p ntk-config script can be used to get the options that are
+required by your linker:
+
+\code
+c++ ... `ntk-config --ldflags`
+\endcode
+
+<!-- NEED 2in -->
+
+The forms, GL, and images libraries are included with the "--use-foo"
+options, as follows:
+
+\code
+c++ ... `ntk-config --use-forms  --ldflags`
+c++ ... `ntk-config --use-gl     --ldflags`
+c++ ... `ntk-config --use-images --ldflags`
+c++ ... `ntk-config --use-cairo  --ldflags`
+c++ ... `ntk-config --use-forms --use-gl --use-images --ldflags`
+\endcode
+
+The option `--use-cairo` may be used to build your program with Cairo libs if
+you use Cairo in your code. It does no longer include the `ntk_cairo` lib but
+all necessary Cairo compiler flags and Cairo libs, if and only if NTK has been
+built with the optional Cairo support by configure or CMake.
+
+Finally, you can use the \p ntk-config script to compile one or more source
+files as a NTK program.
+
+The following examples will create an executable named \p filename (or
+\p filename.exe under Windows) from a single source file:
+
+\code
+ntk-config --compile filename.cxx
+ntk-config --use-forms --compile filename.cpp
+ntk-config --use-gl --compile filename.C
+ntk-config --use-images --compile filename.cc
+ntk-config --use-cairo --compile filename.cpp
+ntk-config --use-forms --use-gl --use-images --compile filename.cpp
+\endcode
+
+\note <kbd>'ntk-config \-\-compile'</kbd> accepts only a limited set of file
+  extensions for C++ source files: \p '.cpp', \p '.cxx',  \p '.cc',  and \p '.C'
+  (capital 'C').
+
+\subsection basics_ntk_config2 Compiling Multiple Source Files with 'ntk-config'
+
+Before version 1.4.0 \p ntk-config accepted only a single source file
+and no additional compiler options or libraries.
+Since NTK 1.4.0 it is possible to use additional compiler flags, more than
+one source file, and additional link libraries.
+
+This is intended to be used for quick prototyping and not for production code
+development. It can be used to test compiler command options (like `-Wall` or
+`-Wextra`) or additional link libraries if these are required.
+
+Building from more than one source file with flags and libraries can be
+achieved as follows:
+
+\code
+ntk-config [USE-FLAGS] --compile MAIN [FLAGS] [SOURCES] [--link LFLAGS LIBS]
+\endcode
+
+where
+ - arguments in `[...]` are optional
+ - `USE-FLAGS` are as described above, e.g. `--use-images`
+ - `MAIN` is the main C++ source file as documented above
+ - `FLAGS` are additional compiler flags
+ - `SOURCES` are additional source files or libraries
+ - `--link` is used to separate source files and flags from linker flags and libs
+ - `LFLAGS` are optional linker flags
+ - `LIBS` are additional libraries to link against
+
+The final commandline is composed like this example:
+\code
+$ ntk-config --compile main.cxx button.o -Wextra x1.a --link -L/usr/include/cairo/ -lcairo
+
+g++ {ntk-flags} -o main -Wextra main.cxx button.o x1.a {ntk-libs} -L/usr/include/cairo/ -lcairo
+\endcode
+
+where `{ntk-flags}` are the compiler flags generated by `ntk-config` as
+before and `{ntk-libs}` are the usual linker flags and libraries.
+All optional parameters are used as-is, i.e. there is no syntax checking or
+special parsing except: the order of flags and source files is preserved
+(from the commandline) but all flags (`-something`) are positioned before
+all sources, i.e. arguments w/o leading dash ('-').
+All compiler flags and libraries generated from the library build follow
+all options and source files given on the commandline, and finally
+everything after `--link` is appended.
+
+
+\subsection basics_makefile Compiling Programs with Makefiles
+
+The previous sections described how to use \p ntk-config to build a program
+from the command line, and this is very convenient for small test programs.
+But \p ntk-config can also be used to set the compiler and linker options
+as variables within a \p Makefile that can be used to build larger programs.
+
+\code
+CXX      = $(shell ntk-config --cxx)
+DEBUG    = -g
+CXXFLAGS = $(shell ntk-config --use-gl --use-images --cxxflags ) -I.
+LDFLAGS  = $(shell ntk-config --use-gl --use-images --ldflags )
+LDSTATIC = $(shell ntk-config --use-gl --use-images --ldstaticflags )
+LINK     = $(CXX)
+
+TARGET = cube
+OBJS   = CubeMain.o CubeView.o CubeViewUI.o
+SRCS   = CubeMain.cxx CubeView.cxx CubeViewUI.cxx
+
+.SUFFIXES: .o .cxx
+
+%.o: %.cxx
+	$(CXX) $(CXXFLAGS) $(DEBUG) -c $<
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	$(LINK) -o $(TARGET) $(OBJS) $(LDSTATIC)
+
+CubeMain.o:   CubeMain.cxx CubeViewUI.h
+CubeView.o:   CubeView.cxx CubeView.h CubeViewUI.h
+CubeViewUI.o: CubeViewUI.cxx CubeView.h
+
+clean:
+	rm -f *.o 2> /dev/null
+	rm -f $(TARGET) 2> /dev/null
+
+\endcode
+
+\subsection basics_visual_cpp Compiling Programs with Microsoft Visual C++
+
+In Visual C++ you will need to tell the compiler where to find the NTK
+header files. This can be done by selecting "Settings" from the "Project"
+menu and then changing the "Preprocessor" settings under the "C/C++" tab.
+
+You will also need to add the following libraries to the \p Linker settings:
+ - \p ntk.lib or \p ntkd.lib, the main NTK library (postfix 'd' = Debug)
+ - all NTK libraries your program requires (ntk_gl, ntk_images, …)
+ - additional libraries like \p libpng.lib, \p libjpeg.lib, etc.
+ - the Windows Common Controls (\p comctl32.lib) and
+ - the GDIplus library if used to build NTK (\p gdiplus.lib) and
+ - the Windows Socket (\p ws2_32.lib) libraries.
+
+\note There's a \p Linker setting "Additional Library Directories" or similar;
+  the exact name depends on the Visual Studio version you're using. You can
+  and \b should use this to simplify adding the libraries above. If you set
+  this to the NTK library path you can just use the library \b names
+  and don't need to use the full paths to all libraries.
+
+You must also define <tt>_WIN32</tt> if the compiler doesn't do this.
+Currently all known Windows compilers define _WIN32 - unless you use Cygwin
+(that's correct, you must not define _WIN32 if you use Cygwin).
+
+More information can be found in <tt>README.Windows.txt</tt>.
+
+You can build your Microsoft Windows applications as Console or
+Desktop applications.  If you want to use the standard C \p main()
+function as the entry point, NTK includes a \p WinMain()
+function that will call your \p main() function for you.
+
+\htmlonly
+<hr>
+<table summary="navigation bar" width="100%" border="0">
+<tr>
+  <td width="45%" align="LEFT">
+    <a class="el" href="intro.html">
+    [Prev]
+    Introduction to NTK
+    </a>
+  </td>
+  <td width="10%" align="CENTER">
+    <a class="el" href="index.html">[Index]</a>
+  </td>
+  <td width="45%" align="RIGHT">
+    <a class="el" href="common.html">
+    Common Widgets and Attributes
+    [Next]
+    </a>
+  </td>
+</tr>
+</table>
+\endhtmlonly
+
+*/

@@ -1,0 +1,439 @@
+/**
+
+ \page  migration_1_4   Migrating Code from NTK 1.3 to 1.4
+
+This appendix describes the differences between NTK
+1.3.x and NTK 1.4.x functions and classes and potential requirements
+to change source code. We also explain how code can be made compatible
+so it can be compiled by both NTK 1.3.x and 1.4.x.
+
+If you need to migrate your code from prior NTK versions to NTK 1.4,
+please consult the relevant appendices in the NTK 1.3 online documentation
+or by downloading the NTK 1.3 documentation.
+See https://www.fltk.org/doc-1.3/migration_1_3.html and/or
+https://www.fltk.org/software.php, respectively.
+
+
+\section migration_1_4_headers Changes in Header Files
+
+We strive to include only necessary header files in the public headers
+of the NTK library to reduce dependencies and hence compile times.
+
+We try to avoid including system header files as far as possible. Known
+exceptions are \c \<stdio.h> where file system structures and functions are
+visible in the public API, for instance \c FILE*, and sometimes essential
+header files like \c \<stdlib.h> and/or \c \<stddef.h>. Some required
+system headers \b may be included in platform specific header files like
+\c \<NTK/platform.H> or \c \<NTK/platform_types.h>.
+
+In earlier versions (1.3.x) some of the public NTK headers included some
+not strictly required system headers by accident.
+
+The consequence for building user programs with NTK 1.4 is: if you
+require a system or NTK header in your user program that you don't
+\c \#include explicitly but which has been included by NTK 1.3.x your
+NTK 1.3 program may issue compiler errors or warnings about missing
+header files or missing declarations when compiled with NTK 1.4.
+
+This is not a fault of NTK 1.4 but a fault of the source code that did
+not include all required headers.
+
+In NTK 1.4 inclusion of \c \<NTK/Ntk.H> is no longer a strict requirement
+as it was required and documented in NTK 1.3.x. In NTK 1.4 you may still
+need to \c '\#include \c \<NTK/Ntk.H>' if you are using enumerations or methods
+of class \c Ntk like Ntk::run() but there are exceptions where this header
+is included by other NTK headers, like \c N_Window.H and other subclasses.
+
+Suggested solution: include all NTK and system header files your source
+code requires explicitly and don't rely on NTK headers to include a
+particular header file. If you want your code to be as much as possible
+compatible with NTK 1.3.x, then you should \c '\#include \c \<NTK/Ntk.H>'
+as required by 1.3.x.
+
+You don't need to include headers of base classes - this is done by all
+NTK headers as required. Besides that you need to include some support
+headers if you use NTK functions like \p n_choice() and others.
+This is described in the function's documentation (if a required header
+is missing in the docs this is a bug).
+
+If you follow these rules your program will be compatible with both
+NTK 1.3.x and NTK 1.4.x as long as you use only functions and classes
+defined in NTK 1.3.
+
+
+\section migration_1_4_preferences N_Preferences
+
+Starting with NTK 1.3, preference databases are expected to be in UTF-8
+encoding. Previous databases were stored in the current character set or
+code page which renders them incompatible for text entries using
+international characters.
+
+Starting with NTK 1.4, searching a valid path to store the preference
+files has changed slightly. Please see
+N_Preferences::N_Preferences(Root, const char*, const char*)
+for details.
+
+On Unix/Linux platforms new NTK preference files are stored using the
+<a href='https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html'>
+XDG Base Directory Specification</a> which means in essence that user preference
+files are stored in the user's home directory under the subdirectory \p .config,
+i.e. in \p \$HOME/.config/fltk.org/ rather than \p \$HOME/.ntk/fltk.org/.
+Existing preference files are still found and used, hence this new location
+is optional.
+
+You may want to move the preference files from their old locations to their
+new locations as documented in
+N_Preferences::N_Preferences(Root, const char*, const char*) .
+
+New N_Preferences types \p N_Preferences::USER_L, \p N_Preferences::SYSTEM_L
+and some more combinations with \p "_L" suffix have been defined to make
+preference files independent of the current locale. This is particularly
+important for floating point data which is stored in text form with varying
+decimal separator depending on the locale (either '.' or ','). You may want to
+change your program to use these new constants instead of those without the
+\p "_L" suffix. For more information see the documentation of N_Preferences.
+
+
+\section migration_1_4_timeout Ntk::add_timeout and friends
+
+Since NTK 1.4.0 internal timeout handling has been unified across platforms.
+This ensures equal timeout handling, improved accuracy of Ntk::repeat_timeout(),
+and easier maintenance (less potential for errors).
+
+This will very likely not affect user code, however there is one subtle
+exception on macOS and Windows: in NTK 1.3.x these platforms used system
+timers to schedule timeouts. Since NTK 1.4.0 all platforms use the same
+internal timer management that was previously only used on Unix/Linux/X11.
+The consequence of this change is that the NTK event loop needs to be
+executed to trigger timeout events, i.e. you must either call Ntk::wait()
+repeatedly or start the event loop with Ntk::run().
+
+Code that did not execute the event loop and relied on the system timers has
+never been cross platform compatible, i.e. it wouldn't work on Unix/Linux.
+An example would be code that opened a splash window, scheduled a timeout
+with Ntk::add_timeout(), and waited for the timer event w/o running the
+NTK event loop. Such code must be modified to execute Ntk::run() and/or
+use Ntk::wait().
+
+
+\section migration_1_4_fl_override New NTK_OVERRIDE Macro
+
+NTK 1.4 defines a new macro \p NTK_OVERRIDE as "override" if a recent
+C++ standard (C++11 or higher) is used to compile your code.
+
+This macro is currently defined in NTK/n_attr.h but this may change in a
+future release. It is enough to '\#include <NTK/Ntk.H>' to enable this macro.
+
+Unfortunately Visual Studio does not define a meaningful value of
+\p __cplusplus to detect the C++ standard. Hence we use the Visual Studio
+version (2015 or higher) to decide whether we can define NTK_OVERRIDE or not.
+
+The \p NTK_OVERRIDE macro is used to decorate declarations of overridden virtual
+methods in subclasses. Example code from \p NTK/N_Window.H:
+
+  \code
+    int handle(int) NTK_OVERRIDE;
+    void resize(int X, int Y, int W, int H) NTK_OVERRIDE;
+    N_Window * as_window() NTK_OVERRIDE { return this; }
+  \endcode
+
+The \p NTK_OVERRIDE macro translates to \p 'override' on newer compilers and
+to an empty string for older compilers.
+
+We recommend to add this to your overridden virtual methods in subclasses
+derived from NTK base classes (widgets) and to compile with C++ standard
+C++11 or higher to enable the compiler to detect some errors if methods
+are not overridden correctly.
+
+You don't need to declare the overridden methods \p 'virtual' if you
+use \p NTK_OVERRIDE or the keyword \p override.
+
+\b Hint: For the \p GCC and \p clang compilers you can enable the warning
+\p '-Wsuggest-override' to detect where you may (want to) add the
+\p NTK_OVERRIDE macro.
+
+
+\section migration_1_4_copy_image N_Image::copy() 'const'
+
+Since NTK 1.4.0 the virtual method N_Image::copy() has been declared
+'const' so read-only ('const') images can be copied w/o casts.
+
+This will very likely not affect user code. However, if you derived your
+own class from any of the \p N_*_Image variants \b and you overrode
+\p Your_Image::copy() then you \b must declare this 'const' as well, i.e.
+you must add the keyword 'const' to the declaration of \p copy() in your
+header file and in the implementation.
+
+We suggest to add the new \p NTK_OVERRIDE macro or the keyword 'override'
+(see above) to your own overridden method declarations to enable the
+compiler to detect such incompatibilities.
+
+Code example in header file:
+\code
+  class Your_Image {
+    // ...
+    N_Image *copy() const NTK_OVERRIDE;
+    N_Image *copy(int w, int h) const NTK_OVERRIDE;
+  };
+\endcode
+
+Note the \p 'const' attribute \b and the \p NTK_OVERRIDE macro.
+
+
+\section migration_1_4_x11_compat Using X11 specific code with a "hybrid" NTK library
+
+Read this section if your NTK 1.3 program uses X11 specific code with platform
+specific guards like
+\code
+  #if defined(WIN32)
+    // Windows specific code here
+  #elif defined(__APPLE__)
+    // macOS specific code here
+  #else
+    // X11 specific code here
+  #endif
+\endcode
+
+or similar.
+
+You may skip this section if you don't use platform (X11) specific code.
+
+NTK 1.4 introduced Wayland support on Unix-like systems that support Wayland
+at runtime. The default build selects the Wayland runtime if it exists at
+program startup and falls back to using X11 if Wayland is not supported.
+On all currently known Wayland-enabled systems X11 programs are still supported
+by using "XWayland" which must be installed and enabled on the system. This is
+usually the case (as of this writing in November 2024).
+
+Since using the Wayland runtime is the default you may get runtime errors
+if your program uses X11 specific code with the Wayland runtime.
+
+There are two solutions:
+
+ -# Change the conditional code shown above everywhere in your program. This
+    is the best and recommended long-term solution but may require some work.
+ -# Disable the Wayland backend (runtime) for your program. This can be a
+    short-term solution for quick "porting" success.
+
+Details about solution 1 are beyond the scope of this documentation but here's
+an example how such code can be rewritten in NTK 1.4 for all platforms. This
+code is now in test/ntk-versions.cxx but may be changed in the future. Change
+this as you need.
+
+  \code
+    static const char *get_platform() {
+    #if defined(_WIN32)
+      return "Windows";
+    #elif defined(NTK_USE_X11) || defined(NTK_USE_WAYLAND)
+    # if defined(NTK_USE_X11)
+      if (n_x11_display())
+        return "Unix/Linux (X11)";
+    # endif
+    # if defined(NTK_USE_WAYLAND)
+      if (n_wl_display())
+        return "Unix/Linux (Wayland)";
+    # endif
+      return "X11 or Wayland (backend unknown or display not opened)";
+    #elif defined(__APPLE__)
+      return "macOS (native)";
+    #endif
+      return "platform unknown, unsupported, or display not opened";
+    }
+  \endcode
+
+
+Solution 2 is described in chapter 2.1 of README.Wayland.txt. Please read this
+chapter if you need to support X11 specific code w/o the Wayland runtime.
+
+Excerpt from README.Wayland.txt:
+
+  It is possible to force a program linked to a Wayland-enabled NTK library
+  to use X11 in all situations by putting this declaration somewhere in the
+  source code:
+
+  \code
+      NTK_EXPORT bool n_disable_wayland = true;
+  \endcode
+
+Please note that you may need to do more to link and run your program
+successfully, depending on the build system.
+
+Additional info can be found in chapter \ref osissues_wl_x11_hybrid.
+
+
+\section migration_1_4_modern_cmake Modern CMake
+
+NTK 1.4.0 supports "modern" CMake rather than old or "classic" CMake
+which was used in NTK 1.3.x. Modern CMake was introduced in CMake 3.0
+(~ 2014) and further developed in later CMake versions. NTK 1.4.0 requires
+at least CMake 3.15 (~ 2019) as of Febrary 2024.
+
+There are a lot of advantages that motivated this transition (mentioning
+only some):
+
+  - easier to use for projects using NTK
+  - better structure
+  - uses CMake targets rather than variables
+  - embeddable in user projects via FetchContent() etc.
+  - embeddable in user projects via add_subdirectory()
+  - better coexistence with main projects if built as a subproject
+
+Note that CMake targets can provide all required build flags and build
+dependencies which is the main advantage for user projects. For instance,
+instead of linking both ntk and ntk_images you need only ntk_images
+and ntk is linked in automatically.
+
+Unfortunately there is one drawback you may encounter: Several CMake build
+option names have been changed, compared to NTK 1.3.x. This is due to the
+fact that CMake cache variables are shared between the main (aka superbuild)
+project and all subprojects. Therefore all NTK options are now prefixed
+with NTK_.
+
+This feature is now CMake standard and very common in newer projects. The
+CMake developers recommend strongly to use modern CMake.
+
+We took the opportunity to redesign all CMake related options and target
+names for NTK 1.4.0 to avoid changing these names later. Note that CMake
+support in 1.3.x was only experimental and the one in NTK 1.4 (Git) up to
+the official release was beta state by definition. We apologize for all
+inconveniencies, hope that this is one of the rare exceptions in NTK
+development, and that the new names are now stable as usual.
+
+
+Changes in Detail:
+
+Since NTK 1.4.0 CMake target names are "namespaced", i.e. they are created
+with the prefix 'ntk::' and the old prefix 'ntk_' has been stripped off
+as far as the CMakeLists.txt file of user projects is concerned. The known
+filenames on disk did not change though.
+
+The shared library target names use the common suffix "-shared" rather
+than "_SHARED".
+
+The library 'ntk_cairo' is no longer used. Its functionality has been included
+in libntk. NTK 1.4.0 creates a dummy (empty) libntk_cairo for backwards
+compatibility only. Please remove ntk_cairo from your projects and use only
+'ntk::ntk' and/or the other libraries instead.
+
+For more information and documentation of all options please refer to the
+file README.CMake.txt in the NTK root directory.
+
+
+Old and New Library Targets:
+
+Library         | Old Target   | New Target      | Shared Library Target
+----------------|--------------|-----------------|-----------------------
+ntk            | ntk         | ntk::ntk      | ntk::ntk-shared
+ntk_forms      | ntk_forms   | ntk::forms     | ntk::forms-shared
+ntk_gl         | ntk_gl      | ntk::gl        | ntk::gl-shared
+ntk_images     | ntk_images  | ntk::images    | ntk::images-shared
+ntk_jpeg       | ntk_jpeg    | ntk::jpeg      | ntk::jpeg-shared
+ntk_png        | ntk_png     | ntk::png       | ntk::png-shared
+ntk_z          | ntk_z       | ntk::z         | ntk::z-shared
+fluid           | fluid        | ntk::fluid     | n/a
+
+For project developers used to the old (1.3.x) names the following table can
+assist to find the new option names. This table is ordered alphabetically
+by the old option name. Note that some option names did not change and
+some of the "old" names have been introduced in early 1.4.0 development.
+
+Old Option Name (NTK 1.3.x)         | New Option Name (NTK 1.4.x)
+-------------------------------------|------------------------------------
+NTK_BUILD_EXAMPLES                  | NTK_BUILD_EXAMPLES
+NTK_BUILD_NTK_OPTIONS              | NTK_BUILD_NTK_OPTIONS
+NTK_BUILD_FLUID                     | NTK_BUILD_FLUID
+NTK_BUILD_FORMS                     | NTK_BUILD_FORMS
+NTK_BUILD_TEST                      | NTK_BUILD_TEST
+NTK_MSVC_RUNTIME_DLL                | NTK_MSVC_RUNTIME_DLL
+OPTION_ABI_VERSION                   | NTK_ABI_VERSION
+OPTION_ALLOW_GTK_PLUGIN              | NTK_USE_LIBDECOR_GTK
+OPTION_APPLE_X11                     | NTK_BACKEND_X11
+OPTION_ARCHFLAGS                     | NTK_ARCHFLAGS
+OPTION_BUILD_HTML_DOCUMENTATION      | NTK_BUILD_HTML_DOCS
+OPTION_BUILD_PDF_DOCUMENTATION       | NTK_BUILD_PDF_DOCS
+OPTION_BUILD_SHARED_LIBS             | NTK_BUILD_SHARED_LIBS
+OPTION_CAIRO                         | NTK_OPTION_CAIRO_WINDOW
+OPTION_CAIROEXT                      | NTK_OPTION_CAIRO_EXT
+OPTION_CREATE_LINKS                  | NTK_INSTALL_LINKS
+OPTION_FILESYSTEM_SUPPORT            | NTK_OPTION_FILESYSTEM_SUPPORT
+OPTION_INCLUDE_DRIVER_DOCUMENTATION  | NTK_INCLUDE_DRIVER_DOCS
+OPTION_INSTALL_HTML_DOCUMENTATION    | NTK_INSTALL_HTML_DOCS
+OPTION_INSTALL_PDF_DOCUMENTATION     | NTK_INSTALL_PDF_DOCS
+OPTION_LARGE_FILE                    | NTK_OPTION_LARGE_FILE
+OPTION_OPTIM                         | NTK_OPTION_OPTIM
+OPTION_PRINT_SUPPORT                 | NTK_OPTION_PRINT_SUPPORT
+OPTION_USE_CAIRO                     | NTK_GRAPHICS_CAIRO
+OPTION_USE_GDIPLUS                   | NTK_GRAPHICS_GDIPLUS
+OPTION_USE_GL                        | NTK_BUILD_GL
+OPTION_USE_KDIALOG                   | NTK_USE_KDIALOG
+OPTION_USE_PANGO                     | NTK_USE_PANGO
+OPTION_USE_POLL                      | NTK_USE_POLL
+OPTION_USE_STD                       | NTK_OPTION_STD
+OPTION_USE_SVG                       | NTK_OPTION_SVG
+OPTION_USE_SYSTEM_LIBDECOR           | NTK_USE_SYSTEM_LIBDECOR
+OPTION_USE_SYSTEM_LIBJPEG            | NTK_USE_SYSTEM_LIBJPEG
+OPTION_USE_SYSTEM_LIBPNG             | NTK_USE_SYSTEM_LIBPNG
+OPTION_USE_SYSTEM_ZLIB               | NTK_USE_SYSTEM_ZLIB
+OPTION_USE_THREADS                   | NTK_USE_PTHREADS
+OPTION_USE_WAYLAND                   | NTK_BACKEND_WAYLAND
+OPTION_USE_XCURSOR                   | NTK_USE_XCURSOR
+OPTION_USE_XFIXES                    | NTK_USE_XFIXES
+OPTION_USE_XFT                       | NTK_USE_XFT
+OPTION_USE_XINERAMA                  | NTK_USE_XINERAMA
+OPTION_USE_XRENDER                   | NTK_USE_XRENDER
+OPTION_WAYLAND_ONLY                  | NTK_BACKEND_X11=OFF
+
+
+\section migration_1_4_windows_font New NTK_HELVETICA Font on Windows
+
+In NTK releases before 1.4.2 the Windows font name used for the NTK font
+'NTK_HELVETICA' and its variants was named 'Arial'. It turned out that this
+was a very old font used in early Windows versions and had been replaced with
+the newer font name 'Microsoft Sans Serif'. This font has many more UTF-8
+capable glyphs (characters) and is almost 100% compatible with the previously
+used font 'Arial'. It is supported by Microsoft since Windows XP, our oldest
+currently (partially) supported Windows platform.
+
+This new font is used since NTK 1.4.2.
+
+We don't expect any issues with this much better font but if you really want
+strict backwards compatibility with NTK 1.3.x or early 1.4.0/1.4.1 versions
+you can apply a tiny patch at the beginning of your program.
+
+This code will load the old font 'Arial' on Windows:
+
+\code
+#ifdef _WIN32
+  // reset Windows fonts to pre-1.4.2 state
+  Ntk::set_font(NTK_HELVETICA,     " Arial");
+  Ntk::set_font(NTK_HELVETICA + 1, "BArial");
+  Ntk::set_font(NTK_HELVETICA + 2, "IArial");
+  Ntk::set_font(NTK_HELVETICA + 3, "PArial");
+#endif
+\endcode
+
+
+\htmlonly
+<hr>
+<table summary="navigation bar" width="100%" border="0">
+<tr>
+  <td width="45%" align="LEFT">
+    <a class="el" href="osissues.html">
+    [Prev]
+    Operating System Issues
+    </a>
+  </td>
+  <td width="10%" align="CENTER">
+    <a class="el" href="index.html">[Index]</a>
+  </td>
+  <td width="45%" align="RIGHT">
+    <a class="el" href="license.html">
+    Software License
+    [Next]
+    </a>
+  </td>
+</tr>
+</table>
+\endhtmlonly
+
+*/

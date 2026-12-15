@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=ntk-options
+Comment=NTK Options Editor
+TryExec=ntk-options
+Exec=ntk-options %F
+Icon=ntk-options
+Terminal=false
+Type=Application
+MimeType=application/x-ntk-options;
+Categories=Development;Settings;

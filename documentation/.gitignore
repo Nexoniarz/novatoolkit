@@ -1,0 +1,46 @@
+#
+# Files to be ignored by Git (do not commit)
+#
+
+# /documentation/
+.xvpics
+blocks.0
+blocks.6
+blocks.z
+checkers.0
+checkers.6
+checkers.z
+copyright.dox
+Doxybook
+Doxyfile
+ntk.0
+ntk.3
+ntk-config.0
+ntk-config.1
+ntk-config.z
+ntk.d
+ntk.pdf
+ntk.z
+fluid.0
+fluid.1
+fluid.z
+generated.dox
+html
+latex
+make_pdf
+sudoku.0
+sudoku.6
+sudoku.z
+*.bck
+*.bak
+*.log
+
+# /documentation/src/
+src/*.0
+src/*.1
+src/*.3
+src/*.6
+src/*.z
+src/ntk-book.tex
+src/ntk-book.tex.in
+src/ntk-title.tex

@@ -1,0 +1,59 @@
+.TH ntk 3 "NovaToolkit" "6 January 2002"
+.SH NAME
+ntk \- the fast light tool kit
+.sp
+.SH SYNOPSIS
+The NovaToolkit ("NTK") is a cross-platform C++ GUI toolkit
+for UNIX(r)/Linux(r) (X11 and Wayland), Microsoft(r) Windows(r),
+and macOS(r).  NTK provides modern GUI functionality without
+bloat and supports 3D graphics via OpenGL(r) and its built-in
+GLUT emulation.
+It was originally developed by Mr. Bill Spitzak and is currently
+maintained by a small group of developers across the world with
+a central repository on GitHub.
+.LP
+NTK is provided under the terms of the GNU Library General Public License,
+with the following exceptions:
+.IP
+1. Modifications to the NTK configure script, config header
+file, and makefiles by themselves to support a specific platform
+do not constitute a modified or derivative work.
+.IP
+The authors do request that such modifications be
+contributed to the NTK project - send all contributions
+through the "Software Trouble Report" on the following page:
+.IP
+    https://www.fltk.org/bugs.php
+.IP
+2. Widgets that are subclassed from NTK widgets do not
+constitute a derivative work.
+.IP
+3. Static linking of applications and widgets to the NTK
+library does not constitute a derivative work and does not
+require the author to provide source code for the application or
+widget, use the shared NTK libraries, or link their applications
+or widgets against a user-supplied version of NTK.
+.IP
+If you link the application or widget to a modified version of
+NTK, then the changes to NTK must be provided under the terms
+of the LGPL in sections 1, 2, and 4.
+.IP
+4. You do not have to provide a copy of the NTK license with
+programs that are linked to the NTK library, nor do you have to
+identify the NTK license in your program or documentation as
+required by section 6 of the LGPL.
+.IP
+However, programs must still identify their use of NTK. The
+following example statement can be included in user
+documentation to satisfy this requirement:
+.IP
+[program/widget] is based in part on the work of the NTK
+project (https://www.fltk.org).
+.SH SEE ALSO
+ntk\-config(1), fluid(1)
+.br
+NTK Programming Manual
+.br
+NTK Web Site, https://www.fltk.org/
+.SH AUTHORS
+Bill Spitzak and others.

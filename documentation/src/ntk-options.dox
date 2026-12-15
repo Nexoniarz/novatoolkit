@@ -1,0 +1,88 @@
+/**
+
+ \page  ntk-options   NTK Runtime Options
+
+In this chapter, we will cover how to access and alter settings for
+applications created using NTK, both as an administrator and as
+a regular user.
+
+Subchapters:
+
+\li \ref ntk-options_basics
+\li \ref ntk-options_access
+\li \ref ntk-options_app
+\li \ref ntk-options_options
+
+\section ntk-options_basics Runtime Options
+
+NTK keeps track of various aspects of the user interface in a system-wide
+database. Users have the ability to set their own preferences and override
+default or system settings. For instance, NTK will display a dotted
+rectangle around the widget with current focus. This might not be desirable
+for users who do not use keyboard navigation and do not need the rectangle.
+This can be turned off by setting the OPTION_VISIBLE_FOCUS option to 'off'
+for that user, which will disable the focus rectangle in all NTK-based
+applications.
+
+\section ntk-options_access Obtaining Current Settings
+
+Options are kept in preference files using the signature
+`N_Preferences::CORE_SYSTEM, "fltk.org", "ntk"` for system-wide settings
+and `N_Preferences::CORE_USER, "fltk.org", "ntk"` for individual users.
+They can be accessed by using the function `bool Ntk::option(N_Option opt)`.
+If an application needs to temporarily override user or system settings,
+it can use the function `void option(N_Option opt, bool val)`.
+
+To make changes to options permanently, NTK provides an administrative
+tool called ntk-options.
+
+\section ntk-options_app Administrative Tool
+
+`ntk-options` is a hybrid app that is part of NTK and can be installed on
+the target system. It includes an up-to-date man page.
+
+\image html ntk-options.png "ntk-options Application"
+\image latex ntk-options.png "ntk-options Application" width=10cm
+
+When ntk-options is called without any command-line arguments, it opens in
+interactive mode and provides a user interface to view and alter all
+system and current user options.
+
+Starting the tool from a shell, the command-line options `-S` and `-U` can be
+used to display or change system or user options. On MS-Windows, `ntk-options`
+is also available as `ntk-options-cmd.exe`.
+
+\section ntk-options_options List of Options
+
+Calling `ntk-options --help` gives a list of all available commands, and
+options and their values. `ntk-options --help OPTION` prints more detailed
+information for OPTION if available. In interactive mode, tooltips provide
+this additional information.
+
+A full list of options can be found in the manual at Ntk::N_Option.
+
+
+\htmlonly
+<hr>
+<table summary="navigation bar" width="100%" border="0">
+<tr>
+  <td width="45%" align="LEFT">
+    <a class="el" href="opengl.html">
+    [Prev]
+    Using OpenGL
+    </a>
+  </td>
+  <td width="10%" align="CENTER">
+    <a class="el" href="index.html">[Index]</a>
+  </td>
+  <td width="45%" align="RIGHT">
+    <a class="el" href="advanced.html">
+    Advanced NTK
+    [Next]
+    </a>
+  </td>
+</tr>
+</table>
+\endhtmlonly
+
+*/

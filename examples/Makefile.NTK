@@ -1,0 +1,55 @@
+#
+# Included Makefile used to build example apps by 'make'
+#
+# Copyright 2020-2022 by Bill Spitzak and others.
+#
+# This library is free software. Distribution and use rights are outlined in
+# the file "COPYING" which should have been included with this file.  If this
+# file is missing or damaged, see the license at:
+#
+#     https://www.fltk.org/COPYING.php
+#
+# Please see the following page on how to report bugs and issues:
+#
+#     https://www.fltk.org/bugs.php
+#
+################################################################################
+
+#
+# Stuff every NTK application might need
+#
+#    If you take this for use in your own project, be sure to change
+#    the 'NTKCONFIG' setting to point to where it's installed
+#    on your system. Common examples:
+#
+#	NTKCONFIG = /usr/local/bin/ntk-config
+#       NTKCONFIG = /usr/local/src/ntk-1.4.x/ntk-config
+#       NTKCONFIG = ../build/ntk-config # if ../build == CMake build directory
+#
+#    Set .SILENT in your Makefile if you want 'quieter' builds.
+#
+
+ifeq '$(OS)' "Windows_NT"
+EXEEXT = .exe
+endif
+
+NTKCONFIG     = ../ntk-config
+CXX            = $(shell $(NTKCONFIG) --cxx)
+CXXFLAGS       = $(shell $(NTKCONFIG) --cxxflags) -Wall -I.
+LINKNTK       = $(shell $(NTKCONFIG) --ldstaticflags)
+LINKNTK_GL    = $(shell $(NTKCONFIG) --use-gl --ldstaticflags)
+LINKNTK_IMG   = $(shell $(NTKCONFIG) --use-images --ldstaticflags)
+LINKNTK_ALL   = $(shell $(NTKCONFIG) --use-images --use-gl --ldstaticflags)
+CXXFLAGS_CAIRO = $(shell $(NTKCONFIG) --use-cairo --cxxflags)
+LINKNTK_CAIRO = $(shell $(NTKCONFIG) --use-cairo --ldstaticflags)
+.SUFFIXES: .cxx .h .fl .o $(EXEEXT)
+
+# HOW TO COMPILE
+.cxx.o:
+	@echo "*** Compile $<..."
+	$(CXX) -I.. $(CXXFLAGS) -c $< -o $@
+
+# HOW TO LINK
+.o$(EXEEXT):
+	@echo "*** Linking $@..."
+	$(CXX) $< $(LINKNTK) $(LINKNTK_IMG) -o $@

@@ -1,0 +1,1301 @@
+/**
+
+ \page  drawing Drawing Things in NTK
+
+This chapter covers the drawing functions that are provided with NTK.
+
+\section drawing_WhenCanYouDraw When Can You Draw Things in NTK?
+
+There are only certain places you can execute NTK code
+that draws to the computer's display.
+Calling these functions at other places will result in undefined behavior!
+
+\li The most common place is inside the virtual N_Widget::draw() method.
+    To write code here, you must subclass one of the existing N_Widget
+    classes and implement your own version of draw().
+
+\li You can also create custom \ref common_boxtypes "boxtypes" and
+    \ref common_labeltype "labeltypes". These involve writing small
+    procedures that can be called by existing N_Widget::draw() methods.
+    These "types" are identified by an 8-bit index that is stored in the
+    widget's \p box(), \p labeltype(), and possibly other properties.
+
+\li You can call N_Window::make_current() to do incremental update of a
+    widget. Use N_Widget::window() to find the window.
+
+In contrast, code that draws to other drawing surfaces than the display
+(i.e., instances of derived classes of the N_Surface_Device class, except
+N_Display_Device, such as N_Printer and N_Copy_Surface) can be executed
+at any time as follows:
+<ol><li> Make your surface the new current drawing surface calling the
+N_Surface_Device::push_current(N_Surface_Device*) function.
+<li> Make a series of calls to any of the drawing functions described below;
+these will operate on the new current drawing surface;
+<li> Set the current drawing surface back to its previous state calling
+N_Surface_Device::pop_current().
+</ol>
+
+\section drawing_DrawingUnit What Units Do NTK Functions Use?
+
+Before version 1.4 all graphical quantities used by NTK were in pixel units:
+a window of width 500 units was 500 pixels wide, a line of length 10 units was
+10 pixels long, lines of text written using a 14-point font were 14 pixels below
+each other. This organization is not sufficient to support GUI apps that can be
+drawn on screens of varying pixel density, especially on High-DPI screens, because
+widgets become very small and text becomes unreadable.
+
+NTK version 1.4 introduces a new feature, a screen-specific <b>scale factor</b> which is
+a float number with a typical value in the 1-2.5 range and is used as follows: any graphical
+element with an NTK value of \e v units is drawn on the screen with \e v * \e scale units.
+Thus, a window with width 500 units is 500*scale pixels wide, a line of length 10 units is
+10*scale pixels long, lines of text written using a 14-point font are 14*scale pixels below
+each other. Consider a system with two screens, one with regular DPI and one with
+a twice higher DPI. If the first screen's scale factor is set to 1 and that of the
+second screen to 2, the GUI of any NTK app appears equally sized on the two screens.
+
+NTK uses several units to measure graphical elements:
+<ul><li>All quantities used by the public NTK API to measure graphical elements
+(e.g., window widths, line lengths, font sizes, clipping regions, image widths and heights)
+are in <b>NTK units</b> except if it's explicitly documented another unit is used.
+NTK units are both platform- and DPI-independent. An example of NTK API using
+another unit is N_Gl_Window::pixel_w().
+<li>Just before drawing to a screen, the library internally multiplies all quantities
+expressed in NTK units by the current value of the scale factor
+for the screen in use and obtains quantities in <b>drawing units</b>.
+The current scale factor value, for an N_Window named \e window, is given by
+
+\code
+  int nscreen = window->screen_num();  // the screen where window is mapped
+  float s = Ntk::screen_scale(nscreen); // this screen's scale factor
+\endcode
+
+One drawing unit generally corresponds to one screen pixel ...
+<li>... but not on macOS and for retina displays, where one drawing unit corresponds
+to two pixels.
+
+<li>... and not with the Wayland platform, where one drawing unit may
+correspond to 1, 2, or 3 pixels according to the current value of the
+Wayland-defined, integer-valued scale factor.
+</ul>
+
+At application start time, NTK attempts to detect the adequate scale factor value for
+each screen of the system. Here is how that's done under the \ref osissues_x_scaling "X11",
+\ref osissues_windows_scaling "Windows", and \ref osissues_wayland_scaling "Wayland" platforms.
+If the resulting scale factor is not satisfactory, and also under the macOS platform,
+it's possible to set the
+<tt>NTK_SCALING_FACTOR</tt> environmental variable to the desired numerical value
+(e.g., 1.75) and any NTK app will start scaled with that value. Furthermore,
+it's possible to change the scale factor value of any screen at run time
+with ctrl/+/-/0/ keystrokes which enlarge, shrink, and reset, respectively,
+all NTK windows on a screen and their content.
+Under macOS, the corresponding GUI scaling shortcuts are cmd/+/-/0/.
+
+GUI rescaling involves also image drawing: the screen area covered by the drawn image
+contains a number of pixels that grows with the scale factor. When NTK draws images,
+it maps the image data (the size of these data is given by N_Image::data_w() and
+N_Image::data_h()) to the screen area whose size (in NTK units) is given by
+N_Image::w() and N_Image::h(). How exactly such mapping is performed depends on the
+image type, the platform and some hardware features. The most common
+case for N_RGB_Image's is that NTK uses a scaled drawing system feature that directly
+maps image data to screen pixels. An important feature of NTK for image drawing
+is the N_Image::scale() member function, new in NTK version 1.4. This function
+controls the image drawing size (in NTK units, given by N_Image::w() and N_Image::h())
+independently from the size of the image data (given by N_Image::data_w() and
+N_Image::data_h()). An image with large enough data size can thus be drawn at the
+full resolution of the screen even when the screen area covered by the image grows
+following the GUI scale factor.
+
+The N_Image_Surface class is intended to create an N_RGB_Image from a series
+of NTK drawing operations. The N_Image_Surface constructor allows to control
+whether the size in pixels of the resulting image matches the NTK units used when
+performing drawing operations, or matches the number of pixels corresponding to
+these NTK units given the current value of the scale factor. The first result is obtained
+with <tt>new N_Image_Surface(w, h)</tt>, the second with
+<tt>new N_Image_Surface(w, h, 1)</tt>.
+
+When drawing to N_Printer or N_PostScript_File_Device, the drawing unit
+is initially one point, that is, 1/72 of an inch. This unit is changed
+by calls to N_Paged_Device::scale().
+
+\section drawing_DrawingFunctions Drawing Functions
+
+To use the drawing functions you must first include the <NTK/n_draw.H>
+header file. NTK provides the following types of drawing functions:
+
+\li \ref drawing_boxes
+\li \ref drawing_clipping
+\li \ref drawing_colors
+\li \ref drawing_contrast
+\li \ref drawing_lines
+\li \ref drawing_fast
+\li \ref drawing_complex
+\li \ref drawing_text
+\li \ref drawing_fonts
+\li \ref drawing_character_encoding
+\li \ref drawing_overlay
+\li \ref drawing_images
+\li \ref drawing_direct_image_drawing
+\li \ref drawing_direct_image_reading
+\li \ref drawing_Fl_Image
+\li \ref drawing_offscreen
+
+\subsection drawing_boxes Boxes
+
+NTK provides three functions that can be used to draw boxes for buttons
+and other UI controls. Each function uses the supplied upper-lefthand corner
+and width and height to determine where to draw the box.
+
+void n_draw_box(N_Boxtype b, int x, int y, int w, int h, N_Color c)
+
+\par
+The \p %n_draw_box() function draws a standard boxtype \p b
+in the specified color \p c.
+
+\anchor drawing_fl_frame
+void n_frame(const char *s, int x, int y, int w, int h) <br>
+void n_frame2(const char *s, int x, int y, int w, int h)
+
+\par
+The \p %n_frame() and \p %n_frame2() functions draw a series of
+line segments around the given box. The string \p s must contain groups
+of 4 letters which specify one of 24 standard grayscale values,
+where 'A' is black and 'X' is white.
+The results of calling these functions with a string that is not a
+multiple of 4 characters in length are undefined.
+
+\par
+The only difference between \p %n_frame() and \p %n_frame2()
+is the order of the line segments:
+  - For \p %n_frame() the order of each set of 4 characters is:
+    top, left, bottom, right.
+  - For \p %n_frame2() the order of each set of 4 characters is:
+    bottom, right, top, left.
+
+\par
+Note that
+\ref common_fl_frame "n_frame(N_Boxtype b)"
+is described in the \ref common_boxtypes section.
+
+
+\subsection drawing_clipping Clipping
+
+You can limit all your drawing to a rectangular region by calling
+\p %n_push_clip(), and put the drawings back by using
+\p %n_pop_clip().
+This rectangle is measured in \ref drawing_DrawingUnit "NTK units" and is unaffected by the current
+transformation matrix.
+
+In addition, the system may provide clipping when updating windows
+which may be more complex than a simple rectangle.
+
+void n_push_clip(int x, int y, int w, int h) <br>
+void n_clip(int x, int y, int w, int h)
+
+\par
+Intersect the current clip region with a rectangle and push this new
+region onto the stack.
+
+\par
+The \p %n_clip() version is deprecated and
+will be removed from future releases.
+
+void n_push_no_clip()
+
+\par
+Pushes an empty clip region on the stack so nothing will be clipped.
+
+void n_pop_clip()
+
+\par
+Restore the previous clip region.
+
+\par
+\b Note:
+You must call \p %n_pop_clip() once for every time you call
+\p %n_push_clip().
+If you return to NTK with the clip stack not empty unpredictable results
+occur.
+
+int n_not_clipped(int x, int y, int w, int h)
+
+\par
+Returns non-zero if any of the rectangle intersects the current clip
+region. If this returns 0 you don't have to draw the object.
+
+\par
+\b Note:
+Under X this returns 2 if the rectangle is partially clipped,
+and 1 if it is entirely inside the clip region.
+
+int n_clip_box(int x, int y, int w, int h, int &X, int &Y, int &W, int &H)
+
+\par
+Intersect the rectangle <tt>x,y,w,h</tt> with the current
+clip region and returns the bounding box of the result in
+<tt>X,Y,W,H</tt>. Returns non-zero if the resulting rectangle is
+different than the original. This can be used to limit the
+necessary drawing to a rectangle. \c W and \c H are
+set to zero if the rectangle is completely outside the region.
+
+void n_clip_region(N_Region r) <br>
+N_Region n_clip_region()
+
+\par
+Replace the top of the clip stack with a clipping region of any shape.
+N_Region is an operating system specific type. The second form returns
+the current clipping region.
+
+
+\subsection drawing_colors Colors
+
+NTK manages colors as 32-bit unsigned integers, encoded as RGBI.
+When the "RGB" bytes are non-zero, the value is treated as RGB.
+If these bytes are zero, the "I" byte will be used as an index
+into the colormap. Colors with both "RGB" set and an "I" >0
+are reserved for special use.
+
+Values from 0 to 255, i.e. the "I" index value, represent colors from the
+NTK standard colormap and are allocated as needed on screens without
+TrueColor support. The \b N_Color enumeration type defines the
+standard colors and color cube for the first 256 colors. All of
+these are named with symbols in
+\ref enumerations "<NTK/Enumerations.H>". Example:
+
+\image html  ntk-colormap.png "NTK default colormap (N_Color 0x00 - 0xff)"
+\image latex ntk-colormap.png "NTK default colormap (N_Color 0x00 - 0xff)" width=6cm
+
+Color values greater than 255 are treated as 24-bit RGB values. These are mapped
+to the closest color supported by the screen, either from one of the 256 colors
+in the NTK colormap or a direct RGB value on TrueColor screens.
+
+N_Color n_rgb_color(uchar r, uchar g, uchar b) <br>
+N_Color n_rgb_color(uchar grayscale)
+
+\par
+Generate N_Color out of specified
+8-bit RGB values or one 8-bit grayscale value.
+
+void n_color(N_Color c) <br>
+void n_color(int c)
+
+\par
+Sets the color for all subsequent drawing operations.
+Please use the first form:
+the second form is only provided for back compatibility.
+
+\par
+For colormapped displays, a color cell will be allocated out
+of \p n_colormap the first time you use a color. If the
+colormap fills up then a least-squares algorithm is used to find
+the closest color.
+
+N_Color n_color()
+
+\par
+Returns the last color that was set using \p %n_color().
+This can be used for state save/restore.
+
+void n_color(uchar r, uchar g, uchar b)
+
+\par
+Set the color for all subsequent drawing operations. The
+closest possible match to the RGB color is used. The RGB color
+is used directly on TrueColor displays. For colormap visuals the
+nearest index in the gray ramp or color cube is used.
+
+unsigned Ntk::get_color(N_Color i) <br>
+void Ntk::get_color(N_Color i, uchar &red, uchar &green, uchar &blue)
+
+\par
+Generate RGB values from a colormap index value \p i.
+The first returns the RGB as a 32-bit unsigned integer,
+and the second decomposes the RGB into three 8-bit values.
+
+Ntk::get_system_colors() <br>
+Ntk::foreground() <br>
+Ntk::background() <br>
+Ntk::background2()
+
+\par
+The first gets color values from the user preferences or the system,
+and the other routines are used to apply those values.
+
+Ntk::own_colormap() <br>
+Ntk::free_color(N_Color i, int overlay) <br>
+Ntk::set_color(N_Color i, unsigned c)
+
+\par
+\p Ntk::own_colormap() is used to install a local colormap [X11 only].
+\par
+\p Ntk::free_color() and \p Ntk::set_color() are used to remove and replace
+entries from the colormap.
+
+There are two predefined graphical interfaces for choosing colors.
+The function n_show_colormap() shows a table of colors and returns an
+N_Color index value.
+The N_Color_Chooser widget provides a standard RGB color chooser.
+
+As the N_Color encoding maps to a 32-bit unsigned integer representing
+RGBI, it is also possible to specify a color using a hex constant as a
+color map index:
+<pre>
+// COLOR MAP INDEX
+color(0x000000II)
+        ------ |
+           |   |
+           |   Color map index (8 bits)
+           Must be zero
+</pre>
+\code
+button->color(0x000000ff);                  // colormap index #255 (NTK_WHITE)
+\endcode
+
+or specify a color using a hex constant for the RGB components:
+<pre>
+// RGB COLOR ASSIGNMENTS
+color(0xRRGGBB00)
+         | | | |
+         | | | Must be zero
+         | | Blue (8 bits)
+         | Green (8 bits)
+         Red (8 bits)
+</pre>
+\code
+button->color(0xff000000);                  // RGB: red
+button->color(0x00ff0000);                  // RGB: green
+button->color(0x0000ff00);                  // RGB: blue
+button->color(0xffffff00);                  // RGB: white
+\endcode
+
+\note
+If TrueColor is not available, any RGB colors will be set to
+the nearest entry in the colormap.
+
+
+\subsection drawing_contrast Color Contrast
+
+Although these are not real "drawing" functions, creating readable contrast is
+essential in a good GUI design. NTK tries to help with this by providing
+n_contrast() and related functions.
+
+The basic function is N_Color n_contrast(N_Color fg, N_Color bg, int context, int size);
+
+The parameters \c context and \c size are optional and reserved for future use
+(since NTK 1.4.0).
+
+The return value can be used to substitute the foreground color \c fg used for drawing
+(usually the "text" or "label" color) on a particular background color \c bg with
+either black (NTK_BLACK) or white (NTK_WHITE). This is useful if the background color
+is not known or can be changed by the user or a system "theme".
+
+NTK calculates the contrast between \c fg and \c bg and returns the same color
+(\c fg) if the contrast is considered sufficient or one of NTK_BLACK or NTK_WHITE
+if the contrast of the given foreground color would be insufficient. Then
+either NTK_BLACK or NTK_WHITE is chosen, whichever has the higher contrast with
+the background color.
+
+Example, may be used in a widget's draw() method:
+
+  \code
+    N_Color bg = color();          // background color of the widget
+    N_Color fg = NTK_BLUE;          // the chosen foreground (drawing) color
+    n_color(n_contrast(fg, bg));  // set the drawing color
+    n_rect(..);                    // draw a rectangle with sufficient contrast
+  \endcode
+
+NTK 1.4.0 introduced a new contrast algorithm which is superior to the one
+used up to NTK 1.3.x. You can use
+
+  n_contrast_mode(NTK_CONTRAST_LEGACY);
+
+early in your program to select the old behavior if you really need strict backwards
+compatibility. This is discouraged because the new algorithm is much better with
+regard to human contrast perception. The default mode since NTK 1.4.0 is
+
+  n_contrast_mode(NTK_CONTRAST_CIELAB);
+
+For more info please see the linked documentation of these functions.
+
+Additionally the old and new contrast calculations can be fine tuned with the new
+function (since 1.4.0)
+
+  n_contrast_level(int level);
+
+This is not recommended but can be useful for some border cases. Please refer to
+the documentation of n_contrast_level().
+
+Finally, developers can define their own contrast calculation function with
+
+  void n_contrast_function(N_Contrast_Function *f);
+
+Please see the documentation for details.
+
+
+\subsection drawing_lines Line Dashes and Thickness
+
+NTK supports drawing of lines with different styles and widths.
+
+  void n_line_style(int style, int width, char* dashes)
+
+  \image html  n_line_style.png "n_line_style() styles"
+  \image latex n_line_style.png "n_line_style() styles" width=12cm
+
+\par
+Set how to draw lines (the "pen").  If you change this it is your
+responsibility to set it back to the default with \p n_line_style(0).
+
+\par
+\p style is a bitmask which is a bitwise-OR of the following
+values. If you don't specify a dash type you will get a solid
+line. If you don't specify a cap or join type you will get a
+system-defined default of whatever value is fastest.
+
+\par
+\li <tt>NTK_SOLID</tt> solid line
+\li <tt>NTK_DASH</tt>  75% dashed line
+\li <tt>NTK_DOT</tt> 50% pixel dotted
+\li <tt>NTK_DASHDOT</tt> dash / dot pattern
+\li <tt>NTK_DASHDOTDOT</tt> dash / two dot pattern
+\li <tt>NTK_CAP_FLAT</tt> end is flat
+\li <tt>NTK_CAP_ROUND</tt> end is round
+\li <tt>NTK_CAP_SQUARE</tt> extends past end point 1/2 line width
+\li <tt>NTK_JOIN_MITER</tt> line join extends to a point
+\li <tt>NTK_JOIN_ROUND</tt> line join is rounded
+\li <tt>NTK_JOIN_BEVEL</tt> line join is flat (tidied)
+
+\par
+\p width is the number of \ref drawing_DrawingUnit "NTK units" thick to draw the lines.
+Zero results in the system-defined default, which on both X and
+Windows is somewhat different and nicer than 1.
+
+\par
+\p dashes is a pointer to an array of dash lengths, measured in
+\ref drawing_DrawingUnit "NTK units".  The first location is how long to draw a solid portion, the
+next is how long to draw the gap, then the solid, etc.  It is
+terminated with a zero-length entry. A \p NULL pointer or a zero-length
+array results in a solid line. Odd array sizes are not supported and
+result in undefined behavior.
+
+<!--
+\par
+\b Notes:
+-->
+\note
+- Full functionality is not available under Windows 95, 98, and Me due to
+  the reduced drawing functionality these operating systems provide.
+- Because of how line styles are implemented on Windows systems, you \e must
+  set the line style \e after setting the drawing color. If you set the
+  color after the line style you will lose the line style settings!
+- The dashes array does not work under Windows 95, 98, or Me, since those
+  operating systems do not support complex line styles.
+
+
+\subsection drawing_fast Drawing Fast Shapes
+
+These functions are used to draw almost all the NTK widgets.
+They draw on exact pixel boundaries and are as fast as possible.
+Their behavior is duplicated exactly on all platforms NTK is
+ported. It is undefined whether these are affected by the
+\ref drawing_complex "transformation matrix",
+so you should only call these while the matrix is set to the
+identity matrix (the default).
+
+void n_point(int x, int y)
+
+\par
+Draw a single pixel at the given coordinates.
+
+void n_rectf(int x, int y, int w, int h) <br>
+void n_rectf(int x, int y, int w, int h, N_Color c)
+
+\par
+Color a rectangle that exactly fills the given bounding box.
+
+void n_rectf(int x, int y, int w, int h, uchar r, uchar g, uchar b)
+
+\par
+Color a rectangle with "exactly" the passed
+<tt>r,g,b</tt> color. On screens with less than 24 bits of
+color this is done by drawing a solid-colored block using
+\ref drawing_fl_draw_image "n_draw_image()"
+so that the correct color shade is produced.
+
+void n_rect(int x, int y, int w, int h) <br>
+void n_rect(int x, int y, int w, int h, N_Color c)
+
+\par
+Draw a 1-pixel border \e inside this bounding box.
+
+void n_rounded_rect(int x, int y, int w, int h, int radius)
+void n_rounded_rectf(int x, int y, int w, int h, int radius)
+
+\par
+Draw an outlined or filled rectangle with rounded corners.
+
+void n_line(int x, int y, int x1, int y1) <br>
+void n_line(int x, int y, int x1, int y1, int x2, int y2)
+
+\par
+Draw one or two lines between the given points.
+
+void n_loop(int x, int y, int x1, int y1, int x2, int y2) <br>
+void n_loop(int x, int y, int x1, int y1, int x2, int y2, int x3, int y3)
+
+\par
+Outline a 3 or 4-sided polygon with lines.
+
+void n_polygon(int x, int y, int x1, int y1, int x2, int y2) <br>
+void n_polygon(int x, int y, int x1, int y1, int x2, int y2, int x3, int y3)
+
+\par
+Fill a 3 or 4-sided polygon. The polygon must be convex.
+
+void n_xyline(int x, int y, int x1) <br>
+void n_xyline(int x, int y, int x1, int y2) <br>
+void n_xyline(int x, int y, int x1, int y2, int x3)
+
+\par
+Draw horizontal and vertical lines. A horizontal line is
+drawn first, then a vertical, then a horizontal.
+
+void n_yxline(int x, int y, int y1) <br>
+void n_yxline(int x, int y, int y1, int x2) <br>
+void n_yxline(int x, int y, int y1, int x2, int y3)
+
+\par
+Draw vertical and horizontal lines. A vertical line is drawn
+first, then a horizontal, then a vertical.
+
+void n_arc(int x, int y, int w, int h, double a1, double a2) <br>
+void n_pie(int x, int y, int w, int h, double a1, double a2)
+
+\par
+Draw ellipse sections using integer coordinates. These
+functions match the rather limited circle drawing code provided
+by X and Windows. The advantage over using
+\ref drawing_fl_arc "n_arc()"
+with floating point
+coordinates is that they are faster because they often use the
+hardware, and they draw much nicer small circles, since the
+small sizes are often hard-coded bitmaps.
+
+\par
+If a complete circle is drawn it will fit inside the passed bounding
+box. The two angles are measured in degrees counter-clockwise from
+3'oclock and are the starting and ending angle of the arc, \p a2
+must be greater or equal to \p a1.
+
+\par
+\image html  n_pie_arc_diagram.png "n_pie() and n_arc()"
+\image latex n_pie_arc_diagram.png "n_pie() and n_arc()" width=6cm
+
+\par
+\p %n_arc() draws a series of lines to approximate the arc.
+Notice that the integer version of \p %n_arc() has a different
+number of arguments to the other
+\ref drawing_fl_arc "n_arc()"
+function described later in this chapter.
+
+\par
+\p %n_pie() draws a filled-in pie slice. This slice may
+extend outside the line drawn by \p %n_arc(); to avoid this
+use \p w-1 and \p h-1.
+
+void \ref n_scroll(int X, int Y, int W, int H, int dx, int dy, void (*draw_area)(void*, int,int,int,int), void* data)
+\par
+Scroll a rectangle and draw the newly exposed portions. The contents
+of the rectangular area is first shifted by \p dx and
+\p dy \ref drawing_DrawingUnit "NTK units". The callback is then called for every newly
+exposed rectangular area,
+
+
+\subsection drawing_complex Drawing Complex Shapes
+
+The complex drawing functions let you draw arbitrary shapes
+with 2-D linear transformations. The functionality matches that
+found in the Adobe&reg; PostScript&tm; language. The
+exact pixels that are filled are less defined than for the fast
+drawing functions so that NTK can take advantage of drawing
+hardware. On both X and Windows the transformed vertices are
+rounded to integers before drawing the line segments: this severely
+limits the accuracy of these functions for complex graphics, so use
+OpenGL when greater accuracy and/or performance is required.
+
+void n_load_matrix(double a,double b,double c,double d,double x,double y)
+void n_load_identity()
+
+\par
+Set the current transformation.
+
+void n_push_matrix() <br>
+void n_pop_matrix()
+
+\par
+Save and restore the current transformation.  The maximum
+depth of the stack is 32 entries.
+
+void n_scale(double x,double y) <br>
+void n_scale(double x) <br>
+void n_translate(double x,double y) <br>
+void n_rotate(double d) <br>
+void n_mult_matrix(double a,double b,double c,double d,double x,double y)
+
+\par
+Concatenate another transformation onto the current one. The rotation
+angle is in degrees (not radians) and is counter-clockwise.
+
+double n_transform_x(double x, double y) <br>
+double n_transform_y(double x, double y) <br>
+double n_transform_dx(double x, double y) <br>
+double n_transform_dy(double x, double y) <br>
+void n_transformed_vertex(double xf, double yf)
+
+\par
+Transform a coordinate or a distance using the current transformation matrix.
+After transforming a coordinate pair, it can be added to the vertex
+list without any further translations using \p %n_transformed_vertex().
+
+void n_begin_points() <br>
+void n_end_points()
+
+\par
+Start and end drawing a list of points. Points are added to
+the list with \p %n_vertex().
+
+void n_begin_line() <br>
+void n_end_line()
+
+\par
+Start and end drawing lines.
+
+void n_begin_loop() <br>
+void n_end_loop()
+
+\par
+Start and end drawing a closed sequence of lines.
+
+void n_begin_polygon() <br>
+void n_end_polygon()
+
+\par
+Start and end drawing a convex filled polygon.
+
+void n_begin_complex_polygon() <br>
+void n_gap() <br>
+void n_end_complex_polygon()
+
+\par
+Start and end drawing a complex filled polygon. This polygon
+may be concave, may have holes in it, or may be several
+disconnected pieces. Call \p %n_gap() to separate loops of
+the path. It is unnecessary but harmless to call
+\p %n_gap() before the first vertex, after the last one,
+or several times in a row.
+
+\par
+\p %n_gap() should only be called between
+\p %n_begin_complex_polygon() and
+\p %n_end_complex_polygon().
+To outline the polygon, use
+\p %n_begin_loop() and replace each
+\p %n_gap() with a
+\p %n_end_loop();%n_begin_loop() pair.
+
+\par
+\b Note:
+For portability, you should only draw polygons that appear the same whether
+"even/odd" or "non-zero" winding rules are used to fill them. Holes should
+be drawn in the opposite direction of the outside loop.
+
+void n_vertex(double x,double y)
+
+\par
+Add a single vertex to the current path.
+
+void n_curve(double X0, double Y0, double X1, double Y1, double X2, double Y2, double X3, double Y3)
+
+\par
+Add a series of points on a Bézier curve to the path. The curve ends
+(and two of the points are) at <tt>X0,Y0</tt> and <tt>X3,Y3</tt>.
+
+\anchor drawing_fl_arc
+void n_arc(double x, double y, double r, double start, double end)
+
+\par
+Add a series of points to the current path on the arc of a
+circle; you can get elliptical paths by using scale and rotate
+before calling \p %n_arc().
+The center of the circle is given by \p x and \p y,
+and \p r is its radius.
+\p %n_arc()
+takes \p start and \p end angles that are measured
+in degrees counter-clockwise from 3 o'clock.
+If \p end is less than \p start then it draws the arc in a clockwise
+direction.
+
+\par
+\image html  n_arc_xyr_diagram.png "n_arc(x,y,r,a1,a2)"
+\image latex n_arc_xyr_diagram.png "n_arc(x,y,r,a1,a2)" width=6cm
+
+void n_circle(double x, double y, double r)
+
+\par
+\p n_circle(x,y,r) is equivalent to \p n_arc(x,y,r,0,360) but may
+be faster. It must be the \e only thing in the path: if you want
+a circle as part of a complex polygon you must use \p %n_arc().
+
+\par
+\b Note:
+\p %n_circle() draws incorrectly if the transformation is both rotated and
+non-square scaled.
+
+\subsection drawing_text Drawing Text
+
+All text is drawn in the
+\ref drawing_fl_font "current font".
+It is undefined whether this location or the characters are
+modified by the current transformation.
+
+void n_draw(const char *, int x, int y) <br>
+void n_draw(const char *, int n, int x, int y)
+
+\par
+Draw a nul-terminated string or an array of \p n bytes
+starting at the given location. In both cases, the text must be UTF-8 encoded.
+Text is aligned to the left and to
+the baseline of the font. To align to the bottom, subtract
+\p %n_descent() from \p y.
+To align to the top, subtract \p %n_descent() and add \p %n_height().
+This version of \p %n_draw()  provides direct access to
+the text drawing function of the underlying OS. It does not apply any
+special handling to control characters.
+
+void n_rtl_draw(const char *str, int n, int x, int y)
+
+\par
+Draw a UTF-8 string of length n bytes right to left starting at the given x, y location.
+
+void n_draw(const char* str, int x, int y, int w, int h, N_Align align, N_Image* img, int draw_symbols, int spacing)
+
+\par
+Fancy string drawing function which is used to draw all the
+labels. The string is formatted and aligned inside the passed
+box.  Handles '\\t' and '\\n', expands all other control
+characters to ^X, and aligns inside or against the edges of the
+box described by \p x, \p y, \p w and \p h.
+See N_Widget::align() for values for \p align.
+The value \p NTK_ALIGN_INSIDE is ignored, as this function always
+prints inside the box. Parameter \p spacing controls the space between text and image.
+
+\par
+If \p img is provided and is not \p NULL, the
+image is drawn above or below the text as specified by the
+\p align value.
+
+\par
+The \p draw_symbols argument specifies whether or not
+to look for symbol names starting with the "@" character.
+
+void n_measure(const char *str, int& w, int& h, int draw_symbols)
+
+\par
+Measure how wide and tall the string will be when printed by
+the \p n_draw(...align) function. This includes leading/trailing
+white space in the string, kerning, etc.
+\par
+If the incoming \p w is non-zero it will wrap to that width.
+\par
+This will probably give unexpected values unless you have called
+\ref drawing_fl_font "n_font()" explicitly in your own code.
+Refer to the full documentation for n_measure() for details
+on usage and how to avoid common pitfalls.
+
+\see n_text_extents() -- measure the 'inked' area of a string
+\see n_width() -- measure the width of a string or single character
+\see n_height() -- measure the height of the \ref drawing_fl_font "current font"
+\see n_descent() -- the height of the descender for the \ref drawing_fl_font "current font"
+
+int n_height()
+
+\par
+Recommended minimum line spacing for the \ref drawing_fl_font "current font".
+You can also just use the value of \p size passed to
+\ref drawing_fl_font "n_font()".
+
+\see n_text_extents(), n_measure(), n_width(), n_descent()
+
+int n_descent()
+
+\par
+Recommended distance above the bottom of a \p %n_height() tall box to draw
+the text at so it looks centered vertically in that box.
+
+double n_width(const char* txt) <br>
+double n_width(const char* txt, int n) <br>
+double n_width(unsigned int unicode_char)
+
+\par
+Return the width of a nul-terminated string, a sequence of \p n
+characters, or a single character in the \ref drawing_fl_font "current font".
+
+\see n_measure(), n_text_extents(), n_height(), n_descent()
+
+void n_text_extents(const char* txt, int& dx, int& dy, int& w, int& h)
+
+\par
+Determines the minimum dimensions of a nul-terminated string,
+ie. the 'inked area'.
+\par
+Given a string "txt" drawn using n_draw(txt, x, y) you would determine
+its extents in \ref drawing_DrawingUnit "NTK units" on the display using n_text_extents(txt, dx, dy, wo, ho)
+such that a bounding box that exactly fits around the inked area of the text
+could be drawn with n_rect(x+dx, y+dy, wo, ho).
+\par
+Refer to the full documentation for n_text_extents() for details
+on usage.
+
+\see n_measure(), n_width(), n_height(), n_descent()
+
+const char* n_shortcut_label(int shortcut)
+
+\par
+Unparse a shortcut value as used by N_Button or N_Menu_Item
+into a human-readable string like "Alt+N".  This only
+works if the shortcut is a character key or a numbered function
+key. If the shortcut is zero an empty string is returned. The
+return value points at a static buffer that is overwritten with
+each call.
+
+\subsection drawing_fonts Fonts
+
+NTK supports a set of standard fonts based on the Times,
+Helvetica/Arial, Courier, and Symbol typefaces, as well as
+custom fonts that your application may load. Each font is
+accessed by an index into a font table.
+
+Initially only the first 16 faces are filled in. There are
+symbolic names for them: NTK_HELVETICA,
+NTK_TIMES, NTK_COURIER, and modifier values
+NTK_BOLD and NTK_ITALIC which can be added to
+these, and NTK_SYMBOL and NTK_ZAPF_DINGBATS.
+Faces greater than 255 cannot be used in N_Widget
+labels, since N_Widget stores the index as a byte.
+
+One important thing to note about 'current font' is that there
+are so many paths through the GUI event handling code as widgets
+are partially or completely hidden, exposed and then re-drawn
+and therefore you can not guarantee that 'current font' contains
+the same value that you set on the other side of the event loop.
+Your value may have been superseded when a widget was redrawn.
+You are strongly advised to set the font explicitly before you
+draw any text or query the width and height of text strings, etc.
+
+\anchor drawing_fl_font
+void n_font(int face, int size)
+
+\par
+Set the current font, which is then used by the routines
+described above. You may call this outside a draw context if
+necessary to call n_width(), but on X this will open
+the display.
+
+\par
+The font is identified by a \p face and a \p size.
+The size of the font is measured in \ref drawing_DrawingUnit "NTK units" and not "points".
+Lines should be spaced \p size NTK units apart or more.
+
+int n_font() <br>
+int n_size()
+
+\par
+Returns the face and size set by the most recent call to
+\p n_font(a,b). This can be used to save/restore the font.
+
+\subsection drawing_character_encoding Character Encoding
+
+NTK 1.3 and later versions expect all text in Unicode UTF-8 encoding.
+UTF-8 is ASCII compatible for the first 128 characters. International
+characters are encoded in multibyte sequences.
+
+NTK expects individual characters, characters that are not part of
+a string, in UCS-4 encoding, which is also ASCII compatible, but
+requires 4 bytes to store a Unicode character.
+
+NTK can draw accurately any Unicode-supported script for which the system
+contains relevant fonts. Under X11 platforms, this requires
+to build the library with the NTK_USE_PANGO CMake option turned On
+(or with configure --enable-pango).
+
+Plain text drawing starting at a user-given coordinate
+is well supported by NTK, including for right-to-left scripts.
+Further text-related operations
+(i.e., selection, formatting, input, and editing) are functional with
+left-to-right scripts only.
+
+For more information about character encodings, see the chapter on
+\ref unicode.
+
+\subsection drawing_overlay Drawing Overlays
+
+These functions allow you to draw interactive selection rectangles
+without using the overlay hardware. NTK will XOR a single rectangle
+outline over a window.
+
+void n_overlay_rect(int x, int y, int w, int h) <br>
+void n_overlay_clear()
+
+\par
+\p %n_overlay_rect() draws a selection rectangle, erasing any
+previous rectangle by XOR'ing it first. \p %n_overlay_clear()
+will erase the rectangle without drawing a new one.
+
+\par
+Using these functions is tricky. You should make a widget
+with both a \p handle() and \p draw() method.
+\p draw() should call \p %n_overlay_clear() before
+doing anything else.  Your \p handle() method should call
+<tt>window()->make_current()</tt> and then
+\p %n_overlay_rect() after NTK_DRAG events, and
+should call \p %n_overlay_clear() after a
+NTK_RELEASE event.
+
+
+\section drawing_images Drawing Images
+
+To draw images, you can either do it directly from data in
+your memory, or you can create a N_Image object. The advantage of
+drawing directly is that it is more intuitive, and it is faster
+if the image data changes more often than it is redrawn. The
+advantage of using the object is that NTK will cache translated
+forms of the image (on X it uses a server pixmap) and thus
+redrawing is \e much faster.
+
+\subsection drawing_direct_image_drawing Direct Image Drawing
+
+The behavior when drawing images when the current
+transformation matrix is not the identity is not defined, so you
+should only draw images when the matrix is set to the identity.
+
+\anchor drawing_fl_draw_image
+void n_draw_image(const uchar *buf,int X,int Y,int W,int H,int D,int L)<br>
+void n_draw_image_mono(const uchar *buf,int X,int Y,int W,int H,int D,int L)
+
+\par
+Draw an 8-bit per color RGB or luminance image.  The pointer
+points at the "r" data of the top-left pixel. Color
+data must be in <tt>r,g,b</tt> order.
+The top left corner is given by \p X and \p Y
+and the size of the image is given by \p W and \p H.
+\p D is the delta to add to the pointer between pixels,
+it may be any value greater or equal to \p 3,
+or it can be negative to flip the image horizontally.
+\p L is the delta to add to the pointer between lines
+(if 0 is passed it uses \p W*D).
+and may be larger than \p W*D to crop data,
+or negative to flip the image vertically.
+
+\par
+It is highly recommended that you put the following code before the
+first show() of \e any window in your program to get rid
+of the dithering if possible:
+
+\code
+Ntk::visual(NTK_RGB);
+\endcode
+
+\par
+Gray scale (1-channel) images may be drawn. This is done if
+<tt>abs(D)</tt> is less than 3, or by calling
+\p %n_draw_image_mono(). Only one 8-bit sample is used for
+each pixel, and on screens with different numbers of bits for
+red, green, and blue only gray colors are used. Setting
+\p D greater than 1 will let you display one channel of a
+color image.
+
+\par
+\b Note:
+The X version does not support all possible visuals.
+If NTK cannot draw the image in the current visual it
+will abort. NTK supports any visual of 8 bits or less,
+and all common TrueColor visuals up to 32 bits.
+
+typedef void (*N_Draw_Image_Cb)(void *data,int x,int y,int w,uchar *buf) <br>
+void n_draw_image(N_Draw_Image_Cb cb,void *data,int X,int Y,int W,int H,int D) <br>
+void n_draw_image_mono(N_Draw_Image_Cb cb,void *data,int X,int Y,int W,int H,int D)
+
+\par
+Call the passed function to provide each scan line of the
+image.  This lets you generate the image as it is being drawn,
+or do arbitrary decompression of stored data, provided it can be
+decompressed to individual scan lines easily.
+
+\par
+The callback is called with the \p void* user data
+pointer which can be used to point at a structure of information
+about the image, and the \p x, \p y, and \p w
+of the scan line desired from the image. 0,0 is the upper-left
+corner of the image, <I>not <tt>X,Y</tt></I>. A pointer to a
+buffer to put the data into is passed. You must copy \p w
+pixels from scanline \p y, starting at pixel \p x,
+to this buffer.
+
+\par
+Due to cropping, less than the whole image may be requested.
+So \p x may be greater than zero, the first \p y may
+be greater than zero, and \p w may be less than \p W.
+The buffer is long enough to store the entire \p W*D
+pixels, this is for convenience with some decompression
+schemes where you must decompress the entire line at once:
+decompress it into the buffer, and then if \p x is not
+zero, copy the data over so the \p x'th pixel is at the
+start of the buffer.
+
+\par
+You can assume the \p y's will be consecutive, except
+the first one may be greater than zero.
+
+\par
+If \p D is 4 or more, you must fill in the unused bytes
+with zero.
+
+int n_draw_pixmap(char* const* data, int x, int y, N_Color bg) <br>
+int n_draw_pixmap(const char* const* cdata, int x, int y, N_Color bg)
+
+\par
+Draws XPM image data, with the top-left corner at the given position.
+The image is dithered on 8-bit displays so you won't lose color space
+for programs displaying both images and pixmaps. This function returns
+zero if there was any error decoding the XPM data.
+
+\par
+To use an XPM, do:
+
+\code
+#include "foo.xpm"
+...
+n_draw_pixmap(foo, X, Y);
+\endcode
+
+\par
+Transparent colors are replaced by the optional
+N_Color argument. To draw with true transparency you must
+use the N_Pixmap class.
+
+int n_measure_pixmap(char* const* data, int &w, int &h) <br>
+int n_measure_pixmap(const char* const* cdata, int &w, int &h)
+
+\par
+An XPM image contains the dimensions in its data. This
+function finds and returns the width and height. The return
+value is non-zero if the dimensions were parsed ok and zero if
+there was any problem.
+
+\subsection drawing_direct_image_reading Direct Image Reading
+
+NTK provides a single function for reading from the current
+window or off-screen buffer into a RGB(A) image buffer.
+
+uchar* n_read_image(uchar *p, int X, int Y, int W, int H, int alpha)
+
+\par
+Read a RGB(A) image from the current window or off-screen
+buffer. The \p p argument points to a buffer that can hold
+the image and must be at least \p W*H*3 bytes when reading
+RGB images and \p W*H*4 bytes when reading RGBA images. If
+\p NULL, \p %n_read_image() will create an array of
+the proper size which can be freed using \p delete[].
+
+\par
+The \p alpha parameter controls whether an alpha
+channel is created and the value that is placed in the alpha
+channel. If 0, no alpha channel is generated.
+
+\subsection drawing_Fl_Image Image Classes
+
+NTK provides a base image class called N_Image which supports
+creating, copying, and drawing images of various kinds, along
+with some basic color operations. Images can be used as labels
+for widgets using the \p image() and \p deimage() methods or drawn directly.
+Images can be drawn scaled to any size, independently from
+the size of the image's data (see N_Image::scale()).
+
+The N_Image class does almost nothing by itself, but is instead
+supported by three basic image types:
+
+\li N_Bitmap
+\li N_Pixmap
+\li N_RGB_Image
+
+The N_Bitmap class encapsulates a mono-color bitmap image.
+The \p draw() method draws the image using the current drawing
+color.
+
+The N_Pixmap class encapsulates a colormapped image.
+The \p draw() method draws the image using the colors in the
+file, and masks off any transparent colors automatically.
+
+The N_RGB_Image class encapsulates a full-color
+(or grayscale) image with 1 to 4 color components. Images with
+an even number of components are assumed to contain an
+alpha channel that is used for transparency. The transparency
+provided by the draw() method is either a 24-bit
+blend against the existing window contents or a "screen door"
+transparency mask, depending on the platform and screen color depth.
+
+char n_can_do_alpha_blending()
+
+\par
+\p %n_can_do_alpha_blending() will return 1, if your
+platform supports true alpha blending for RGBA images, or 0,
+if NTK will use screen door transparency.
+
+NTK also provides several image classes based on the three
+standard image types for common file formats:
+
+\li N_GIF_Image
+\li N_Anim_GIF_Image
+\li N_JPEG_Image
+\li N_PNG_Image
+\li N_PNM_Image
+\li N_XBM_Image
+\li N_XPM_Image
+\li N_SVG_Image
+\li N_BMP_Image
+\li N_ICO_Image
+
+Each of these image classes loads a named file of the
+corresponding format. The N_Shared_Image class
+can be used to load any type of image file - the class examines
+the file and constructs an image of the appropriate type.
+
+Finally, NTK provides a special image class called N_Tiled_Image to
+tile another image object in the specified area. This class can be
+used to tile a background image in a N_Group widget, for example.
+
+virtual N_Image* N_Image::copy() <br>
+virtual N_Image* N_Image::copy(int W, int H) const
+
+\par
+The \p copy() method creates a copy of the image. The second form
+specifies the new size of the image - the image is resized using the
+nearest-neighbor algorithm (this is the default).
+
+\note
+As of NTK 1.3.3 the image resizing algorithm can be changed.
+See N_Image::RGB_scaling(N_RGB_Scaling method)
+
+
+virtual void N_Image::draw(int x, int y, int w, int h, int ox, int oy)
+
+\par
+The \p draw() method draws the image object.
+<tt>x,y,w,h</tt> indicates the destination rectangle.
+<tt>ox,oy,w,h</tt> is the source rectangle. This source rectangle
+is copied to the destination. The source rectangle may extend
+outside the image, i.e. \p ox and \p oy may be
+negative and \p w and \p h may be bigger than the
+image, and this area is left unchanged.
+
+\note
+See exceptions for N_Tiled_Image::draw() regarding arguments
+\p ox, \p oy, \p w, and \p h.
+
+virtual void N_Image::draw(int x, int y)
+
+\par
+Draws the image with the upper-left corner at <tt>x, y</tt>.
+This is the same as doing <tt>img->draw(x, y, img->w(), img->h(), 0, 0)</tt>
+where img is a pointer to any N_Image type.
+
+\section drawing_offscreen Offscreen Drawing
+
+Sometimes it can be very useful to generate a complex drawing
+in memory first and copy it to the screen at a later point in
+time. This technique can significantly reduce the amount of repeated
+drawing. Offscreen drawing functions are declared in <NTK/n_draw.H>.
+
+N_Double_Window uses offscreen rendering to avoid flickering on systems
+that don't support double-buffering natively.
+
+NTK can draw into an offscreen buffer at any time. There is no need to
+wait for an N_Widget::draw() to occur.
+
+\note In NTK 1.3.x and earlier versions all offscreen drawing functions
+described below were implemented as macros and created certain temporary
+variables to save context information. You needed to create local scope
+blocks with curly braces { ... } if you used offscreen functions more than
+once in a function or method. This is no longer necessary since offscreen
+drawing is now implemented in real functions (no macros).
+
+Example:
+\code
+  N_Offscreen oscr = n_create_offscreen(120, 120);
+  n_begin_offscreen(oscr);
+  n_color(NTK_WHITE);
+  n_rectf(0, 0, 120, 120);
+  n_end_offscreen();
+  // other code here
+  n_begin_offscreen(oscr);
+  n_color(NTK_BLACK);
+  n_rectf(10, 10, 100, 100);
+  n_end_offscreen();
+  // other code here
+  n_delete_offscreen(oscr);
+\endcode
+
+N_Offscreen n_create_offscreen(int w, int h)
+
+\par
+Create an RGB offscreen buffer containing as many pixels as in a screen area
+of size \p w,h \ref drawing_DrawingUnit "NTK units".
+
+void n_delete_offscreen(N_Offscreen)
+
+\par
+Delete a previously created offscreen buffer. All drawings are lost.
+
+void n_begin_offscreen(N_Offscreen)
+
+\par
+Send all subsequent drawing commands to this offscreen buffer.
+
+void n_end_offscreen()
+
+\par
+Quit sending drawing commands to this offscreen buffer.
+
+void n_copy_offscreen(int x, int y, int w, int h, N_Offscreen osrc, int srcx, int srcy)
+
+\par
+Copy a rectangular area of the size \p w*h from \p srcx,srcy
+in the offscreen buffer into the current drawing surface at \p x,y.
+
+void n_rescale_offscreen(N_Offscreen &osrc)
+\par
+Adapts the offscreen's size in pixels to a changed value of the scale factor
+while keeping the offscreen's graphical content.
+
+\htmlonly
+<hr>
+<table summary="navigation bar" width="100%" border="0">
+<tr>
+  <td width="45%" align="LEFT">
+    <a class="el" href="editor.html">
+    [Prev]
+    Designing a Simple Text Editor
+    </a>
+  </td>
+  <td width="10%" align="CENTER">
+    <a class="el" href="index.html">[Index]</a>
+  </td>
+  <td width="45%" align="RIGHT">
+    <a class="el" href="events.html">
+    Handling Events
+    [Next]
+    </a>
+  </td>
+</tr>
+</table>
+\endhtmlonly
+
+*/

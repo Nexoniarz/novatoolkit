@@ -1,0 +1,33 @@
+#
+# Installation script to create symlinks for the NTK project using CMake
+#
+# Copyright 1998-2021 by Bill Spitzak and others.
+#
+# This library is free software. Distribution and use rights are outlined in
+# the file "COPYING" which should have been included with this file.  If this
+# file is missing or damaged, see the license at:
+#
+#     https://www.fltk.org/COPYING.php
+#
+# Please see the following page on how to report bugs and issues:
+#
+#     https://www.fltk.org/bugs.php
+
+# On UNIX create backward compatibility symlinks
+if(NOT EXISTS $ENV{DESTDIR}@PREFIX_INCLUDE@/Ntk)
+  EXECUTE_PROCESS(
+    COMMAND ln -s NTK Ntk
+    WORKING_DIRECTORY $ENV{DESTDIR}@PREFIX_INCLUDE@
+  )
+endif(NOT EXISTS $ENV{DESTDIR}@PREFIX_INCLUDE@/Ntk)
+
+file(GLOB NTK_HEADER_FILES $ENV{DESTDIR}@PREFIX_INCLUDE@/NTK/*.H)
+foreach(file ${NTK_HEADER_FILES})
+  GET_FILENAME_COMPONENT(nameWE ${file} NAME_WE)
+  if(NOT EXISTS $ENV{DESTDIR}@PREFIX_INCLUDE@/NTK/${nameWE}.h)
+    EXECUTE_PROCESS(
+      COMMAND ln -s ${nameWE}.H ${nameWE}.h
+      WORKING_DIRECTORY $ENV{DESTDIR}@PREFIX_INCLUDE@/NTK
+    )
+  endif(NOT EXISTS $ENV{DESTDIR}@PREFIX_INCLUDE@/NTK/${nameWE}.h)
+endforeach(file)

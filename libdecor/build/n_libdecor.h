@@ -1,0 +1,92 @@
+//
+// Interface with the libdecor library for NovaToolkit (NTK).
+//
+// Copyright 2024 by Bill Spitzak and others.
+//
+// This library is free software. Distribution and use rights are outlined in
+// the file "COPYING" which should have been included with this file.  If this
+// file is missing or damaged, see the license at:
+//
+//     https://www.fltk.org/COPYING.php
+//
+// Please see the following page on how to report bugs and issues:
+//
+//     https://www.fltk.org/bugs.php
+//
+
+#ifndef NTK_LIBDECOR_H
+#define NTK_LIBDECOR_H
+
+#if ! USE_SYSTEM_LIBDECOR
+
+// add "n_" prefix to libdecor.h symbols
+#define libdecor_unref n_libdecor_unref
+#define libdecor_new n_libdecor_new
+#define libdecor_new_with_user_data n_libdecor_new_with_user_data
+#define libdecor_get_user_data n_libdecor_get_user_data
+#define libdecor_set_user_data n_libdecor_set_user_data
+#define libdecor_get_fd n_libdecor_get_fd
+#define libdecor_dispatch n_libdecor_dispatch
+#define libdecor_decorate n_libdecor_decorate
+#define libdecor_frame_ref n_libdecor_frame_ref
+#define libdecor_frame_unref n_libdecor_frame_unref
+#define libdecor_frame_get_user_data n_libdecor_frame_get_user_data
+#define libdecor_frame_set_user_data n_libdecor_frame_set_user_data
+#define libdecor_frame_set_visibility n_libdecor_frame_set_visibility
+#define libdecor_frame_is_visible n_libdecor_frame_is_visible
+#define libdecor_frame_set_parent n_libdecor_frame_set_parent
+#define libdecor_frame_set_title n_libdecor_frame_set_title
+#define libdecor_frame_get_title n_libdecor_frame_get_title
+#define libdecor_frame_set_app_id n_libdecor_frame_set_app_id
+#define libdecor_frame_set_capabilities n_libdecor_frame_set_capabilities
+#define libdecor_frame_unset_capabilities n_libdecor_frame_unset_capabilitiesf
+#define libdecor_frame_has_capability n_libdecor_frame_has_capability
+#define libdecor_frame_show_window_menu n_libdecor_frame_show_window_menu
+#define libdecor_frame_popup_grab n_libdecor_frame_popup_grab
+#define libdecor_frame_popup_ungrab n_libdecor_frame_popup_ungrab
+#define libdecor_frame_translate_coordinate n_libdecor_frame_translate_coordinate
+#define libdecor_frame_set_min_content_size n_libdecor_frame_set_min_content_size
+#define libdecor_frame_set_max_content_size n_libdecor_frame_set_max_content_size
+#define libdecor_frame_get_min_content_size n_libdecor_frame_get_min_content_size
+#define libdecor_frame_get_max_content_size n_libdecor_frame_get_max_content_size
+#define libdecor_frame_resize n_libdecor_frame_resize
+#define libdecor_frame_move n_libdecor_frame_move
+#define libdecor_frame_commit n_libdecor_frame_commit
+#define libdecor_frame_set_minimized n_libdecor_frame_set_minimized
+#define libdecor_frame_set_maximized n_libdecor_frame_set_maximized
+#define libdecor_frame_unset_maximized n_libdecor_frame_unset_maximized
+#define libdecor_frame_set_fullscreen n_libdecor_frame_set_fullscreen
+#define libdecor_frame_unset_fullscreen n_libdecor_frame_unset_fullscreen
+#define libdecor_frame_is_floating n_libdecor_frame_is_floating
+#define libdecor_frame_close n_libdecor_frame_close
+#define libdecor_frame_map n_libdecor_frame_map
+#define libdecor_frame_get_xdg_surface n_libdecor_frame_get_xdg_surface
+#define libdecor_frame_get_xdg_toplevel n_libdecor_frame_get_xdg_toplevel
+#define libdecor_frame_get_wm_capabilities n_libdecor_frame_get_wm_capabilities
+#define libdecor_state_new n_libdecor_state_new
+#define libdecor_state_free n_libdecor_state_free
+#define libdecor_configuration_get_content_size n_libdecor_configuration_get_content_size
+#define libdecor_configuration_get_window_state n_libdecor_configuration_get_window_state
+
+// add "n_" prefix to libdecor-plugin.h symbols
+#define libdecor_frame_get_wl_surface n_libdecor_frame_get_wl_surface
+#define libdecor_frame_get_content_width n_libdecor_frame_get_content_width
+#define libdecor_frame_get_content_height n_libdecor_frame_get_content_height
+#define libdecor_frame_get_window_state n_libdecor_frame_get_window_state
+#define libdecor_frame_get_capabilities n_libdecor_frame_get_capabilities
+#define libdecor_frame_dismiss_popup n_libdecor_frame_dismiss_popup
+#define libdecor_frame_toplevel_commit n_libdecor_frame_toplevel_commit
+#define libdecor_get_wl_display n_libdecor_get_wl_display
+#define libdecor_notify_plugin_ready n_libdecor_notify_plugin_ready
+#define libdecor_notify_plugin_error n_libdecor_notify_plugin_error
+#define libdecor_state_get_content_width n_libdecor_state_get_content_width
+#define libdecor_state_get_content_height n_libdecor_state_get_content_height
+#define libdecor_state_get_window_state n_libdecor_state_get_window_state
+#define libdecor_plugin_init n_libdecor_plugin_init
+#define libdecor_plugin_release n_libdecor_plugin_release
+
+#endif // ! USE_SYSTEM_LIBDECOR
+
+#include "../src/libdecor.h"
+
+#endif // ! NTK_LIBDECOR_H

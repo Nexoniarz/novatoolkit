@@ -1,0 +1,11 @@
+# Everything generated goes into build/ (./ntk clean deletes it)
+/build/
+
+# Nix
+result
+result-*
+
+# Editors / tools
+__pycache__/
+.cache/
+compile_commands.json
