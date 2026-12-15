@@ -30,7 +30,8 @@ novatoolkit/
 ├── third_party/          bundled libraries, used when the system has none
 │   ├── jpeg/ png/ zlib/    image formats (symbols prefixed ntk_ to avoid clashes)
 │   ├── nanosvg/            SVG images
-│   └── libdecor/           Wayland window decorations
+│   ├── libdecor/           Wayland window decorations
+│   └── fonts/mona-sans/    Icyus's font (SIL OFL)
 │
 ├── cmake/                build system modules and config templates
 ├── docs/                 documentation (you are here)
@@ -39,6 +40,7 @@ novatoolkit/
 └── scripts/
     ├── ntk.py              implementation of ./ntk
     ├── import-fltk.py      how NTK was created from FLTK (historic record)
+    ├── icyus-sync.py       regenerate NTK's Icyus tokens from the Icyus repo
     └── dev/                small developer utilities
 ```
 

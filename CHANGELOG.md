@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2: Modern look (in progress)
+
+**NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**
+
+- New default scheme `"icyus"`. `Ntk::scheme("none")` or `NTK_SCHEME=none`
+  still gives the classic look; `gtk+`, `gleam`, `oxy`, `plastic` still work.
+- New class `N_Icyus`: accent colour, colour mode, every colour role, text
+  styles, state layers. Env vars `NTK_ICYUS_ACCENT`, `NTK_ICYUS_MODE`,
+  `NTK_ICYUS_TURN`.
+- Colour maths ported from Icyus; all 210 palette colours match Icyus 3.0.0.
+- Generated from Icyus: `include/NTK/icyus_tokens.H`, `src/icyus_recipe.h`
+  (`scripts/icyus-sync.py`).
+- Mona Sans font bundled (SIL OFL) and installed to `share/ntk/fonts`.
+- Check boxes, radio buttons, switches and sliders drawn the Icyus way;
+  buttons show hover and press layers; focus ring uses the signal colour.
+- New example: `icyus-gallery`.
+- Verified on X11 and Wayland.
+
 ## 0.1: Foundation (unreleased)
 
 **NTK is created as a hard fork of FLTK 1.4.5.**

@@ -26,9 +26,42 @@
 #include <NTK/N_Radio_Light_Button.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 void N_Light_Button::draw() {
   if (box()) draw_box(this==Ntk::pushed() ? n_down(box()) : box(), color());
+
+  if (Ntk::is_scheme("icyus")) {
+    // Icyus: check box, radio button, or - for a light button - a switch.
+    int W = labelsize() + 4;        // 18 at the default label size, as in Icyus
+    if (W > 24) W = 24;
+    if (W > h() - 4) W = h() - 4;
+    int bx = Ntk::box_dx(box());
+    int dx = bx + 3;
+    int on = value() != 0, act = active_r() != 0;
+    int cx = x() + dx, cy = y() + (h() - W) / 2, cw = W, ch = W;
+    double cr;                      // corner radius, for the focus ring
+    if (down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX) {
+      n_icyus_draw_radio(cx, cy, W, on, act);
+      cr = W / 2.0;
+    } else if (down_box()) {
+      n_icyus_draw_check(cx, cy, W, on, act);
+      cr = W * double(ICYUS_SHAPE_XS) / 18;
+    } else {
+      ch = W + 2;
+      if (ch > h() - 4) ch = h() - 4;
+      cy = y() + (h() - ch) / 2;
+      cw = n_icyus_switch_width(ch);
+      n_icyus_draw_switch(cx, cy, ch, on, act);
+      cr = ch / 2.0;
+    }
+    int lx = dx + cw + 8;
+    draw_label(x() + lx, y(), w() - lx - bx, h());
+    if (Ntk::focus() == this && Ntk::visible_focus() && visible_focus())
+      n_icyus_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Icyus::color(ICYUS_SIGNAL), 2);
+    return;
+  }
   N_Color col = value() ? (active_r() ? selection_color() :
                             n_inactive(selection_color())) : color();
 

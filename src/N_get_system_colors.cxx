@@ -27,6 +27,8 @@
 #include <NTK/n_utf8.h>
 #include <NTK/n_string_functions.h>
 #include "flstring.h"
+#include "n_icyus.h"
+#include <NTK/N_Icyus.H>
 #include <stdio.h>
 #include <stdlib.h>
 #include <NTK/N_Pixmap.H>
@@ -193,13 +195,20 @@ static N_Pixmap        tile(tile_xpm);
   \see Ntk::scheme() to get the name of the current scheme
   \see Ntk::is_scheme(const char*) to test if the specified scheme is set
 */
+// True once a scheme has been chosen, even "none": NTK then stops picking its
+// default (icyus) when the first window is shown.
+bool n_scheme_chosen = false;
+
 int Ntk::scheme(const char *s) {
+  n_scheme_chosen = true;
   if (!s) {
     s = screen_driver()->get_system_scheme();
   }
+  if (!s) s = "icyus";                 // NTK's own look is the default
 
   if (s) {
     if (!n_ascii_strcasecmp(s, "none") || !n_ascii_strcasecmp(s, "base") || !*s) s = NULL;
+    else if (!n_ascii_strcasecmp(s, "icyus")) s = n_strdup("icyus");
     else if (!n_ascii_strcasecmp(s, "gtk+")) s = n_strdup("gtk+");
     else if (!n_ascii_strcasecmp(s, "plastic")) s = n_strdup("plastic");
     else if (!n_ascii_strcasecmp(s, "gleam")) s = n_strdup("gleam");
@@ -235,7 +244,23 @@ int Ntk::scheme(const char *s) {
 int Ntk::reload_scheme() {
   N_Window *win;
 
-  if (scheme_ && !n_ascii_strcasecmp(scheme_, "plastic")) {
+  bool icyus = scheme_ && !n_ascii_strcasecmp(scheme_, "icyus");
+  if (!icyus) {                    // leaving icyus: put back colours and font
+    N_Icyus::restore();
+    n_icyus_unload_font();
+  }
+
+  if (icyus) {
+    // Icyus: flat surfaces from one accent colour, pills and soft corners.
+    if (scheme_bg_) {
+      delete scheme_bg_;
+      scheme_bg_ = (N_Image *)0;
+    }
+    N_Icyus::apply();
+    n_icyus_load_font();
+    n_icyus_install_boxtypes();
+    Ntk::scrollbar_size(14);
+  } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "plastic")) {
     // Update the tile image to match the background color...
     uchar r, g, b;
     int nr, ng, nb;

@@ -22,6 +22,7 @@
 
 #include <NTK/N_Radio_Button.H>
 #include <NTK/N_Toggle_Button.H>
+#include <NTK/N_Icyus.H>
 
 
 N_Widget_Tracker *N_Button::key_release_tracker = 0;
@@ -69,6 +70,14 @@ void N_Button::draw() {
   if (type() == NTK_HIDDEN_BUTTON) return;
   N_Color col = value() ? selection_color() : color();
   N_Boxtype bt = value() ? (down_box()?down_box():n_down(box())) : box();
+  if (Ntk::is_scheme("icyus") && active_r() && box()) {
+    // Icyus state layers: a little of the label colour over the button,
+    // 8% under the pointer, 12% while pressed.
+    if (value() && Ntk::pushed() == this)
+      col = N_Icyus::mix(color(), labelcolor(), ICYUS_STATE_PRESSED);
+    else if (Ntk::belowmouse() == this)
+      col = N_Icyus::mix(col, labelcolor(), ICYUS_STATE_HOVER);
+  }
   if (compact_ && parent()) {
     N_Widget *p = parent();
     int px, py, pw = p->w(), ph = p->h();
@@ -107,6 +116,7 @@ int N_Button::handle(int event) {
     case NTK_ENTER: /* FALLTHROUGH */
     case NTK_LEAVE:
       //  if ((value_?selection_color():color())==NTK_GRAY) redraw();
+      if (Ntk::is_scheme("icyus") && active_r() && box()) redraw(); // hover layer
       return 1;
     case NTK_PUSH:
       if (Ntk::visible_focus() && handle(NTK_FOCUS)) Ntk::focus(this);

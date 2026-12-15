@@ -2,6 +2,7 @@
 
 **Using NTK**
 - [Getting started](getting-started.md): build NTK and write the first app
+- [Icyus](icyus.md): NTK's look; accent colour, dark mode, colour roles
 - [Names](names.md): how NTK names things, and the FLTK → NTK name map
 - [Manual](manual/): full API manual (inherited from FLTK, see note below)
 

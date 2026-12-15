@@ -1,0 +1,30 @@
+//
+// The "icyus" scheme: internal drawing helpers shared by NTK widgets.
+//
+// Copyright 2026 by the NovaToolkit authors.
+//
+// This library is free software. Distribution and use rights are outlined in
+// the file "COPYING" which should have been included with this file.
+//
+
+#ifndef N_ICYUS_INTERNAL_H
+#define N_ICYUS_INTERNAL_H
+
+#include <NTK/Enumerations.H>
+
+void n_icyus_install_boxtypes();
+int  n_icyus_box_is_round(N_Boxtype b);   // a box type the icyus scheme draws with round corners
+void n_icyus_load_font();
+void n_icyus_unload_font();
+
+void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c);
+void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Color c, int width);
+void n_icyus_circle_fill(double cx, double cy, double r, N_Color c);
+
+void n_icyus_draw_check(int x, int y, int size, int on, int active);
+void n_icyus_draw_radio(int x, int y, int size, int on, int active);
+void n_icyus_draw_switch(int x, int y, int h, int on, int active);
+int  n_icyus_switch_width(int h);
+void n_icyus_draw_slider(int x, int y, int w, int h, double val, int horizontal, int active);
+
+#endif

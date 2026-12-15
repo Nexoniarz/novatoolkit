@@ -78,6 +78,13 @@ install(FILES
   DESTINATION ${NTK_CONFIG_PATH}
 )
 
+# The Icyus scheme's font (Mona Sans, SIL OFL) and its license
+install(FILES
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/OFL-MonaSans.txt
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
+)
+
 # Generate ntk-config
 
 set(prefix ${CMAKE_INSTALL_PREFIX})

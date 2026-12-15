@@ -20,6 +20,9 @@
 #include <NTK/n_draw.H>
 #include <math.h>
 #include "flstring.h"
+#include <NTK/N_Group.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 #define INITIALREPEAT .5
 #define REPEAT .05
@@ -105,6 +108,7 @@ int N_Scrollbar::handle(int event) {
   switch (event) {
   case NTK_ENTER:
   case NTK_LEAVE:
+    if (Ntk::is_scheme("icyus")) damage(NTK_DAMAGE_ALL);  // thumb darkens on hover
     return 1;
   case NTK_RELEASE:
       damage(NTK_DAMAGE_ALL);
@@ -195,7 +199,52 @@ int N_Scrollbar::handle(int event) {
   return 0;
 }
 
+// Icyus scrollbar: no box, a pill thumb, small arrows in the quiet text colour.
+// The thumb is placed exactly as N_Slider places it, so clicks still match.
+static void icyus_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, int H, double slider_size) {
+  N_Color bg = NTK_BACKGROUND_COLOR;
+  for (N_Widget *p = sb->parent(); p; p = p->parent())
+    if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+  n_rectf(sb->x(), sb->y(), sb->w(), sb->h(), bg);
+
+  int thick = horiz ? H : W;
+  N_Color fg = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+  N_Color thumb = N_Icyus::color(ICYUS_OUTLINE);
+  if (!sb->active_r()) { fg = n_inactive(fg); thumb = n_inactive(thumb); }
+  if (Ntk::belowmouse() == sb || Ntk::pushed() == sb) thumb = fg;
+
+  // arrows, when there is room for them (same rule as the classic scrollbar)
+  int len = horiz ? W : H;
+  if (len >= 3 * thick) {
+    N_Rect a1 = horiz ? N_Rect(X, Y, H, H) : N_Rect(X, Y, W, W);
+    N_Rect a2 = horiz ? N_Rect(X + W - H, Y, H, H) : N_Rect(X, Y + H - W, W, W);
+    a1.inset(thick / 4); a2.inset(thick / 4);
+    n_draw_arrow(a1, NTK_ARROW_SINGLE, horiz ? NTK_ORIENT_LEFT : NTK_ORIENT_UP, fg);
+    n_draw_arrow(a2, NTK_ARROW_SINGLE, horiz ? NTK_ORIENT_RIGHT : NTK_ORIENT_DOWN, fg);
+    if (horiz) { X += H; W -= 2 * H; } else { Y += W; H -= 2 * W; }
+    len -= 2 * thick;
+  }
+
+  double val = 0.5;
+  if (sb->minimum() != sb->maximum()) {
+    val = (sb->value() - sb->minimum()) / (sb->maximum() - sb->minimum());
+    if (val > 1) val = 1; else if (val < 0) val = 0;
+  }
+  int S = int(slider_size * len + .5);
+  int T = thick / 2 + 1;
+  if (S < T) S = T;
+  int pos = int(val * (len - S) + .5);
+  int in = thick >= 12 ? 3 : 2;           // thumb inset from the track edges
+  if (horiz) n_icyus_rrect_fill(X + pos, Y + in, S, H - 2 * in, (H - 2 * in) / 2.0, thumb);
+  else       n_icyus_rrect_fill(X + in, Y + pos, W - 2 * in, S, (W - 2 * in) / 2.0, thumb);
+}
+
 void N_Scrollbar::draw() {
+  if (Ntk::is_scheme("icyus")) {
+    icyus_scrollbar(this, horizontal(), x(), y(), w(), h(), slider_size());
+    if (Ntk::focus() == this) draw_focus();
+    return;
+  }
   if (damage() & NTK_DAMAGE_ALL) draw_box();
   int X = x() + Ntk::box_dx(box());
   int Y = y() + Ntk::box_dy(box());

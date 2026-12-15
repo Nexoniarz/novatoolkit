@@ -69,6 +69,7 @@ set(SIMPLE_SOURCES
   tree-of-tables
   tree-simple
   welcome
+  icyus-gallery
   wizard-simple
 )
 

@@ -57,3 +57,19 @@ own code, and generated files all go to `build/`.
 They are milestones 0.2 and 0.3 of the [roadmap](roadmap.md), before new
 widgets: a toolkit that looks dated or can't be used with a screen reader
 is not finished.
+
+## NTK's look is Icyus
+NTK's default look is [Icyus](https://github.com/Nexoniarz/Icyus), the
+project owner's own design system, not a new style made up for NTK. Icyus
+already has a tested colour system (one accent, OKLCH tonal palettes, light,
+dark, contrast and black modes, contrast checks) and clear rules for shape,
+motion and type. NTK apps and Icyus web pages then look like one family.
+
+- **Icyus is the source of truth.** Its tokens are read by
+  `scripts/icyus-sync.py` into generated files; they are never edited by hand.
+  The colour maths in `src/N_Icyus.cxx` is a direct port of Icyus's and must
+  give the same colours (checked: all 210 palette colours match).
+- **Classic schemes stay.** `none`, `gtk+`, `gleam`, `oxy`, `plastic` still work.
+- **Licences.** Icyus is Apache-2.0 and belongs to the NTK project owner, who
+  chose to use it here. Mona Sans is SIL OFL 1.1 and ships unchanged with its
+  licence in `third_party/fonts/mona-sans/`.

@@ -31,6 +31,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include "flstring.h"
+#include "n_icyus.h"
 
 #if defined(DEBUG) || defined(DEBUG_WATCH)
 #  include <stdio.h>
@@ -1666,6 +1667,16 @@ void Ntk::paste(N_Widget &receiver, int clipboard, const char *type)
 ////////////////////////////////////////////////////////////////
 
 void N_Widget::redraw() {
+  // Icyus boxes have round corners, and what shows past them belongs to the
+  // parent: let the window redraw the whole area, or old pixels would stay
+  // in the corners when a box changes shape (a pressed button).
+  if (type() < NTK_WINDOW && n_icyus_box_is_round(box()) && Ntk::is_scheme("icyus")) {
+    N_Window *win = window();
+    if (win && win->shown()) {
+      win->damage(NTK_DAMAGE_ALL, x(), y(), w(), h());
+      return;
+    }
+  }
   damage(NTK_DAMAGE_ALL);
 }
 

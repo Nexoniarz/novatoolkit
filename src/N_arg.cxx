@@ -323,7 +323,9 @@ void N_Window::show(int argc, char **argv) {
 
   if (!beenhere) {
     beenhere = 1;
-    Ntk::scheme(Ntk::scheme()); // opens display!  May call Ntk::fatal()
+    // keep a scheme chosen earlier, even "none" (null); else use the default
+    extern bool n_scheme_chosen;
+    Ntk::scheme(Ntk::scheme() ? Ntk::scheme() : (n_scheme_chosen ? "none" : NULL)); // opens display!  May call Ntk::fatal()
   }
 
   // Show the window AFTER we have set the colors and scheme.

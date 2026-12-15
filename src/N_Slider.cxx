@@ -24,6 +24,8 @@
 #include <NTK/n_draw.H>
 #include <math.h>
 #include "flstring.h"
+#include <NTK/N_Group.H>
+#include "n_icyus.h"
 
 
 void N_Slider::_Fl_Slider() {
@@ -144,6 +146,27 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     hsl = S;
     xsl = X;
     wsl = W;
+  }
+
+  if (Ntk::is_scheme("icyus") && type() != NTK_HOR_FILL_SLIDER && type() != NTK_VERT_FILL_SLIDER) {
+    // Icyus slider: accent track up to a thin handle, quiet track after it.
+    // no box: the slider sits right on its parent, so clear with its colour
+    N_Color bg = NTK_BACKGROUND_COLOR;
+    for (N_Widget *p = parent(); p; p = p->parent())
+      if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+    n_rectf(x(), y(), w(), h(), bg);
+    double v = val;
+    if (horizontal()) {
+      if (minimum() > maximum()) v = 1 - v;
+      n_icyus_draw_slider(X, Y, W, H, v, 1, active_r());
+    } else {
+      // NTK's vertical sliders put the minimum at the top
+      if (minimum() > maximum()) v = 1 - v;
+      n_icyus_draw_slider(X, Y, W, H, v, 0, active_r());
+    }
+    draw_label(X, Y, W, H);
+    if (Ntk::focus() == this) draw_focus();
+    return;
   }
 
   draw_bg(X, Y, W, H);

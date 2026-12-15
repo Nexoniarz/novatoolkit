@@ -1,0 +1,345 @@
+//
+// N_Icyus: NTK's design system - colour engine and state.
+//
+// Copyright 2026 by the NovaToolkit authors.
+//
+// This library is free software. Distribution and use rights are outlined in
+// the file "COPYING" which should have been included with this file.
+//
+// The colour maths is a direct port of Icyus's own (tools/build.py and the
+// functions in dist/icyus.lua), so NTK and the Icyus CSS give the same colours.
+// The data comes from Icyus's tokens via scripts/icyus-sync.py.
+//
+
+#include <NTK/N_Icyus.H>
+#include <NTK/Ntk.H>
+#include <NTK/N_Window.H>
+#include <NTK/n_utf8.h>
+#include "icyus_recipe.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+// ------------------------------------------------------------------ state
+
+static bool   state_ready = false;
+static double acc_l, acc_c, acc_h;             // the accent, OKLCH
+static unsigned acc_rgb = 0;                   // the accent as set (0 = Icyus default)
+static Icyus_Mode cur_mode = ICYUS_LIGHT;
+static double cur_turn = icyus_default_turn;
+static unsigned roles[ICYUS_ROLE_COUNT];       // 0xRRGGBB, for the current state
+static bool roles_ready = false;
+
+static void parse_env();
+
+static void ensure_state() {
+  if (state_ready) return;
+  state_ready = true;
+  acc_l = icyus_default_accent[0];
+  acc_c = icyus_default_accent[1];
+  acc_h = icyus_default_accent[2];
+  parse_env();
+}
+
+// ------------------------------------------------------------------ colour maths
+
+static const double PI = 3.14159265358979323846;
+
+// OKLab lightness for a tone: the tone read as CIE L*.
+static double tone_lightness(double t) {
+  double y = t > 8 ? pow((t + 16) / 116, 3) : t / 903.3;
+  return cbrt(y);
+}
+
+static double gamma_encode(double v) {
+  if (fabs(v) <= 0.0031308) return 12.92 * v;
+  double s = v < 0 ? -1 : 1;
+  return s * (1.055 * pow(fabs(v), 1 / 2.4) - 0.055);
+}
+
+static void oklch_to_srgb(double l, double c, double h, double rgb[3]) {
+  double a = c * cos(h * PI / 180), b = c * sin(h * PI / 180);
+  double L = pow(l + 0.3963377774 * a + 0.2158037573 * b, 3);
+  double M = pow(l - 0.1055613458 * a - 0.0638541728 * b, 3);
+  double S = pow(l - 0.0894841775 * a - 1.2914855480 * b, 3);
+  rgb[0] = gamma_encode( 4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S);
+  rgb[1] = gamma_encode(-1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S);
+  rgb[2] = gamma_encode(-0.0041960863 * L - 0.7034186147 * M + 1.7076147010 * S);
+}
+
+static bool in_gamut(const double rgb[3]) {
+  const double e = 1e-4;
+  for (int i = 0; i < 3; i++) if (rgb[i] < -e || rgb[i] > 1 + e) return false;
+  return true;
+}
+
+static int to_byte(double v) {
+  if (v < 0) v = 0;
+  if (v > 1) v = 1;
+  return (int)floor(v * 255 + 0.5);
+}
+
+unsigned N_Icyus::tone(double t, double chroma, double hue) {
+  if (t <= 0) return 0x000000;
+  if (t >= 100) return 0xffffff;
+  double l = tone_lightness(t), rgb[3];
+  oklch_to_srgb(l, chroma, hue, rgb);
+  if (!in_gamut(rgb)) {                 // lower the chroma until it fits sRGB
+    double lo = 0, hi = chroma;
+    for (int i = 0; i < 40; i++) {
+      double mid = (lo + hi) / 2;
+      oklch_to_srgb(l, mid, hue, rgb);
+      if (in_gamut(rgb)) lo = mid; else hi = mid;
+    }
+    oklch_to_srgb(l, lo, hue, rgb);
+  }
+  return (to_byte(rgb[0]) << 16) | (to_byte(rgb[1]) << 8) | to_byte(rgb[2]);
+}
+
+void N_Icyus::lch(unsigned rgb, double &l, double &c, double &h) {
+  struct F { static double lin(double v) {
+    v /= 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); } };
+  double R = F::lin((rgb >> 16) & 255), G = F::lin((rgb >> 8) & 255), B = F::lin(rgb & 255);
+  double ll = cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  double mm = cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  double ss = cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  double a = 1.9779984951 * ll - 2.4285922050 * mm + 0.4505937099 * ss;
+  double b = 0.0259040371 * ll + 0.7827717662 * mm - 0.8086757660 * ss;
+  l = 0.2104542553 * ll + 0.7936177850 * mm - 0.0040720468 * ss;
+  c = sqrt(a * a + b * b);
+  h = fmod(atan2(b, a) * 180 / PI + 360, 360);
+}
+
+static int tone_index(int t) {
+  for (int i = 0; i < ICYUS_TONE_COUNT; i++) if (icyus_tones[i] == t) return i;
+  return -1;
+}
+
+// The colour of one palette at one tone, for an accent (OKLCH c and h) and turn.
+static unsigned palette_tone(int pal, int t, double ac, double ah, double turn) {
+  const Icyus_Seed &s = icyus_seeds[pal];
+  double c, h;
+  if (s.fixed) {
+    c = s.c; h = s.h;
+  } else {
+    h = fmod(ah + (s.turn ? turn : s.hue) + 360, 360);
+    c = ac * s.chroma;
+  }
+  int ti = tone_index(t);
+  double cap = ti >= 0 ? icyus_chroma_cap[ti] : 0.16;
+  // at most its max and what the tone can hold, then at least its min
+  if (c > s.chroma_max) c = s.chroma_max;
+  if (c > cap) c = cap;
+  if (c < s.chroma_min) c = s.chroma_min;
+  return N_Icyus::tone(t, c, h);
+}
+
+static void compute_roles(double ac, double ah, Icyus_Mode m, double turn, unsigned out[]) {
+  if (m < 0 || m >= ICYUS_MODE_COUNT) m = ICYUS_LIGHT;
+  for (int r = 0; r < ICYUS_ROLE_COUNT; r++) {
+    const Icyus_Ref &ref = icyus_recipe[m][r];
+    out[r] = palette_tone(ref.palette, ref.tone, ac, ah, turn);
+  }
+}
+
+void N_Icyus::roles_for(unsigned accent_rgb, Icyus_Mode m, double turn, unsigned out[]) {
+  double l, c, h;
+  lch(accent_rgb, l, c, h);
+  compute_roles(c, h, m, turn, out);
+}
+
+static void update_roles() {
+  ensure_state();
+  compute_roles(acc_c, acc_h, cur_mode, cur_turn, roles);
+  roles_ready = true;
+}
+
+// ------------------------------------------------------------------ state API
+
+static void changed() {
+  update_roles();
+  if (Ntk::is_scheme("icyus")) N_Icyus::apply();
+}
+
+void N_Icyus::accent(unsigned rgb) {
+  ensure_state();
+  acc_rgb = rgb & 0xffffff;
+  lch(acc_rgb, acc_l, acc_c, acc_h);
+  changed();
+}
+
+unsigned N_Icyus::accent() {
+  ensure_state();
+  if (acc_rgb) return acc_rgb;
+  double rgb[3];
+  oklch_to_srgb(acc_l, acc_c, acc_h, rgb);
+  return (to_byte(rgb[0]) << 16) | (to_byte(rgb[1]) << 8) | to_byte(rgb[2]);
+}
+
+void N_Icyus::mode(Icyus_Mode m) {
+  ensure_state();
+  cur_mode = (m >= 0 && m < ICYUS_MODE_COUNT) ? m : ICYUS_LIGHT;
+  changed();
+}
+
+Icyus_Mode N_Icyus::mode() { ensure_state(); return cur_mode; }
+
+bool N_Icyus::is_dark() {
+  Icyus_Mode m = mode();
+  return m == ICYUS_DARK || m == ICYUS_DARK_CONTRAST || m == ICYUS_DARK_BLACK || m == ICYUS_DARK_CONTRAST_BLACK;
+}
+
+void N_Icyus::turn(double degrees) { ensure_state(); cur_turn = degrees; changed(); }
+double N_Icyus::turn() { ensure_state(); return cur_turn; }
+
+N_Color N_Icyus::color(Icyus_Role role) {
+  if (!roles_ready) update_roles();
+  if (role < 0 || role >= ICYUS_ROLE_COUNT) return NTK_BLACK;
+  unsigned v = roles[role];
+  return n_rgb_color((uchar)(v >> 16), (uchar)(v >> 8), (uchar)v);
+}
+
+const Icyus_Type_Style &N_Icyus::type(Icyus_Type t) {
+  static const Icyus_Type_Style styles[] = ICYUS_TYPE_STYLES;
+  if (t < 0 || t >= ICYUS_TYPE_COUNT) t = ICYUS_TYPE_BODY_MD;
+  return styles[t];
+}
+
+N_Color N_Icyus::mix(N_Color under, N_Color over, float amount) {
+  return n_color_average(over, under, amount);
+}
+
+// ------------------------------------------------------------------ environment
+
+static void parse_env() {
+  const char *s = n_getenv("NTK_ICYUS_ACCENT");
+  if (s && *s) {
+    if (*s == '#') s++;
+    char *end = 0;
+    unsigned long v = strtoul(s, &end, 16);
+    if (end && end != s && *end == 0) {
+      acc_rgb = (unsigned)v & 0xffffff;
+      N_Icyus::lch(acc_rgb, acc_l, acc_c, acc_h);
+    }
+  }
+  s = n_getenv("NTK_ICYUS_MODE");
+  if (s && *s) {
+    static const char *names[] = { "light", "dark", "light-contrast", "dark-contrast",
+                                   "dark-black", "dark-contrast-black" };
+    for (int i = 0; i < ICYUS_MODE_COUNT; i++)
+      if (!strcmp(s, names[i])) cur_mode = (Icyus_Mode)i;
+  }
+  s = n_getenv("NTK_ICYUS_TURN");
+  if (s && *s) cur_turn = atof(s);
+}
+
+// ------------------------------------------------------------------ colour map
+
+static bool saved = false;
+static unsigned saved_map[4];
+static const N_Color mapped[4] = { NTK_BACKGROUND_COLOR, NTK_BACKGROUND2_COLOR,
+                                   NTK_FOREGROUND_COLOR, NTK_SELECTION_COLOR };
+
+static void set_rgb_bg(void (*f)(uchar, uchar, uchar), unsigned v) {
+  f((uchar)(v >> 16), (uchar)(v >> 8), (uchar)v);
+}
+
+void N_Icyus::apply() {
+  if (!roles_ready) update_roles();
+  if (!saved) {
+    for (int i = 0; i < 4; i++) saved_map[i] = Ntk::get_color(mapped[i]);
+    saved = true;
+  }
+  // Window and button background, text and field colours. Ntk::background()
+  // also rebuilds the grey ramp that classic box types shade with.
+  set_rgb_bg(Ntk::background,  roles[ICYUS_SURFACE]);
+  set_rgb_bg(Ntk::background2, roles[ICYUS_SURFACE_CONTAINER_HIGHEST]);
+  set_rgb_bg(Ntk::foreground,  roles[ICYUS_ON_SURFACE]);
+  unsigned p = roles[ICYUS_PRIMARY];
+  Ntk::set_color(NTK_SELECTION_COLOR, (uchar)(p >> 16), (uchar)(p >> 8), (uchar)p);
+  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+}
+
+void N_Icyus::restore() {
+  if (!saved) return;
+  for (int i = 0; i < 4; i++) Ntk::set_color(mapped[i], saved_map[i]);
+  // put the grey ramp back too
+  unsigned bg = saved_map[0];
+  Ntk::background((uchar)(bg >> 24), (uchar)(bg >> 16), (uchar)(bg >> 8));
+  saved = false;
+}
+
+// ------------------------------------------------------------------ font
+// Icyus's interface font is Mona Sans (SIL OFL). Where NTK draws text with
+// Pango (Linux, BSD), it is loaded from NTK's data folder for this process
+// only; nothing is installed on the system. Elsewhere the system font stays.
+
+#include <config.h>
+#include "n_icyus.h"
+#include "flstring.h"
+#include <stdio.h>
+
+#if NTK_ICYUS_FONTCONFIG
+#  include <fontconfig/fontconfig.h>
+#  include <fontconfig/fcfreetype.h>
+#  include <pango/pangocairo.h>
+#  include <pango/pangofc-fontmap.h>
+#  include <sys/stat.h>
+#endif
+
+static const char *saved_fonts[4];
+static bool font_on = false;
+static char family[128];             // the font's family name, read from the file
+
+void n_icyus_load_font() {
+  if (font_on) return;
+#if NTK_ICYUS_FONTCONFIG
+  static int loaded = -1;            // -1 not tried, 0 not found, 1 loaded
+  if (loaded < 0) {
+    loaded = 0;
+    const char *places[] = {
+      n_getenv("NTK_ICYUS_FONT"),
+#  ifdef NTK_ICYUS_FONT_INSTALLED
+      NTK_ICYUS_FONT_INSTALLED,
+#  endif
+#  ifdef NTK_ICYUS_FONT_SOURCE
+      NTK_ICYUS_FONT_SOURCE,
+#  endif
+    };
+    PangoFontMap *fm = pango_cairo_font_map_get_default();
+    FcConfig *cfg = PANGO_IS_FC_FONT_MAP(fm) ? pango_fc_font_map_get_config(PANGO_FC_FONT_MAP(fm)) : NULL;
+    if (!cfg) cfg = FcConfigGetCurrent();
+    for (unsigned i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
+      struct stat st;
+      if (!places[i] || !*places[i] || stat(places[i], &st) != 0) continue;
+      if (!FcConfigAppFontAddFile(cfg, (const FcChar8 *)places[i])) continue;
+      int count = 0;
+      FcPattern *pat = FcFreeTypeQuery((const FcChar8 *)places[i], 0, NULL, &count);
+      FcChar8 *fam = NULL;
+      if (pat && FcPatternGetString(pat, FC_FAMILY, 0, &fam) == FcResultMatch && fam) {
+        strlcpy(family, (const char *)fam, sizeof(family));
+        loaded = 1;
+      }
+      if (pat) FcPatternDestroy(pat);
+      if (loaded) break;
+    }
+    if (loaded && PANGO_IS_FC_FONT_MAP(fm)) pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(fm));
+  }
+  if (!loaded) return;
+  static char names[4][160];
+  static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
+  for (int i = 0; i < 4; i++) {
+    snprintf(names[i], sizeof(names[i]), "%s%s", family, styles[i]);
+    saved_fonts[i] = Ntk::get_font((N_Font)(NTK_HELVETICA + i));
+    Ntk::set_font((N_Font)(NTK_HELVETICA + i), names[i]);
+  }
+  font_on = true;
+#endif
+}
+
+void n_icyus_unload_font() {
+  if (!font_on) return;
+  for (int i = 0; i < 4; i++) Ntk::set_font((N_Font)(NTK_HELVETICA + i), saved_fonts[i]);
+  font_on = false;
+}

@@ -7,9 +7,14 @@ It draws its own widgets, has almost no dependencies, and runs natively on
 NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
 developed as its own toolkit: own names, own layout, own direction.
 
-> **Status: 0.1, foundation.** NTK builds and runs. Its look is still the
-> inherited one; modernization and accessibility are the next milestones.
+> **Status: 0.2 in progress.** NTK builds and runs on X11 and Wayland, and
+> draws with its own look, [Icyus](docs/icyus.md). Accessibility is next.
 > See the [roadmap](docs/roadmap.md).
+
+<p>
+  <img src="docs/images/icyus-light.png" width="45%" alt="NTK widgets in the Icyus light mode">
+  <img src="docs/images/icyus-dark-teal.png" width="45%" alt="NTK widgets in the Icyus dark mode with a teal accent">
+</p>
 
 ```cpp
 #include <NTK/Ntk.H>
@@ -80,6 +85,7 @@ More: [Project layout](docs/project-layout.md).
 | | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Build NTK and write the first app |
+| [Icyus](docs/icyus.md) | NTK's look: accent colour, dark mode, colour roles |
 | [Names](docs/names.md) | How NTK names things, and the FLTK → NTK name map |
 | [Project layout](docs/project-layout.md) | What lives where |
 | [Working on NTK](docs/working-on-ntk.md) | Building, debugging, testing on X11 and Wayland |

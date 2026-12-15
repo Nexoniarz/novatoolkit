@@ -163,6 +163,8 @@ set(CPPFILES
   n_file_dir.cxx
   n_font.cxx
   n_gleam.cxx
+  n_icyus.cxx
+  N_Icyus.cxx
   n_gtk.cxx
   n_labeltype.cxx
   n_open_uri.cxx
@@ -719,7 +721,18 @@ if(HAVE_XRENDER)
   list(APPEND OPTIONAL_LIBS ${X11_Xrender_LIB})
 endif(HAVE_XRENDER)
 
+# Icyus scheme: where to find its font (Mona Sans), installed or in the source tree
+set_source_files_properties(N_Icyus.cxx PROPERTIES COMPILE_DEFINITIONS
+  "NTK_ICYUS_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/MonaSans.ttf\";NTK_ICYUS_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf\"")
+
 if(USE_PANGO)
+  # The Icyus scheme loads its font through fontconfig and Pango's fontconfig map
+  pkg_check_modules(PANGOFT2 IMPORTED_TARGET pangoft2)
+  if(PANGOFT2_FOUND AND LIB_fontconfig)
+    set_property(SOURCE N_Icyus.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_FONTCONFIG=1)
+    append_optional_libs(PkgConfig::PANGOFT2)
+    list(APPEND OPTIONAL_LIBS ${LIB_fontconfig})
+  endif()
   list(APPEND OPTIONAL_LIBS ${HAVE_LIB_PANGO})
   append_optional_libs(PkgConfig::PANGOCAIRO)
   list(APPEND OPTIONAL_LIBS ${HAVE_LIB_GOBJECT})
