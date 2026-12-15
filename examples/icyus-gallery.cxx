@@ -28,19 +28,6 @@
 #include <NTK/N_Icyus.H>
 
 static N_Window *win;
-static N_Button *ok;
-static N_Toggle_Button *tg;
-static N_Progress *pr;
-
-// Colours taken from Icyus roles must be read again when the accent or mode changes.
-static void recolor() {
-  ok->color(N_Icyus::color(ICYUS_PRIMARY));
-  ok->labelcolor(N_Icyus::color(ICYUS_ON_PRIMARY));
-  tg->selection_color(N_Icyus::color(ICYUS_SECONDARY_CONTAINER));
-  pr->color(N_Icyus::color(ICYUS_SECONDARY_CONTAINER));
-  pr->selection_color(N_Icyus::color(ICYUS_PRIMARY));
-  win->redraw();
-}
 
 static N_Box *heading(int x, int y, const char *text) {
   N_Box *b = new N_Box(x, y, 300, 24, text);
@@ -54,12 +41,10 @@ static void mode_cb(N_Widget *w, void *) {
   static const Icyus_Mode modes[] = { ICYUS_LIGHT, ICYUS_DARK, ICYUS_LIGHT_CONTRAST,
                                       ICYUS_DARK_CONTRAST, ICYUS_DARK_BLACK };
   N_Icyus::mode(modes[((N_Choice *)w)->value()]);
-  recolor();
 }
 
 static void accent_cb(N_Widget *, void *rgb) {
   N_Icyus::accent((unsigned)(unsigned long)rgb);
-  recolor();
 }
 
 static void slider_cb(N_Widget *w, void *progress) {
@@ -83,8 +68,10 @@ int main(int argc, char **argv) {
   // Buttons
   heading(24, 70, "Buttons");
   new N_Button(24, 100, 110, 36, "Button");
-  ok = new N_Return_Button(144, 100, 110, 36, "Save");
-  tg = new N_Toggle_Button(264, 100, 110, 36, "Toggle");
+  N_Return_Button *ok = new N_Return_Button(144, 100, 110, 36, "Save");
+  N_Icyus::style(ok, ICYUS_STYLE_PRIMARY);      // the one main action
+  N_Toggle_Button *tg = new N_Toggle_Button(264, 100, 110, 36, "Toggle");
+  N_Icyus::style(tg, ICYUS_STYLE_OUTLINED);
   N_Button *off = new N_Button(384, 100, 110, 36, "Disabled");
   off->deactivate();
 
@@ -127,7 +114,7 @@ int main(int argc, char **argv) {
   // Slider and progress
   N_Hor_Slider *sl = new N_Hor_Slider(24, 420, 300, 36);
   sl->value(0.6);
-  pr = new N_Progress(24, 466, 300, 12);
+  N_Progress *pr = new N_Progress(24, 466, 300, 12);
   pr->minimum(0); pr->maximum(1); pr->value(0.6f);
   sl->callback(slider_cb, pr);
 
@@ -138,7 +125,6 @@ int main(int argc, char **argv) {
   list->value(1);
 
   win->end();
-  recolor();
   win->show(argc, argv);
   return Ntk::run();
 }

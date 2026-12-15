@@ -27,6 +27,9 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Progress.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Group.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 
 //
@@ -55,6 +58,27 @@ void N_Progress::draw()
 
   tx = x() + bx;
   tw = w() - bw;
+
+  if (N_Icyus::active()) {
+    // Icyus: a quiet pill track with the accent pill growing over it
+    double f = maximum_ > minimum_ ? (value_ - minimum_) / (maximum_ - minimum_) : 0;
+    if (f < 0) f = 0; if (f > 1) f = 1;
+    N_Color track = color() == NTK_BACKGROUND2_COLOR ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : color();
+    N_Color fill  = selection_color() == NTK_YELLOW ? N_Icyus::color(ICYUS_PRIMARY) : selection_color();
+    if (!active_r()) { track = n_inactive(track); fill = n_inactive(fill); }
+    N_Color bg = NTK_BACKGROUND_COLOR;
+    for (N_Widget *p = parent(); p; p = p->parent())
+      if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+    n_rectf(x(), y(), w(), h(), bg);
+    int th = h() > 16 && label() ? 16 : h();     // with a label the bar stays thin
+    if (th > 16) th = 16;
+    int ty = y() + (h() - th) / 2;
+    n_icyus_rrect_fill(x(), ty, w(), th, th / 2.0, track);
+    int pw = (int)(w() * f + .5);
+    if (pw > 0) n_icyus_rrect_fill(x(), ty, pw < th ? th : pw, th, th / 2.0, fill);
+    draw_label();
+    return;
+  }
 
   // Draw the progress bar...
   if (maximum_ > minimum_)

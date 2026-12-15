@@ -14,8 +14,10 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/Ntk.H>
 #include <NTK/N_Window.H>
+#include <NTK/N_Tooltip.H>
 #include <NTK/n_utf8.h>
 #include "icyus_recipe.h"
+#include "n_icyus.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -193,13 +195,6 @@ bool N_Icyus::is_dark() {
 void N_Icyus::turn(double degrees) { ensure_state(); cur_turn = degrees; changed(); }
 double N_Icyus::turn() { ensure_state(); return cur_turn; }
 
-N_Color N_Icyus::color(Icyus_Role role) {
-  if (!roles_ready) update_roles();
-  if (role < 0 || role >= ICYUS_ROLE_COUNT) return NTK_BLACK;
-  unsigned v = roles[role];
-  return n_rgb_color((uchar)(v >> 16), (uchar)(v >> 8), (uchar)v);
-}
-
 const Icyus_Type_Style &N_Icyus::type(Icyus_Type t) {
   static const Icyus_Type_Style styles[] = ICYUS_TYPE_STYLES;
   if (t < 0 || t >= ICYUS_TYPE_COUNT) t = ICYUS_TYPE_BODY_MD;
@@ -235,11 +230,60 @@ static void parse_env() {
 }
 
 // ------------------------------------------------------------------ colour map
+// While the icyus scheme is on, the most used roles live in NTK's colour
+// map: NTK's own background/field/text/selection entries, and the 16 entries
+// from NTK_FREE_COLOR. N_Icyus::color() then returns those entries, so a
+// widget given a role's colour follows accent and mode changes by itself.
+
+static const struct { N_Color index; Icyus_Role role; } live[] = {
+  { NTK_BACKGROUND_COLOR,  ICYUS_SURFACE },
+  { NTK_BACKGROUND2_COLOR, ICYUS_SURFACE_CONTAINER_HIGHEST },
+  { NTK_FOREGROUND_COLOR,  ICYUS_ON_SURFACE },
+  { NTK_SELECTION_COLOR,   ICYUS_PRIMARY_CONTAINER },  // selected text, list rows
+  { NTK_FREE_COLOR +  0,   ICYUS_PRIMARY },
+  { NTK_FREE_COLOR +  1,   ICYUS_ON_PRIMARY },
+  { NTK_FREE_COLOR +  2,   ICYUS_PRIMARY_CONTAINER },
+  { NTK_FREE_COLOR +  3,   ICYUS_ON_PRIMARY_CONTAINER },
+  { NTK_FREE_COLOR +  4,   ICYUS_SECONDARY_CONTAINER },
+  { NTK_FREE_COLOR +  5,   ICYUS_ON_SECONDARY_CONTAINER },
+  { NTK_FREE_COLOR +  6,   ICYUS_SIGNAL },
+  { NTK_FREE_COLOR +  7,   ICYUS_ERROR },
+  { NTK_FREE_COLOR +  8,   ICYUS_ON_ERROR },
+  { NTK_FREE_COLOR +  9,   ICYUS_SUCCESS },
+  { NTK_FREE_COLOR + 10,   ICYUS_ON_SUCCESS },
+  { NTK_FREE_COLOR + 11,   ICYUS_SURFACE_CONTAINER },
+  { NTK_FREE_COLOR + 12,   ICYUS_SURFACE_CONTAINER_HIGH },
+  { NTK_FREE_COLOR + 13,   ICYUS_ON_SURFACE_VARIANT },
+  { NTK_FREE_COLOR + 14,   ICYUS_OUTLINE },
+  { NTK_FREE_COLOR + 15,   ICYUS_OUTLINE_VARIANT },
+};
+static const int LIVE_COUNT = sizeof(live) / sizeof(live[0]);
 
 static bool saved = false;
-static unsigned saved_map[4];
-static const N_Color mapped[4] = { NTK_BACKGROUND_COLOR, NTK_BACKGROUND2_COLOR,
-                                   NTK_FOREGROUND_COLOR, NTK_SELECTION_COLOR };
+static bool applied = false;
+static unsigned saved_map[LIVE_COUNT];
+static N_Color saved_tip[2];
+
+N_Color N_Icyus::color(Icyus_Role role) {
+  if (!roles_ready) update_roles();
+  if (role < 0 || role >= ICYUS_ROLE_COUNT) return NTK_BLACK;
+  if (applied)        // the reserved entries, not NTK's own (apps may change those)
+    for (int i = 4; i < LIVE_COUNT; i++)
+      if (live[i].role == role) return live[i].index;
+  if (applied && role == ICYUS_SURFACE) return NTK_BACKGROUND_COLOR;
+  if (applied && role == ICYUS_ON_SURFACE) return NTK_FOREGROUND_COLOR;
+  if (applied && role == ICYUS_SURFACE_CONTAINER_HIGHEST) return NTK_BACKGROUND2_COLOR;
+  return rgb(role);
+}
+
+N_Color N_Icyus::rgb(Icyus_Role role) {
+  if (!roles_ready) update_roles();
+  if (role < 0 || role >= ICYUS_ROLE_COUNT) return NTK_BLACK;
+  unsigned v = roles[role];
+  return n_rgb_color((uchar)(v >> 16), (uchar)(v >> 8), (uchar)v);
+}
+
+bool N_Icyus::active() { return applied; }
 
 static void set_rgb_bg(void (*f)(uchar, uchar, uchar), unsigned v) {
   f((uchar)(v >> 16), (uchar)(v >> 8), (uchar)v);
@@ -248,26 +292,85 @@ static void set_rgb_bg(void (*f)(uchar, uchar, uchar), unsigned v) {
 void N_Icyus::apply() {
   if (!roles_ready) update_roles();
   if (!saved) {
-    for (int i = 0; i < 4; i++) saved_map[i] = Ntk::get_color(mapped[i]);
+    for (int i = 0; i < LIVE_COUNT; i++) saved_map[i] = Ntk::get_color(live[i].index);
+    saved_tip[0] = N_Tooltip::color();
+    saved_tip[1] = N_Tooltip::textcolor();
     saved = true;
   }
-  // Window and button background, text and field colours. Ntk::background()
-  // also rebuilds the grey ramp that classic box types shade with.
+  // Ntk::background() also rebuilds the grey ramp that classic drawing uses
   set_rgb_bg(Ntk::background,  roles[ICYUS_SURFACE]);
   set_rgb_bg(Ntk::background2, roles[ICYUS_SURFACE_CONTAINER_HIGHEST]);
   set_rgb_bg(Ntk::foreground,  roles[ICYUS_ON_SURFACE]);
-  unsigned p = roles[ICYUS_PRIMARY];
-  Ntk::set_color(NTK_SELECTION_COLOR, (uchar)(p >> 16), (uchar)(p >> 8), (uchar)p);
+  for (int i = 3; i < LIVE_COUNT; i++) {
+    unsigned v = roles[live[i].role];
+    Ntk::set_color(live[i].index, (uchar)(v >> 16), (uchar)(v >> 8), (uchar)v);
+  }
+  // tooltips: the inverse surface, as Icyus does
+  N_Tooltip::color(N_Icyus::rgb(ICYUS_INVERSE_SURFACE));
+  N_Tooltip::textcolor(N_Icyus::rgb(ICYUS_INVERSE_ON_SURFACE));
+  applied = true;
   for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+  n_icyus_notify();
 }
 
 void N_Icyus::restore() {
   if (!saved) return;
-  for (int i = 0; i < 4; i++) Ntk::set_color(mapped[i], saved_map[i]);
-  // put the grey ramp back too
-  unsigned bg = saved_map[0];
+  for (int i = 0; i < LIVE_COUNT; i++) Ntk::set_color(live[i].index, saved_map[i]);
+  N_Tooltip::color(saved_tip[0]);
+  N_Tooltip::textcolor(saved_tip[1]);
+  unsigned bg = saved_map[0];          // put the grey ramp back too
   Ntk::background((uchar)(bg >> 24), (uchar)(bg >> 16), (uchar)(bg >> 8));
   saved = false;
+  applied = false;
+}
+
+// ------------------------------------------------------------------ listeners
+
+static struct { N_Icyus::Listener *cb; void *data; } listeners[32];
+static int nlisteners = 0;
+
+void N_Icyus::add_listener(Listener *cb, void *data) {
+  if (nlisteners < 32) { listeners[nlisteners].cb = cb; listeners[nlisteners].data = data; nlisteners++; }
+}
+
+void N_Icyus::remove_listener(Listener *cb, void *data) {
+  for (int i = 0; i < nlisteners; i++)
+    if (listeners[i].cb == cb && listeners[i].data == data) {
+      listeners[i] = listeners[--nlisteners];
+      return;
+    }
+}
+
+void n_icyus_notify() {
+  for (int i = 0; i < nlisteners; i++) listeners[i].cb(listeners[i].data);
+}
+
+// ------------------------------------------------------------------ styles
+
+void N_Icyus::style(N_Widget *w, Icyus_Style s) {
+  if (!w) return;
+  Icyus_Role bg, fg;
+  switch (s) {
+    case ICYUS_STYLE_PRIMARY: bg = ICYUS_PRIMARY;             fg = ICYUS_ON_PRIMARY; break;
+    case ICYUS_STYLE_TONAL:   bg = ICYUS_PRIMARY_CONTAINER;   fg = ICYUS_ON_PRIMARY_CONTAINER; break;
+    case ICYUS_STYLE_SUBTLE:  bg = ICYUS_SECONDARY_CONTAINER; fg = ICYUS_ON_SECONDARY_CONTAINER; break;
+    case ICYUS_STYLE_DANGER:  bg = ICYUS_ERROR;               fg = ICYUS_ON_ERROR; break;
+    case ICYUS_STYLE_SUCCESS: bg = ICYUS_SUCCESS;             fg = ICYUS_ON_SUCCESS; break;
+    default:                  bg = ICYUS_SURFACE;             fg = ICYUS_ON_SURFACE; break;
+  }
+  w->color(color(bg));
+  w->labelcolor(color(fg));
+  // toggled buttons show the "chosen" container
+  w->selection_color(s == ICYUS_STYLE_OUTLINED ? color(ICYUS_SECONDARY_CONTAINER) : color(bg));
+  w->redraw();
+}
+
+bool n_icyus_has_rim(N_Color c) {
+  // Surfaces (neutral colours) get a rim; filled, coloured boxes don't.
+  unsigned v = Ntk::get_color(c);
+  double l, ch, h;
+  N_Icyus::lch(v >> 8, l, ch, h);
+  return ch < 0.035;
 }
 
 // ------------------------------------------------------------------ font

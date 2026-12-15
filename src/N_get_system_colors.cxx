@@ -245,10 +245,13 @@ int Ntk::reload_scheme() {
   N_Window *win;
 
   bool icyus = scheme_ && !n_ascii_strcasecmp(scheme_, "icyus");
-  if (!icyus) {                    // leaving icyus: put back colours and font
+  static bool was_icyus = false;
+  if (!icyus && was_icyus) {       // leaving icyus: put back colours, font, spacing
     N_Icyus::restore();
     n_icyus_unload_font();
+    Ntk::menu_linespacing(4);
   }
+  was_icyus = icyus;
 
   if (icyus) {
     // Icyus: flat surfaces from one accent colour, pills and soft corners.
@@ -260,6 +263,7 @@ int Ntk::reload_scheme() {
     n_icyus_load_font();
     n_icyus_install_boxtypes();
     Ntk::scrollbar_size(14);
+    Ntk::menu_linespacing(12);     // roomier menu rows
   } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "plastic")) {
     // Update the tile image to match the background color...
     uchar r, g, b;

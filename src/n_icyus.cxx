@@ -100,8 +100,9 @@ static N_Color rim() { return shown(N_Icyus::color(ICYUS_OUTLINE_VARIANT)); }
 
 static void up_box(int x, int y, int w, int h, N_Color c) {
   double r = radius_for(0, w, h);
-  n_icyus_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c)));
-  n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
+  N_Color f = Ntk::box_color(c);
+  n_icyus_rrect_fill(x, y, w, h, r, shown(f));
+  if (n_icyus_has_rim(f)) n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
 }
 
 static void up_frame(int x, int y, int w, int h, N_Color) {
@@ -119,8 +120,9 @@ static void down_frame(int x, int y, int w, int h, N_Color) {
 
 static void thin_up_box(int x, int y, int w, int h, N_Color c) {
   double r = radius_for(2, w, h);
-  n_icyus_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c)));
-  n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
+  N_Color f = Ntk::box_color(c);
+  n_icyus_rrect_fill(x, y, w, h, r, shown(f));
+  if (n_icyus_has_rim(f)) n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
 }
 
 static void thin_down_box(int x, int y, int w, int h, N_Color c) {
@@ -133,8 +135,9 @@ static void thin_frame(int x, int y, int w, int h, N_Color) {
 
 static void round_up_box(int x, int y, int w, int h, N_Color c) {
   double r = (w < h ? w : h) / 2.0;
-  n_icyus_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c)));
-  n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
+  N_Color f = Ntk::box_color(c);
+  n_icyus_rrect_fill(x, y, w, h, r, shown(f));
+  if (n_icyus_has_rim(f)) n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
 }
 
 static void round_down_box(int x, int y, int w, int h, N_Color c) {

@@ -32,6 +32,18 @@
 #include "Enumerations.H"
 #include "icyus_tokens.H"
 
+class N_Widget;
+
+/** Ready-made colour pairs for buttons and other widgets (see N_Icyus::style()). */
+enum Icyus_Style {
+  ICYUS_STYLE_OUTLINED,   ///< default: surface with a rim
+  ICYUS_STYLE_PRIMARY,    ///< the one main action: accent fill
+  ICYUS_STYLE_TONAL,      ///< important, but not the main action
+  ICYUS_STYLE_SUBTLE,     ///< quiet filled button
+  ICYUS_STYLE_DANGER,     ///< destroys something (delete, discard)
+  ICYUS_STYLE_SUCCESS     ///< confirms something went well
+};
+
 class NTK_EXPORT N_Icyus {
 public:
   /** Sets the accent colour, 0xRRGGBB. Every other colour is made from it. */
@@ -50,8 +62,26 @@ public:
   static void turn(double degrees);
   static double turn();
 
-  /** A role's colour in the current accent and mode, as an N_Color. */
+  /** A role's colour, as an N_Color.
+
+    While the icyus scheme is on, the common roles come back as entries of
+    NTK's colour map, so widgets given them follow accent and mode changes
+    without any code. (Those entries are NTK's background, field, text and
+    selection colours, and NTK_FREE_COLOR to NTK_FREE_COLOR + 15.)
+    The rest come back as fixed RGB values; see also add_listener(). */
   static N_Color color(Icyus_Role role);
+  /** A role's colour now, always as a fixed RGB N_Color. */
+  static N_Color rgb(Icyus_Role role);
+  /** True while the icyus scheme's colours are in use. */
+  static bool active();
+
+  /** Gives a widget a colour style: fill, label and toggled colours. */
+  static void style(N_Widget *w, Icyus_Style s);
+
+  /** Called after the accent, mode or turn changes. */
+  typedef void (Listener)(void *data);
+  static void add_listener(Listener *cb, void *data = 0);
+  static void remove_listener(Listener *cb, void *data = 0);
 
   /** Every role's colour for any accent and mode, as 0xRRGGBB (no state is changed). */
   static void roles_for(unsigned accent_rgb, Icyus_Mode m, double turn,

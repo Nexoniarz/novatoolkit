@@ -28,6 +28,8 @@
 #include <NTK/n_draw.H>
 #include <stdio.h>
 #include "flstring.h"
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 /** Size of the menu starting from this menu item.
 
@@ -291,7 +293,19 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
   l.color   = labelcolor_ ? labelcolor_ : m ? m->textcolor() : int(NTK_FOREGROUND_COLOR);
   l.h_margin_ = l.v_margin_ = l.spacing = 0;
   if (!active()) l.color = n_inactive((N_Color)l.color);
-  if (selected) {
+  if (selected && N_Icyus::active()) {
+    // Icyus: the row under the pointer gets an 8% layer of the text colour
+    N_Color under = selected == 2 ? (m ? m->color() : NTK_BACKGROUND_COLOR)
+                                  : N_Icyus::color(ICYUS_SURFACE_CONTAINER);
+    N_Color r = N_Icyus::mix(under, NTK_FOREGROUND_COLOR, ICYUS_STATE_HOVER);
+    if (selected == 2)
+      n_icyus_rrect_fill(x, y + 2, w, h - 4, (h - 4) / 2.0, r);
+    else {
+      int ls = Ntk::menu_linespacing();
+      n_icyus_rrect_fill(x + 3, y - (ls - 2) / 2, w - 6, h + ls - 2, ICYUS_SHAPE_SM, r);
+    }
+    if (selected == 2) { x += 3; w -= 8; }
+  } else if (selected) {
     N_Color r = m ? m->selection_color() : NTK_SELECTION_COLOR;
     N_Boxtype b = m && m->down_box() ? m->down_box() : NTK_FLAT_BOX;
     l.color = n_contrast((N_Color)labelcolor_, r);
@@ -304,7 +318,15 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
     }
   }
 
-  if (flags & (NTK_MENU_TOGGLE|NTK_MENU_RADIO)) {
+  if ((flags & (NTK_MENU_TOGGLE|NTK_MENU_RADIO)) && N_Icyus::active()) {
+    int W = h - 4;
+    if (W > 18) W = 18;
+    int d = (h - W) / 2;
+    if (flags & NTK_MENU_RADIO) n_icyus_draw_radio(x + 6, y + d, W, value() != 0, active());
+    else                        n_icyus_draw_check(x + 6, y + d, W, value() != 0, active());
+    x += W + 10;
+    w -= W + 10;
+  } else if (flags & (NTK_MENU_TOGGLE|NTK_MENU_RADIO)) {
     int d = (h - NTK_NORMAL_SIZE + 1) / 2;
     int W = h - 2 * d;
 
@@ -371,6 +393,10 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
     box(NTK_UP_BOX);
   }
   color(button && !Ntk::scheme() ? button->color() : NTK_GRAY);
+  if (N_Icyus::active()) {          // Icyus menus: a flat raised container
+    box(NTK_BORDER_BOX);
+    color(N_Icyus::color(ICYUS_SURFACE_CONTAINER));
+  }
   selected = -1;
   {
     int j = 0;
@@ -528,7 +554,8 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
 
   if (eraseit && n != selected) {
     n_push_clip(xx+1, yy-(Ntk::menu_linespacing()-2)/2, ww-2, hh+(Ntk::menu_linespacing()-2));
-    draw_box(box(), 0, 0, w(), h(), button ? button->color() : color());
+    if (N_Icyus::active()) n_rectf(0, 0, w(), h(), color());
+    else draw_box(box(), 0, 0, w(), h(), button ? button->color() : color());
     n_pop_clip();
   }
 
@@ -565,7 +592,10 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
     }
   }
 
-  if (m->flags & NTK_MENU_DIVIDER) {
+  if ((m->flags & NTK_MENU_DIVIDER) && N_Icyus::active()) {
+    n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
+    n_xyline(BW + 8, yy + hh + (Ntk::menu_linespacing() - 2) / 2, W - BW - 9);
+  } else if (m->flags & NTK_MENU_DIVIDER) {
     n_color(NTK_DARK3);
     n_xyline(BW-1, yy+hh+(Ntk::menu_linespacing()-2)/2, W-2*BW+2);
     n_color(NTK_LIGHT3);
@@ -585,6 +615,11 @@ void menuwindow::draw() {
       n_draw_box( NTK_FLAT_BOX, 0, 0, w(), h(),
                   button ? button->color() : color());
     }
+    if (N_Icyus::active()) {          // flat container with a rim
+      n_rectf(0, 0, w(), h(), color());
+      n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
+      n_rect(0, 0, w(), h());
+    } else
     n_draw_box(box(), 0, 0, w(), h(), button ? button->color() : color());
     if (menu) {
       const N_Menu_Item* m; int j;

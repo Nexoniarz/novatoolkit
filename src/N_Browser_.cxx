@@ -22,6 +22,8 @@
 #include <NTK/N_Browser_.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 
 // This is the base class for browsers.  To be useful it must be
@@ -398,7 +400,13 @@ J1:
     int hh = item_height(l) + linespacing();
     if (hh <= 0) continue;
     if ((damage()&(NTK_DAMAGE_SCROLL|NTK_DAMAGE_ALL)) || l == redraw1 || l == redraw2) {
-      if (item_selected(l)) {
+      if (item_selected(l) && N_Icyus::active()) {
+        n_push_clip(X, yy+Y, W, hh);
+        draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());
+        n_pop_clip();
+        n_icyus_rrect_fill(X + 2, yy + Y, W - 4, hh, hh < 16 ? hh / 2.0 : ICYUS_SHAPE_SM,
+                           active_r() ? selection_color() : n_inactive(selection_color()));
+      } else if (item_selected(l)) {
         n_color(active_r() ? selection_color() : n_inactive(selection_color()));
         n_rectf(X, yy+Y, W, hh);
       } else if (!(damage()&NTK_DAMAGE_ALL)) {
