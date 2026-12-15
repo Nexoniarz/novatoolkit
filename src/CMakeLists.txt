@@ -168,6 +168,7 @@ set(CPPFILES
   N_Icyus.cxx
   N_Motion.cxx
   N_Accessible.cxx
+  N_Notify.cxx
   n_atspi.cxx
   N_Avatar.cxx
   N_Badge.cxx
@@ -748,6 +749,9 @@ if(NTK_USE_DBUS AND DBUS_FOUND)
   # file dialogs: the desktop's own, through the portal
   set_property(SOURCE N_Native_File_Chooser_Portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_FILE_CHOOSER_PORTAL=1)
   set_property(SOURCE N_Native_File_Chooser_Portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+  # desktop notifications
+  set_property(SOURCE N_Notify.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_NOTIFY_DBUS=1)
+  set_property(SOURCE N_Notify.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
 endif()
 
 if(USE_PANGO)

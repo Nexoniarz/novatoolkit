@@ -10,6 +10,7 @@ people who want something else.
 |---|---|---|
 | Dark mode, accent colour, high contrast, reduced motion | freedesktop portal (`org.freedesktop.appearance`), live | [Icyus](icyus.md#following-the-desktop) |
 | File dialogs | the desktop's own, through the portal (`org.freedesktop.portal.FileChooser`) | GNOME's dialog on GNOME, KDE's on KDE; also inside Flatpak |
+| Notifications | `N_Notify` → `org.freedesktop.Notifications`, with buttons | see below |
 | Screen readers | AT-SPI2 | [Accessibility](accessibility.md) |
 | Font | Mona Sans (Icyus), loaded for the app only | nothing installed on the system |
 | Display | Wayland and X11, both first-class | `NTK_BACKEND=x11` or `wayland` |
@@ -17,6 +18,24 @@ people who want something else.
 File dialogs fall back in this order when there is no portal: zenity,
 kdialog, GTK (loaded at run time if installed), NTK's own dialog. Apps use
 `N_Native_File_Chooser` as before.
+
+## Notifications
+
+```cpp
+#include <NTK/N_Notify.H>
+
+N_Notify::send("Backup done", "1 240 files, 3.1 GB");
+
+static void answer(unsigned id, const char *button, void *data) {
+  if (!strcmp(button, "Reply")) reply_to((Mail *)data);
+  // "default": the notification itself was clicked
+}
+N_Notify::send("New mail from Ada", "Re: the engine", "Reply|Mark as read", answer, mail);
+```
+
+`replace(id, ...)` updates one (a progress message, say), `close(id)` takes
+it away, `N_NOTIFY_CRITICAL` keeps it until dismissed. News that belongs
+inside the window ("Message deleted — Undo") is an `N_Toast`.
 
 ## Windows and macOS
 
