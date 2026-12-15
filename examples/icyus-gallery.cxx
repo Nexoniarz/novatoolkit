@@ -37,6 +37,14 @@ static N_Box *heading(int x, int y, const char *text) {
   return b;
 }
 
+// Keeps the mode menu right when the mode comes from the desktop.
+static void sync_mode(void *choice) {
+  static const Icyus_Mode modes[] = { ICYUS_LIGHT, ICYUS_DARK, ICYUS_LIGHT_CONTRAST,
+                                      ICYUS_DARK_CONTRAST, ICYUS_DARK_BLACK };
+  for (int i = 0; i < 5; i++)
+    if (N_Icyus::mode() == modes[i]) ((N_Choice *)choice)->value(i);
+}
+
 static void mode_cb(N_Widget *w, void *) {
   static const Icyus_Mode modes[] = { ICYUS_LIGHT, ICYUS_DARK, ICYUS_LIGHT_CONTRAST,
                                       ICYUS_DARK_CONTRAST, ICYUS_DARK_BLACK };
@@ -62,8 +70,9 @@ int main(int argc, char **argv) {
   // Look: mode and accent
   N_Choice *mode = new N_Choice(470, 22, 146, 30);
   mode->add("Light|Dark|Light contrast|Dark contrast|Dark black");
-  mode->value(N_Icyus::is_dark() ? 1 : 0);
   mode->callback(mode_cb);
+  sync_mode(mode);
+  N_Icyus::add_listener(sync_mode, mode);
 
   // Buttons
   heading(24, 70, "Buttons");

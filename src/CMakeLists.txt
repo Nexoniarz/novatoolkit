@@ -164,6 +164,7 @@ set(CPPFILES
   n_font.cxx
   n_gleam.cxx
   n_icyus.cxx
+  n_icyus_portal.cxx
   N_Icyus.cxx
   n_gtk.cxx
   n_labeltype.cxx
@@ -724,6 +725,12 @@ endif(HAVE_XRENDER)
 # Icyus scheme: where to find its font (Mona Sans), installed or in the source tree
 set_source_files_properties(N_Icyus.cxx PROPERTIES COMPILE_DEFINITIONS
   "NTK_ICYUS_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/MonaSans.ttf\";NTK_ICYUS_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf\"")
+
+# Icyus scheme: follow the desktop through the freedesktop portal (D-Bus)
+if(NTK_USE_DBUS AND DBUS_FOUND)
+  set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_PORTAL=1)
+  set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+endif()
 
 if(USE_PANGO)
   # The Icyus scheme loads its font through fontconfig and Pango's fontconfig map

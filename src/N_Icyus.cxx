@@ -28,7 +28,12 @@
 static bool   state_ready = false;
 static double acc_l, acc_c, acc_h;             // the accent, OKLCH
 static unsigned acc_rgb = 0;                   // the accent as set (0 = Icyus default)
-static Icyus_Mode cur_mode = ICYUS_LIGHT;
+static Icyus_Mode cur_mode = ICYUS_LIGHT;      // the mode in use
+static int  app_mode = -1;                     // set by the app or NTK_ICYUS_MODE, else -1
+static bool accent_pinned = false;             // accent set by the app or NTK_ICYUS_ACCENT
+static bool follow = true;                     // follow the desktop where the app didn't choose
+static int  sys_dark = -1, sys_accent = -1;    // from the desktop, -1 = not known
+static bool sys_contrast = false, sys_reduced = false, env_reduced = false;
 static double cur_turn = icyus_default_turn;
 static unsigned roles[ICYUS_ROLE_COUNT];       // 0xRRGGBB, for the current state
 static bool roles_ready = false;
@@ -151,9 +156,26 @@ void N_Icyus::roles_for(unsigned accent_rgb, Icyus_Mode m, double turn, unsigned
   compute_roles(c, h, m, turn, out);
 }
 
+// The mode and accent in use: the app's choice, else the desktop's, else Icyus's.
+static void resolve(double &c, double &h) {
+  if (app_mode >= 0) cur_mode = (Icyus_Mode)app_mode;
+  else if (follow && sys_dark >= 0)
+    cur_mode = sys_dark ? (sys_contrast ? ICYUS_DARK_CONTRAST : ICYUS_DARK)
+                        : (sys_contrast ? ICYUS_LIGHT_CONTRAST : ICYUS_LIGHT);
+  else if (follow && sys_contrast) cur_mode = ICYUS_LIGHT_CONTRAST;
+  else cur_mode = ICYUS_LIGHT;
+  c = acc_c; h = acc_h;
+  if (!accent_pinned && follow && sys_accent >= 0) {
+    double l;
+    N_Icyus::lch((unsigned)sys_accent, l, c, h);
+  }
+}
+
 static void update_roles() {
   ensure_state();
-  compute_roles(acc_c, acc_h, cur_mode, cur_turn, roles);
+  double c, h;
+  resolve(c, h);
+  compute_roles(c, h, cur_mode, cur_turn, roles);
   roles_ready = true;
 }
 
@@ -166,6 +188,7 @@ static void changed() {
 
 void N_Icyus::accent(unsigned rgb) {
   ensure_state();
+  accent_pinned = true;
   acc_rgb = rgb & 0xffffff;
   lch(acc_rgb, acc_l, acc_c, acc_h);
   changed();
@@ -173,6 +196,7 @@ void N_Icyus::accent(unsigned rgb) {
 
 unsigned N_Icyus::accent() {
   ensure_state();
+  if (!accent_pinned && follow && sys_accent >= 0) return (unsigned)sys_accent;
   if (acc_rgb) return acc_rgb;
   double rgb[3];
   oklch_to_srgb(acc_l, acc_c, acc_h, rgb);
@@ -181,11 +205,33 @@ unsigned N_Icyus::accent() {
 
 void N_Icyus::mode(Icyus_Mode m) {
   ensure_state();
-  cur_mode = (m >= 0 && m < ICYUS_MODE_COUNT) ? m : ICYUS_LIGHT;
+  app_mode = (m >= 0 && m < ICYUS_MODE_COUNT) ? m : ICYUS_LIGHT;
   changed();
 }
 
-Icyus_Mode N_Icyus::mode() { ensure_state(); return cur_mode; }
+Icyus_Mode N_Icyus::mode() {
+  ensure_state();
+  double c, h;
+  resolve(c, h);
+  return cur_mode;
+}
+
+void N_Icyus::follow_system(bool on) {
+  ensure_state();
+  follow = on;
+  if (on) { app_mode = -1; accent_pinned = false; }
+  changed();
+}
+
+bool N_Icyus::follow_system() { ensure_state(); return follow; }
+
+bool N_Icyus::reduced_motion() { ensure_state(); return env_reduced || (follow && sys_reduced); }
+
+// Called by the desktop reader (n_icyus_portal.cxx).
+void n_icyus_system_dark(int dark) { ensure_state(); if (sys_dark != dark) { sys_dark = dark; changed(); } }
+void n_icyus_system_contrast(bool on) { ensure_state(); if (sys_contrast != on) { sys_contrast = on; changed(); } }
+void n_icyus_system_accent(int rgb) { ensure_state(); if (sys_accent != rgb) { sys_accent = rgb; changed(); } }
+void n_icyus_system_reduced_motion(bool on) { ensure_state(); sys_reduced = on; }
 
 bool N_Icyus::is_dark() {
   Icyus_Mode m = mode();
@@ -216,6 +262,7 @@ static void parse_env() {
     if (end && end != s && *end == 0) {
       acc_rgb = (unsigned)v & 0xffffff;
       N_Icyus::lch(acc_rgb, acc_l, acc_c, acc_h);
+      accent_pinned = true;
     }
   }
   s = n_getenv("NTK_ICYUS_MODE");
@@ -223,8 +270,10 @@ static void parse_env() {
     static const char *names[] = { "light", "dark", "light-contrast", "dark-contrast",
                                    "dark-black", "dark-contrast-black" };
     for (int i = 0; i < ICYUS_MODE_COUNT; i++)
-      if (!strcmp(s, names[i])) cur_mode = (Icyus_Mode)i;
+      if (!strcmp(s, names[i])) app_mode = i;
   }
+  s = n_getenv("NTK_REDUCED_MOTION");
+  if (s && *s && strcmp(s, "0")) env_reduced = true;
   s = n_getenv("NTK_ICYUS_TURN");
   if (s && *s) cur_turn = atof(s);
 }
@@ -264,15 +313,27 @@ static bool applied = false;
 static unsigned saved_map[LIVE_COUNT];
 static N_Color saved_tip[2];
 
+// Live entries are handed out while icyus is on, and also before the first
+// window is shown when icyus is going to be the scheme (NTK's default), so
+// colours set up while building the UI are live too.
+static bool icyus_coming() {
+  extern bool n_scheme_chosen;
+  if (applied) return true;
+  if (n_scheme_chosen) return Ntk::is_scheme("icyus") != 0;
+  const char *env = n_getenv("NTK_SCHEME");
+  return !env || !*env || !strcmp(env, "icyus");
+}
+
 N_Color N_Icyus::color(Icyus_Role role) {
   if (!roles_ready) update_roles();
   if (role < 0 || role >= ICYUS_ROLE_COUNT) return NTK_BLACK;
-  if (applied)        // the reserved entries, not NTK's own (apps may change those)
+  bool live_ok = icyus_coming();
+  if (live_ok)        // the reserved entries, not NTK's own (apps may change those)
     for (int i = 4; i < LIVE_COUNT; i++)
       if (live[i].role == role) return live[i].index;
-  if (applied && role == ICYUS_SURFACE) return NTK_BACKGROUND_COLOR;
-  if (applied && role == ICYUS_ON_SURFACE) return NTK_FOREGROUND_COLOR;
-  if (applied && role == ICYUS_SURFACE_CONTAINER_HIGHEST) return NTK_BACKGROUND2_COLOR;
+  if (live_ok && role == ICYUS_SURFACE) return NTK_BACKGROUND_COLOR;
+  if (live_ok && role == ICYUS_ON_SURFACE) return NTK_FOREGROUND_COLOR;
+  if (live_ok && role == ICYUS_SURFACE_CONTAINER_HIGHEST) return NTK_BACKGROUND2_COLOR;
   return rgb(role);
 }
 

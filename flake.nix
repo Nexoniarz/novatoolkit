@@ -15,7 +15,8 @@
           # Every library NTK's upstream (FLTK 1.4) needs: X11, Wayland,
           # libdecor, cairo, pango, fontconfig, OpenGL, image libraries, ...
           inputsFrom = [ pkgs.fltk_1_4 ];
-          packages = with pkgs; [ cmake ninja ccache pkg-config python3 git gdb ];
+          # dbus: following the desktop (dark mode, accent) through the portal
+          packages = with pkgs; [ cmake ninja ccache pkg-config python3 git gdb dbus ];
 
           shellHook = ''
             export CCACHE_BASEDIR="$PWD"

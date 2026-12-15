@@ -58,6 +58,16 @@ public:
   /** True in the dark modes. */
   static bool is_dark();
 
+  /** Follow the desktop's dark mode, high contrast and accent colour (default on).
+    What the app sets with mode() or accent(), or NTK_ICYUS_MODE and
+    NTK_ICYUS_ACCENT, wins over the desktop; follow_system(true) gives
+    those back to the desktop. On Linux and BSD the desktop is read through
+    the freedesktop portal, and changes show at once. */
+  static void follow_system(bool on);
+  static bool follow_system();
+  /** True when the user asked for less motion (desktop setting or NTK_REDUCED_MOTION=1). */
+  static bool reduced_motion();
+
   /** How far round the colour wheel the second colour is, in degrees (default 165). */
   static void turn(double degrees);
   static double turn();

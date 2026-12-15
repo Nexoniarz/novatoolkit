@@ -259,6 +259,7 @@ int Ntk::reload_scheme() {
       delete scheme_bg_;
       scheme_bg_ = (N_Image *)0;
     }
+    n_icyus_portal_start();        // the desktop's dark mode and accent, if it says
     N_Icyus::apply();
     n_icyus_load_font();
     n_icyus_install_boxtypes();

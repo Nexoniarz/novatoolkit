@@ -17,6 +17,11 @@ int  n_icyus_box_is_round(N_Boxtype b);   // a box type the icyus scheme draws w
 void n_icyus_notify();                  // tell N_Icyus listeners
 bool n_icyus_has_rim(N_Color c);        // neutral surfaces get a rim, coloured fills don't
 void n_icyus_load_font();
+void n_icyus_portal_start();            // start following the desktop (Linux/BSD portal)
+void n_icyus_system_dark(int dark);     // the desktop's settings, as read by the portal
+void n_icyus_system_contrast(bool on);
+void n_icyus_system_accent(int rgb);    // -1: none
+void n_icyus_system_reduced_motion(bool on);
 void n_icyus_unload_font();
 
 void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c);
