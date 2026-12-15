@@ -28,8 +28,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "../nanosvg/nanosvg.h"
-#include "../nanosvg/nanosvgrast.h"
+#include "../third_party/nanosvg/nanosvg.h"
+#include "../third_party/nanosvg/nanosvgrast.h"
 
 #if defined(HAVE_LIBZ)
 #include <zlib.h>

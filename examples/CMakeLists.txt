@@ -15,8 +15,8 @@
 #
 ################################################################################
 
-include(../CMake/n_create_example.cmake)
-include(../CMake/NTK-Functions.cmake)
+include(../cmake/n_create_example.cmake)
+include(../cmake/NTK-Functions.cmake)
 
 set(EXECUTABLE_OUTPUT_PATH ${CMAKE_CURRENT_BINARY_DIR}/../bin/examples)
 file(MAKE_DIRECTORY ${EXECUTABLE_OUTPUT_PATH})

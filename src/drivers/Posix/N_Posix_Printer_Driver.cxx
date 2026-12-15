@@ -23,7 +23,7 @@
 #include <NTK/N_Printer.H>
 #include <NTK/n_ask.H>
 
-#include <src/print_panel.cxx>
+#include "../../print_panel.cxx"
 
 /** Support for printing on the Unix/Linux platform */
 class N_Posix_Printer_Driver : public N_PostScript_File_Device {

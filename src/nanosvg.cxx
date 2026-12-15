@@ -54,7 +54,7 @@ static double strtoll(const char *str, char **endptr, int base) {
 #define NANOSVG_IMPLEMENTATION          // use nanosvg.h implementation
 #define NANOSVGRAST_IMPLEMENTATION      // use nanosvgrast.h implementation
 
-#include "../nanosvg/nanosvg.h"
-#include "../nanosvg/nanosvgrast.h"
+#include "../third_party/nanosvg/nanosvg.h"
+#include "../third_party/nanosvg/nanosvgrast.h"
 
 #endif // NTK_USE_SVG

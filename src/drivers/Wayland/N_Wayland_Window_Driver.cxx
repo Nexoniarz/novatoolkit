@@ -20,7 +20,7 @@
 #include "N_Wayland_Graphics_Driver.H"
 #include <NTK/filename.H>
 #include <wayland-cursor.h>
-#include "../../../libdecor/build/n_libdecor.h"
+#include "../../../third_party/libdecor/build/n_libdecor.h"
 #include "xdg-shell-client-protocol.h"
 #include "gtk-shell-client-protocol.h"
 #include <pango/pangocairo.h>
@@ -44,7 +44,7 @@ struct cursor_image { // as in wayland-cursor.c of the Wayland project source co
 };
 
 extern "C" {
-# include "../../../libdecor/src/libdecor-plugin.h"
+# include "../../../third_party/libdecor/src/libdecor-plugin.h"
   uchar *n_libdecor_titlebar_buffer(struct libdecor_frame *frame, int *w, int *h, int *stride);
 }
 

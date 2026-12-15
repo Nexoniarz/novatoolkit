@@ -547,26 +547,26 @@ if(NTK_BACKEND_WAYLAND)
       set(CDEFS "${CDEFS};HAVE_GTK")
     endif(GTK_FOUND)
     set_source_files_properties(
-      ${NTK_SOURCE_DIR}/libdecor/build/n_libdecor-plugins.c
-      ${NTK_SOURCE_DIR}/libdecor/src/os-compatibility.c
-      ${NTK_SOURCE_DIR}/libdecor/src/desktop-settings.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/build/n_libdecor-plugins.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/src/os-compatibility.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/src/desktop-settings.c
       PROPERTIES COMPILE_DEFINITIONS "${CDEFS}"
       INCLUDE_DIRECTORIES "${IDIRS}"
       COMPILE_OPTIONS "${COPTS}"
       )
   else()
-    set(IDIRS "${IDIRS};${NTK_SOURCE_DIR}/libdecor/src"
-      "${NTK_SOURCE_DIR}/libdecor/src/plugins")
+    set(IDIRS "${IDIRS};${NTK_SOURCE_DIR}/third_party/libdecor/src"
+      "${NTK_SOURCE_DIR}/third_party/libdecor/src/plugins")
     set(CDEFS "${CDEFS};USE_SYSTEM_LIBDECOR=0;LIBDECOR_PLUGIN_API_VERSION=1"
       "LIBDECOR_PLUGIN_DIR=\"\"")
     if(GTK_FOUND AND NTK_USE_LIBDECOR_GTK)
       set(CDEFS "${CDEFS};HAVE_GTK")
     endif(GTK_FOUND AND NTK_USE_LIBDECOR_GTK)
     set_source_files_properties(
-      ${NTK_SOURCE_DIR}/libdecor/build/n_libdecor.c
-      ${NTK_SOURCE_DIR}/libdecor/build/n_libdecor-plugins.c
-      ${NTK_SOURCE_DIR}/libdecor/src/os-compatibility.c
-      ${NTK_SOURCE_DIR}/libdecor/src/desktop-settings.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/build/n_libdecor.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/build/n_libdecor-plugins.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/src/os-compatibility.c
+      ${NTK_SOURCE_DIR}/third_party/libdecor/src/desktop-settings.c
       PROPERTIES
       COMPILE_DEFINITIONS "${CDEFS}"
       INCLUDE_DIRECTORIES "${IDIRS}"
@@ -581,17 +581,17 @@ if(NTK_BACKEND_WAYLAND)
 
   list(APPEND CFILES
     scandir_posix.c
-    ../libdecor/src/desktop-settings.c
-    ../libdecor/src/os-compatibility.c
-    ../libdecor/build/n_libdecor-plugins.c
+    ../third_party/libdecor/src/desktop-settings.c
+    ../third_party/libdecor/src/os-compatibility.c
+    ../third_party/libdecor/build/n_libdecor-plugins.c
   )
   if(NTK_USE_X11)
     list(APPEND CFILES xutf8/keysym2Ucs.c)
   endif(NTK_USE_X11)
   if(NOT USE_SYSTEM_LIBDECOR)
     list(APPEND CFILES
-      ../libdecor/build/n_libdecor.c
-      ../libdecor/src/plugins/common/libdecor-cairo-blur.c
+      ../third_party/libdecor/build/n_libdecor.c
+      ../third_party/libdecor/src/plugins/common/libdecor-cairo-blur.c
     )
   endif(NOT USE_SYSTEM_LIBDECOR)
 endif(NTK_BACKEND_WAYLAND)
@@ -771,7 +771,7 @@ if(UNIX AND NTK_BACKEND_WAYLAND)
     list(APPEND SHARED_FILES "xdg-decoration-protocol.c")
   endif(NOT USE_SYSTEM_LIBDECOR)
 
-  set(INFILE ${NTK_SOURCE_DIR}/libdecor/build/gtk-shell.xml)
+  set(INFILE ${NTK_SOURCE_DIR}/third_party/libdecor/build/gtk-shell.xml)
   add_custom_command(
     OUTPUT gtk-shell-protocol.c gtk-shell-client-protocol.h
     COMMAND wayland-scanner private-code  ${INFILE} gtk-shell-protocol.c
@@ -848,19 +848,19 @@ target_link_libraries(ntk_images PRIVATE ${NTK_IMAGE_LIBRARIES})
 
 if(NTK_USE_BUNDLED_JPEG)
   target_include_directories(ntk_images PUBLIC
-    $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/jpeg>
+    $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/third_party/jpeg>
     $<INSTALL_INTERFACE:include/NTK/images>)
 endif()
 
 if(NTK_USE_BUNDLED_PNG)
   target_include_directories(ntk_images PUBLIC
-    $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/png>
+    $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/third_party/png>
     $<INSTALL_INTERFACE:include/NTK/images>)
 endif()
 
 if(NTK_USE_BUNDLED_ZLIB)
   target_include_directories(ntk_images PUBLIC
-    $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/zlib>
+    $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/third_party/zlib>
     $<INSTALL_INTERFACE:include/NTK/images>)
 endif()
 
@@ -908,7 +908,7 @@ if(NTK_BUILD_SHARED_LIBS AND NOT MSVC)
 
   if(NTK_USE_BUNDLED_JPEG)
     target_include_directories(ntk_images-shared PUBLIC
-      $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/jpeg>
+      $<BUILD_INTERFACE:${NTK_SOURCE_DIR}/third_party/jpeg>
       # $<INSTALL_INTERFACE:include>
     )
   endif()

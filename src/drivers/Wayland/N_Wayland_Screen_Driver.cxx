@@ -18,7 +18,7 @@
 #include "N_Wayland_Window_Driver.H"
 #include "N_Wayland_Graphics_Driver.H"
 #include <wayland-cursor.h>
-#include "../../../libdecor/build/n_libdecor.h"
+#include "../../../third_party/libdecor/build/n_libdecor.h"
 #include "xdg-shell-client-protocol.h"
 #include "../Posix/N_Posix_System_Driver.H"
 #include <NTK/Ntk.H>

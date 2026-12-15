@@ -42,12 +42,12 @@ project(NTK VERSION 1.4.5)
 # include macro and function definitions for general usage
 #######################################################################
 
-include(CMake/n_debug_var.cmake)
-include(CMake/n_debug_pkg.cmake)
-include(CMake/n_add_library.cmake)
+include(cmake/n_debug_var.cmake)
+include(cmake/n_debug_pkg.cmake)
+include(cmake/n_add_library.cmake)
 
 # right now we don't use compatibility functions
-# include(CMake/compatibility.cmake)
+# include(cmake/compatibility.cmake)
 
 if(0)
   n_debug_var(NTK_VERSION_MAJOR)
@@ -65,17 +65,17 @@ set(NTK_VERSION ${NTK_VERSION} CACHE STRING "NTK version" FORCE)
 #######################################################################
 # basic setup
 #######################################################################
-include(CMake/setup.cmake)
+include(cmake/setup.cmake)
 
 #######################################################################
 # check for headers, libraries and functions
 #######################################################################
-include(CMake/resources.cmake)
+include(cmake/resources.cmake)
 
 #######################################################################
 # options
 #######################################################################
-include(CMake/options.cmake)
+include(cmake/options.cmake)
 
 #######################################################################
 # Disable automatic code signing on macOS when using Xcode.
@@ -127,7 +127,7 @@ unset(debug_build)
 #######################################################################
 
 if(NTK_HAVE_CAIRO)
-  add_subdirectory(cairo)
+  add_subdirectory(src/cairo)
 endif()
 
 #######################################################################
@@ -189,7 +189,7 @@ endif()
 set(NTK_FLUID_EXECUTABLE "")
 
 if(NTK_BUILD_FLUID)
-  add_subdirectory(fluid)
+  add_subdirectory(tools/fluid)
 endif(NTK_BUILD_FLUID)
 
 # Set NTK_FLUID_EXECUTABLE in the cache for user projects.
@@ -204,7 +204,7 @@ set(NTK_FLUID_EXECUTABLE
 #######################################################################
 
 if(NTK_BUILD_NTK_OPTIONS)
-  add_subdirectory(ntk-options)
+  add_subdirectory(tools/ntk-options)
 endif(NTK_BUILD_NTK_OPTIONS)
 
 #######################################################################
@@ -214,16 +214,16 @@ endif(NTK_BUILD_NTK_OPTIONS)
 # these two would only differ in paths, so common variables are set here
 #######################################################################
 
-include(CMake/variables.cmake)
+include(cmake/variables.cmake)
 
 #######################################################################
 # final config and export
 #######################################################################
 
-include(CMake/export.cmake)
+include(cmake/export.cmake)
 
 configure_file(
-  ${CMAKE_CURRENT_SOURCE_DIR}/n_config.cmake.in
+  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/n_config.cmake.in
   ${CMAKE_CURRENT_BINARY_DIR}/NTK/n_config.h
   @ONLY
 )
@@ -233,7 +233,7 @@ configure_file(
 #######################################################################
 
 if(NTK_BUILD_TEST)
-  add_subdirectory(test)
+  add_subdirectory(demos)
 endif(NTK_BUILD_TEST)
 
 if(NTK_BUILD_EXAMPLES)
@@ -260,7 +260,7 @@ install(FILES
 # installation
 #######################################################################
 
-include(CMake/install.cmake)
+include(cmake/install.cmake)
 
 #######################################################################
 # Generate Library Export Headers          *** EXPERIMENTAL *** WIP ***
@@ -310,7 +310,7 @@ endif(NTK_BUILD_SHARED_LIBS AND GENERATE_EXPORT_HEADERS)
 #######################################################################
 
 include(FeatureSummary)         # CMake Feature Summary
-include(CMake/n_summary.cmake) # special NTK summary macros
+include(cmake/n_summary.cmake) # special NTK summary macros
 
 # CMake Feature Summary
 
@@ -328,7 +328,7 @@ n_summary_build("The OpenGL library"  lib  NTK_USE_GL              NTK_BUILD_GL)
 n_summary_build("fluid"               bin  NTK_BUILD_FLUID         NTK_BUILD_FLUID)
 n_summary_build("ntk-options"        bin  NTK_BUILD_NTK_OPTIONS  NTK_BUILD_NTK_OPTIONS)
 
-n_summary_build("Test programs"     bin/test      NTK_BUILD_TEST      NTK_BUILD_TEST)
+n_summary_build("Demo programs"     bin/demos     NTK_BUILD_TEST      NTK_BUILD_TEST)
 n_summary_build("Example programs"  bin/examples  NTK_BUILD_EXAMPLES  NTK_BUILD_EXAMPLES)
 
 message(STATUS "")

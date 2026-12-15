@@ -23,7 +23,7 @@
 #include <NTK/N_Image.H>
 #include <NTK/N_Tiled_Image.H>
 #include <NTK/N_Image_Surface.H>
-#include "test/pixmaps/tile.xpm"
+#include "../demos/pixmaps/tile.xpm"
 
 
 void cb(N_Widget *w, void *) {

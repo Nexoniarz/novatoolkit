@@ -25,7 +25,7 @@
 #include <cairo/cairo.h>
 
 extern "C" {
-#  include "../../../libdecor/src/os-compatibility.h" // for libdecor_os_create_anonymous_file()
+#  include "../../../third_party/libdecor/src/os-compatibility.h" // for libdecor_os_create_anonymous_file()
 }
 
 // used by create_shm_buffer and do_buffer_release
