@@ -18,6 +18,7 @@
 - **File dialogs** through the freedesktop portal: the desktop's own dialog
   (GNOME, KDE), also in Flatpak; filters, folders, multi-select.
   `NTK_FILE_CHOOSER` picks a backend. docs/desktop.md lists all settings.
+- **Icons:** new `N_Icon` loads icons by name from the desktop's icon theme; symbolic icons follow the text colour and dark mode.
 - **Notifications:** new `N_Notify` (desktop notifications with buttons and callbacks; Linux/BSD).
 - `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
 

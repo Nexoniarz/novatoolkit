@@ -60,6 +60,7 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] `N_Card`, `N_Chip`, `N_Badge`, `N_Avatar`
 - [x] Indeterminate progress
 - [x] Desktop notifications (`N_Notify`), Linux/BSD
+- [x] Icon themes (`N_Icon`), Linux/BSD
 - [ ] Notifications on Windows and macOS
 - [ ] Header bar (title bar with controls; client-side decorations on Wayland)
 - [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`

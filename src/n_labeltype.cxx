@@ -23,6 +23,14 @@
 #include <NTK/N_Group.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Image.H>
+#include <NTK/N_Icyus.H>
+
+// The gap between a label's image and its text: the widget's own, else
+// Icyus's (8 beside, 4 above), else none as in classic NTK.
+static int gap(const N_Label *o) {
+  if (o->spacing || !o->image || !o->value || !*o->value || !N_Icyus::active()) return o->spacing;
+  return (o->align_ & NTK_ALIGN_IMAGE_NEXT_TO_TEXT) ? ICYUS_SPACE_2 : ICYUS_SPACE_1;
+}
 
 void
 n_no_label(const N_Label*,int,int,int,int,N_Align) {}
@@ -32,7 +40,7 @@ n_normal_label(const N_Label* o, int X, int Y, int W, int H, N_Align align)
 {
   n_font(o->font, o->size);
   n_color((N_Color)o->color);
-  n_draw(o->value, X, Y, W, H, align, o->image, 1, o->spacing);
+  n_draw(o->value, X, Y, W, H, align, o->image, 1, gap(o));
 }
 
 void
@@ -44,11 +52,11 @@ n_normal_measure(const N_Label* o, int& W, int& H) {
     if (o->align_ & NTK_ALIGN_IMAGE_BACKDROP) {          // backdrop: ignore
       // ignore backdrop image for calculation
     } else if (o->align_ & NTK_ALIGN_IMAGE_NEXT_TO_TEXT) { // text and image side by side
-      W += iw + o->spacing;
+      W += iw + gap(o);
       if (ih > H) H = ih;
     } else {
       if (iw > W) W = iw;
-      H += ih + o->spacing;
+      H += ih + gap(o);
     }
   }
 }

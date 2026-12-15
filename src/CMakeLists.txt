@@ -169,6 +169,7 @@ set(CPPFILES
   N_Motion.cxx
   N_Accessible.cxx
   N_Notify.cxx
+  n_icon_theme.cxx
   n_atspi.cxx
   N_Avatar.cxx
   N_Badge.cxx
@@ -519,6 +520,7 @@ set(IMGCPPFILES
   N_PNM_Image.cxx
   N_Image_Reader.cxx
   N_SVG_Image.cxx
+  N_Icon.cxx
   nanosvg.cxx
   drivers/SVG/N_SVG_File_Surface.cxx
 )
@@ -752,6 +754,9 @@ if(NTK_USE_DBUS AND DBUS_FOUND)
   # desktop notifications
   set_property(SOURCE N_Notify.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_NOTIFY_DBUS=1)
   set_property(SOURCE N_Notify.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+  # the desktop's icon theme
+  set_property(SOURCE n_icon_theme.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICON_THEME_DBUS=1)
+  set_property(SOURCE n_icon_theme.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
 endif()
 
 if(USE_PANGO)
