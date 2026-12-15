@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# NovaToolkit developer command. Run `./ntk help`.
+#
+# With Nix installed, this re-runs itself inside the project's dev shell
+# (flake.nix), so every build dependency is there without installing anything.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1; then
+    exec nix develop "$here" --command "$here/ntk" "$@"
+fi
+
+exec python3 "$here/scripts/ntk.py" "$@"

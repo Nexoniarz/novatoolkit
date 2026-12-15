@@ -68,6 +68,7 @@ set(SIMPLE_SOURCES
   tree-custom-sort
   tree-of-tables
   tree-simple
+  welcome
   wizard-simple
 )
 

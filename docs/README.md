@@ -1,0 +1,28 @@
+# NTK documentation
+
+**Using NTK**
+- [Getting started](getting-started.md): build NTK and write the first app
+- [Names](names.md): how NTK names things, and the FLTK → NTK name map
+- [Manual](manual/): full API manual (inherited from FLTK, see note below)
+
+**Working on NTK**
+- [Working on NTK](working-on-ntk.md): build, debug, test on X11 and Wayland, commit
+- [Project layout](project-layout.md): what lives where
+
+**Direction**
+- [Roadmap](roadmap.md): modernization, accessibility, new widgets
+- [Decisions](decisions.md): why things are the way they are
+
+**History**
+- [upstream-fltk/](upstream-fltk/): FLTK's original changelogs, READMEs and
+  license, unchanged
+
+## About the manual
+
+`docs/manual/` is FLTK's API manual with all names converted to NTK names.
+The API is the same, so it's accurate for what exists today. Its prose
+still describes FLTK in places and some pictures show old names; it's being
+rewritten as NTK changes. Build it with `-DNTK_BUILD_HTML_DOCS=ON` (needs Doxygen).
+
+The header files in `include/NTK/` carry the same documentation as comments
+and are always current.
