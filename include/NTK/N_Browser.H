@@ -303,6 +303,9 @@ public:
     \see topline(), middleline(), bottomline(), displayed(), lineposition()
   */
   int displayed(int line) const { return N_Browser_::displayed(find_line(line)); }
+  /** Where \p line is drawn, in window coordinates. Returns 0 if it is
+    hidden or scrolled out of view (then X, Y, W, H are still set). */
+  int line_box(int line, int &X, int &Y, int &W, int &H) const;
 
   /**
     Make the item at the specified \p line visible().

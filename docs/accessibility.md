@@ -1,0 +1,91 @@
+# Accessibility
+
+NTK apps work with screen readers, braille displays, voice control and
+accessibility test tools. Every widget is shown to them with:
+
+- a **role**: button, check box, switch, slider, text field, list…
+- a **name**: what is read out ("Save", "Volume")
+- its **state**: checked, focused, disabled, selected, busy…
+- its **value** for sliders, spinners and progress bars, with min and max
+- its **text** for fields and combo boxes (password fields read as dots)
+- **actions**: press a button, toggle a switch, pick a list item or a tab
+
+Focus, checking, value and text changes are announced as they happen.
+
+## You mostly do nothing
+
+NTK works all of this out from the widgets themselves:
+
+| Widget | Read as | Name from |
+|---|---|---|
+| `N_Button`, `N_Return_Button` | push button (default) | label |
+| `N_Toggle_Button`, `N_Chip` | toggle button | label |
+| `N_Check_Button` | check box | label |
+| `N_Round_Button`, radio buttons | radio button | label |
+| `N_Switch`, `N_Light_Button` | switch | label |
+| `N_Input`, `N_Search_Input` | text field | label, else placeholder |
+| `N_Secret_Input` | password text | label |
+| `N_Text_Editor`, multiline input | text | label |
+| `N_Slider`, `N_Scrollbar`, `N_Dial` | slider, scroll bar, dial | label |
+| `N_Counter`, `N_Spinner`, `N_Value_Input` | spin button | label |
+| `N_Progress` | progress bar (busy when indeterminate) | label |
+| `N_Choice` | combo box | label |
+| `N_Browser`, `N_Nav` | list, with list items | label |
+| `N_Tabs` | page tab list, page tabs | each page's label |
+| `N_Card` | grouping | label |
+| `N_Avatar` | image | the person's name |
+| A box with text | label; heading when the text is 20px or bigger | its text |
+
+Labels are read without their `&` shortcut marks. A field, list or bar
+without a label of its own is named by the text right before it, the way
+people read it. Tooltips become descriptions.
+
+## When you need to say more
+
+A button that only shows an icon has nothing to read out. Name it:
+
+```cpp
+#include <NTK/N_Accessible.H>
+
+N_Accessible::name(back, "Back");
+N_Accessible::description(search, "Searches all mail");
+N_Accessible::role(title, N_ROLE_HEADING);
+N_Accessible::role(decoration, N_ROLE_NONE);     // hide it
+```
+
+Own widgets: set the role that matches what it does, and call
+`N_Accessible::changed(w)` when its name changes in a way NTK can't see.
+The full API (roles, states, values, text, items) is in
+`include/NTK/N_Accessible.H`.
+
+## Checklist for new widgets
+
+- It has a role, and a name when it is something you use.
+- Everything it does can be done with the keyboard, and focus shows (use
+  `N_Icyus::focus_visible()` to draw the ring).
+- It uses Icyus role colours, so high contrast and dark mode work.
+- Its motion goes through `N_Motion`, so reduced motion turns it off.
+- It reads correctly in the AT-SPI test below.
+
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Linux, BSD | **AT-SPI2** (Orca, Accerciser, dogtail, …) |
+| Windows | UI Automation: planned |
+| macOS | NSAccessibility: planned |
+
+On Linux NTK switches accessibility on by itself when assistive technology
+runs (also when it starts after the app), and costs nothing otherwise.
+`NTK_A11Y=1` forces it on (handy for test tools), `NTK_A11Y=0` keeps it off.
+It needs D-Bus at build time (`dbus` in the dev shell).
+
+## Trying it
+
+With Orca: start Orca (Super+Alt+S on GNOME), then any NTK app. Or look at
+the tree with Accerciser:
+
+```sh
+NTK_A11Y=1 ./ntk run icyus-widgets &
+nix run nixpkgs#accerciser
+```

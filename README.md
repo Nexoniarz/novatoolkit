@@ -43,6 +43,9 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
   generators, no runtime. Ships its own image libraries.
 - **Fast.** Starts instantly, small binaries, can link statically.
 - **X11 and Wayland, both first-class.**
+- **Accessible.** Screen readers (Orca) read every widget: role, name,
+  state, value, text. Nothing to add for most apps; see
+  [accessibility](docs/accessibility.md).
 - **Looks current and fits the desktop.** Its look is [Icyus](docs/icyus.md):
   one accent colour, light and dark, springy motion. It follows the
   desktop's dark mode, accent colour, contrast and reduced-motion settings

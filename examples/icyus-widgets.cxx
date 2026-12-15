@@ -23,6 +23,7 @@
 #include <NTK/N_Avatar.H>
 #include <NTK/N_Switch.H>
 #include <NTK/N_Toast.H>
+#include <NTK/N_Accessible.H>
 #include <stdio.h>
 
 static N_Window *win;
@@ -68,6 +69,7 @@ int main(int argc, char **argv) {
   for (const char *p : places) nav->add(p);
   nav->value(0);
   nav->callback(nav_cb);
+  N_Accessible::name(nav, "Folders");   // what screen readers call it
 
   // Top bar
   title = text(244, 16, 200, 40, "Inbox", ICYUS_TYPE_HEADLINE_SM);

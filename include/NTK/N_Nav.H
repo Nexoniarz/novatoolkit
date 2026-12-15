@@ -28,8 +28,6 @@ class NTK_EXPORT N_Nav : public N_Widget {
   char **items_;
   int count_, cap_;
   int value_, hover_;
-  int item_at(int ex, int ey) const;
-  void item_box(int i, int &X, int &Y, int &W, int &H) const;
 protected:
   void draw() NTK_OVERRIDE;
 public:
@@ -48,6 +46,10 @@ public:
   void value(int i);
   /** Where you are: the index of the current place, or -1. */
   int value() const { return value_; }
+  /** The place at window position \p ex, \p ey, or -1. */
+  int item_at(int ex, int ey) const;
+  /** Where place \p i is drawn, in window coordinates. */
+  void item_box(int i, int &X, int &Y, int &W, int &H) const;
 };
 
 #endif

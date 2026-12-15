@@ -22,6 +22,7 @@
 #include <NTK/n_string_functions.h>
 #include <stdlib.h>
 #include "flstring.h"
+#include <NTK/N_Accessible.H>
 #include <NTK/N_Motion.H>
 
 
@@ -167,6 +168,7 @@ extern void n_throw_focus(N_Widget*); // in N_x.cxx
 N_Widget::~N_Widget() {
   Ntk::clear_widget_pointer(this);
   N_Motion::forget(this);
+  N_Accessible::forget_(this);
   if (flags() & COPIED_LABEL) free((void *)(label_.value));
   if (flags() & COPIED_TOOLTIP) free((void *)(tooltip_));
   image(NULL);

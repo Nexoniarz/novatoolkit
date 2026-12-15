@@ -2,6 +2,13 @@
 
 ## 0.2: Modern look (in progress)
 
+- **Accessibility (screen readers):** new `N_Accessible`. Every widget has
+  a role, name, state, value, text and actions, worked out from the widget
+  itself. Linux/BSD: AT-SPI2 bridge (Orca), on when assistive technology
+  runs. List and nav items, tabs, focus, checked, value and text events.
+  See docs/accessibility.md.
+- `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
+
 **NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**
 
 - New default scheme `"icyus"`. `Ntk::scheme("none")` or `NTK_SCHEME=none`

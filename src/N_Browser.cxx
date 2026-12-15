@@ -953,3 +953,21 @@ N_Select_Browser::N_Select_Browser(int X,int Y,int W,int H,const char *L)
 {
   type(NTK_SELECT_BROWSER);
 }
+
+int N_Browser::line_box(int line, int &X, int &Y, int &W, int &H) const {
+  int bx, by, bw, bh;
+  bbox(bx, by, bw, bh);
+  X = bx; W = bw; Y = by; H = 0;
+  if (line < 1 || line > lines) return 0;
+  int y = by - vposition();
+  void *target = find_line(line);
+  for (void *it = item_first(); it; it = item_next(it)) {
+    int h = item_height(it);
+    if (it == target) {
+      Y = y; H = h;
+      return h > 0 && y + h > by && y < by + bh;
+    }
+    y += h;
+  }
+  return 0;
+}

@@ -167,6 +167,8 @@ set(CPPFILES
   n_icyus_portal.cxx
   N_Icyus.cxx
   N_Motion.cxx
+  N_Accessible.cxx
+  n_atspi.cxx
   N_Avatar.cxx
   N_Badge.cxx
   N_Card.cxx
@@ -738,6 +740,9 @@ set_source_files_properties(N_Icyus.cxx PROPERTIES COMPILE_DEFINITIONS
 if(NTK_USE_DBUS AND DBUS_FOUND)
   set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_PORTAL=1)
   set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+  # accessibility: AT-SPI2 for screen readers
+  set_property(SOURCE n_atspi.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_A11Y_ATSPI=1)
+  set_property(SOURCE n_atspi.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
 endif()
 
 if(USE_PANGO)

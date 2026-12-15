@@ -41,15 +41,17 @@ See [icyus.md](icyus.md).
 
 ## 0.3: Accessibility
 NTK apps should be usable with a screen reader, keyboard only, and high contrast.
-- [ ] Accessibility model in the core: every widget reports a role, name,
-      value, state and actions (`N_Widget::accessible()` or similar)
-- [ ] Linux: AT-SPI over D-Bus (Orca screen reader)
+- [x] Accessibility model in the core: every widget reports a role, name,
+      value, state, text and actions (`N_Accessible`)
+- [x] Linux/BSD: AT-SPI2 over D-Bus (Orca); starts when a screen reader does
+- [ ] Tables and trees: rows and cells as their own objects
+- [ ] Menus: menu items while a menu is open
 - [ ] Windows: UI Automation
 - [ ] macOS: NSAccessibility
 - [ ] Keyboard: every widget reachable and usable without a mouse, visible
       focus everywhere
 - [ ] High-contrast mode and larger-text support
-- [ ] Accessibility checklist for new widgets
+- [x] Accessibility checklist for new widgets (docs/accessibility.md)
 
 ## 0.4: Modern widgets
 - [x] `N_Switch`, `N_Toast`, `N_Nav` (sidebar), `N_Search_Input`

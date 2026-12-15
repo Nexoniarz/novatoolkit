@@ -547,11 +547,13 @@ void N_Window::label(const char *name, const char *mininame) {
 }
 
 extern bool n_scheme_chosen;
+#include "n_a11y.h"
 
 void N_Window::show() {
   // The first window shown picks NTK's default scheme (icyus), unless the
   // program, NTK_SCHEME or -scheme already chose one.
   if (!n_scheme_chosen) Ntk::scheme(NULL);
+  n_a11y_bridge_start();    // screen readers: once, if assistive technology runs
   image(Ntk::scheme_bg_);
   if (Ntk::scheme_bg_) {
     labeltype(NTK_NORMAL_LABEL);
