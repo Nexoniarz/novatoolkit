@@ -38,6 +38,9 @@ class NTK_EXPORT N_Progress : public N_Widget {
   float value_,
         minimum_,
         maximum_;
+  bool  busy_;          // indeterminate: no value, keeps moving
+  double phase_;        // where the moving part is (0..1)
+  static void tick_(void *);
 
   protected:
 
@@ -46,6 +49,12 @@ class NTK_EXPORT N_Progress : public N_Widget {
   public:
 
   N_Progress(int x, int y, int w, int h, const char *l = 0);
+  ~N_Progress();
+  /** Shows that work goes on without saying how far it is: a part of the
+    bar keeps moving along it until set back to false. */
+  void indeterminate(bool on);
+  /** True while the bar is indeterminate. */
+  bool indeterminate() const { return busy_; }
 
   /** Sets the maximum value in the progress widget.  */
   void  maximum(float v) { maximum_ = v; redraw(); }

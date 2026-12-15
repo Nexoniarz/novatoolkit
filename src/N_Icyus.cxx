@@ -507,3 +507,5 @@ void n_icyus_unload_font() {
   for (int i = 0; i < 4; i++) Ntk::set_font((N_Font)(NTK_HELVETICA + i), saved_fonts[i]);
   font_on = false;
 }
+
+bool N_Icyus::focus_visible() { return n_keyboard_focus && Ntk::visible_focus(); }

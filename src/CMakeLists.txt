@@ -167,6 +167,13 @@ set(CPPFILES
   n_icyus_portal.cxx
   N_Icyus.cxx
   N_Motion.cxx
+  N_Avatar.cxx
+  N_Badge.cxx
+  N_Card.cxx
+  N_Chip.cxx
+  N_Nav.cxx
+  N_Search_Input.cxx
+  N_Toast.cxx
   n_gtk.cxx
   n_labeltype.cxx
   n_open_uri.cxx

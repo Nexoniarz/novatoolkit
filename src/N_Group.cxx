@@ -928,6 +928,9 @@ void N_Group::draw_children() {
   }
 
   if (damage() & ~NTK_DAMAGE_CHILD) { // redraw the entire thing:
+    // first what children show under their neighbours (shadows)
+    for (int i = 0; i < children_; i++)
+      if (a[i]->visible() && !a[i]->as_window()) a[i]->draw_shadow();
     for (int i=children_; i--;) {
       N_Widget& o = **a++;
       draw_child(o);

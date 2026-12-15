@@ -169,6 +169,22 @@ static const Icyus_Ref icyus_recipe[{len(MODES)}][{len(roles)}] = {{
     for k, v in items(found["motion"]["easing"]):
         c = v["$value"]
         motion += f"\nstatic const double ICYUS_EASING_{c_ident(k)}[4] = {{ {', '.join(fmt(x) for x in c)} }};"
+    # Shadows: each elevation is up to 2 layers of colour (RGBA), offset, blur, spread
+    elev_rows = []
+    for k, v in items(found["elevation"]):
+        layers = v["$value"] if isinstance(v["$value"], list) else [v["$value"]]
+        cells = []
+        for L in layers[:2]:
+            c = L["color"].lstrip("#")
+            cells.append("{ 0x%s, %s, %d, %d, %d, %d }" % (c[:6], fmt(int(c[6:8], 16) / 255),
+                         round(L["offsetX"]["value"]), round(L["offsetY"]["value"]), round(L["blur"]["value"]), round(L["spread"]["value"])))
+        while len(cells) < 2:
+            cells.append("{ 0x000000, 0.0, 0, 0, 0, 0 }")
+        elev_rows.append(f"  {{ {cells[0]}, {cells[1]} }}, /* elevation {k} */ \\")
+    elevation = ("struct Icyus_Shadow { unsigned rgb; double alpha; int dx, dy, blur, spread; };\n"
+                 f"#define ICYUS_ELEVATION_COUNT {len(elev_rows)}\n"
+                 "/** Shadow layers of each elevation (0 none .. 3 floating). */\n"
+                 "#define ICYUS_ELEVATIONS { \\\n" + "\n".join(elev_rows) + "\n}")
     weights = "\n".join(f"static const int ICYUS_WEIGHT_{c_ident(k)} = {v['$value']};"
                         for k, v in items(typ["font"]["weight"]))
     type_rows = []
@@ -222,6 +238,9 @@ enum Icyus_Mode {{
 
 // Motion
 {motion}
+
+// Shadows (only for things that float)
+{elevation}
 
 // Font weights (variable font axis)
 {weights}

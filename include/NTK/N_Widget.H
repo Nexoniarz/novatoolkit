@@ -257,6 +257,12 @@ public:
    */
   virtual void draw() = 0;
 
+  /** Draws what this widget shows outside its own box and under its
+    neighbours, like a shadow. The parent group calls it for every child
+    before it draws any child, so shadows never cover other widgets.
+    The default draws nothing. */
+  virtual void draw_shadow() {}
+
   /** Handles the specified event.
       You normally don't call this method directly, but instead let NTK do
       it when the user interacts with the widget.

@@ -202,9 +202,7 @@ int N_Scrollbar::handle(int event) {
 // Icyus scrollbar: no box, a pill thumb, small arrows in the quiet text colour.
 // The thumb is placed exactly as N_Slider places it, so clicks still match.
 static void icyus_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, int H, double slider_size) {
-  N_Color bg = NTK_BACKGROUND_COLOR;
-  for (N_Widget *p = sb->parent(); p; p = p->parent())
-    if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+  N_Color bg = n_icyus_parent_bg(sb);
   n_rectf(sb->x(), sb->y(), sb->w(), sb->h(), bg);
 
   int thick = horiz ? H : W;

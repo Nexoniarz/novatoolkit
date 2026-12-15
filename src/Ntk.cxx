@@ -1382,9 +1382,14 @@ int Ntk::handle(int e, N_Window* window)
 
  \see Ntk::event_dispatch(N_Event_Dispatch)
  */
+// Focus rings show after keyboard use, not after clicks (like :focus-visible).
+bool n_keyboard_focus = false;
+
 int Ntk::handle_(int e, N_Window* window)
 {
   e_number = e;
+  if (e == NTK_KEYBOARD) n_keyboard_focus = true;
+  else if (e == NTK_PUSH) n_keyboard_focus = false;
   if (n_local_grab) return n_local_grab(e);
 
   N_Widget* wi = window;

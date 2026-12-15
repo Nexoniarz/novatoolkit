@@ -151,9 +151,7 @@ void N_Slider::draw(int X, int Y, int W, int H) {
   if (Ntk::is_scheme("icyus") && type() != NTK_HOR_FILL_SLIDER && type() != NTK_VERT_FILL_SLIDER) {
     // Icyus slider: accent track up to a thin handle, quiet track after it.
     // no box: the slider sits right on its parent, so clear with its colour
-    N_Color bg = NTK_BACKGROUND_COLOR;
-    for (N_Widget *p = parent(); p; p = p->parent())
-      if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+    N_Color bg = n_icyus_parent_bg(this);
     n_rectf(x(), y(), w(), h(), bg);
     double v = val;
     if (horizontal()) {

@@ -70,6 +70,7 @@ set(SIMPLE_SOURCES
   tree-simple
   welcome
   icyus-gallery
+  icyus-widgets
   wizard-simple
 )
 

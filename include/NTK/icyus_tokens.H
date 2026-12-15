@@ -132,6 +132,17 @@ static const double ICYUS_EASING_ENTER[4] = { 0.05, 0.7, 0.1, 1.0 };
 static const double ICYUS_EASING_EXIT[4] = { 0.3, 0.0, 0.8, 0.15 };
 static const double ICYUS_EASING_EFFECTS[4] = { 0.31, 0.94, 0.34, 1.0 };
 
+// Shadows (only for things that float)
+struct Icyus_Shadow { unsigned rgb; double alpha; int dx, dy, blur, spread; };
+#define ICYUS_ELEVATION_COUNT 4
+/** Shadow layers of each elevation (0 none .. 3 floating). */
+#define ICYUS_ELEVATIONS { \
+  { { 0x000000, 0.0, 0, 0, 0, 0 }, { 0x000000, 0.0, 0, 0, 0, 0 } }, /* elevation 0 */ \
+  { { 0x0b1424, 0.30196078431372547, 0, 1, 2, 0 }, { 0x0b1424, 0.14901960784313725, 0, 2, 6, 0 } }, /* elevation 1 */ \
+  { { 0x0b1424, 0.23921568627450981, 0, 2, 4, 0 }, { 0x0b1424, 0.1411764705882353, 0, 8, 20, -2 } }, /* elevation 2 */ \
+  { { 0x0b1424, 0.23921568627450981, 0, 4, 8, 0 }, { 0x0b1424, 0.2, 0, 18, 44, -6 } }, /* elevation 3 */ \
+}
+
 // Font weights (variable font axis)
 static const int ICYUS_WEIGHT_REGULAR = 400;
 static const int ICYUS_WEIGHT_MEDIUM = 520;

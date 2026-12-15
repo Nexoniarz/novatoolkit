@@ -47,9 +47,7 @@ void N_Light_Button::draw() {
     // what shows behind the control: the button's own box, or its parent
     N_Color bg = color();
     if (!box()) {
-      bg = NTK_BACKGROUND_COLOR;
-      for (N_Widget *p = parent(); p; p = p->parent())
-        if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+      bg = n_icyus_parent_bg(this);
     }
     if (down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX) {
       n_icyus_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FAST), act, bg);
@@ -68,7 +66,7 @@ void N_Light_Button::draw() {
     }
     int lx = dx + cw + 8;
     draw_label(x() + lx, y(), w() - lx - bx, h());
-    if (Ntk::focus() == this && Ntk::visible_focus() && visible_focus())
+    if (Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
       n_icyus_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Icyus::color(ICYUS_SIGNAL), 2);
     return;
   }

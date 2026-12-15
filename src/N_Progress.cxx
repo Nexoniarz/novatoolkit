@@ -29,6 +29,7 @@
 #include <NTK/n_draw.H>
 #include <NTK/N_Group.H>
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Motion.H>
 #include "n_icyus.h"
 
 
@@ -64,18 +65,31 @@ void N_Progress::draw()
     double f = maximum_ > minimum_ ? (value_ - minimum_) / (maximum_ - minimum_) : 0;
     if (f < 0) f = 0; if (f > 1) f = 1;
     N_Color track = color() == NTK_BACKGROUND2_COLOR ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : color();
-    N_Color fill  = selection_color() == NTK_YELLOW ? N_Icyus::color(ICYUS_PRIMARY) : selection_color();
-    if (!active_r()) { track = n_inactive(track); fill = n_inactive(fill); }
-    N_Color bg = NTK_BACKGROUND_COLOR;
-    for (N_Widget *p = parent(); p; p = p->parent())
-      if (p->box() != NTK_NO_BOX || p->as_window()) { bg = p->color(); break; }
+    bool dawn = selection_color() == NTK_YELLOW;     // default: Icyus's primary-to-signal gradient
+    N_Color fill  = dawn ? N_Icyus::color(ICYUS_PRIMARY) : selection_color();
+    N_Color fill2 = dawn ? N_Icyus::color(ICYUS_SIGNAL) : fill;
+    if (!active_r()) { track = n_inactive(track); fill = n_inactive(fill); fill2 = n_inactive(fill2); }
+    N_Color bg = n_icyus_parent_bg(this);
     n_rectf(x(), y(), w(), h(), bg);
     int th = h() > 16 && label() ? 16 : h();     // with a label the bar stays thin
     if (th > 16) th = 16;
     int ty = y() + (h() - th) / 2;
     n_icyus_rrect_fill(x(), ty, w(), th, th / 2.0, track);
-    int pw = (int)(w() * f + .5);
-    if (pw > 0) n_icyus_rrect_fill(x(), ty, pw < th ? th : pw, th, th / 2.0, fill);
+    if (busy_) {
+      // a part 40% long runs along the track; with reduced motion it rests in the middle
+      double seg = w() * 0.4;
+      double pos = N_Motion::reduced() ? (w() - seg) / 2 : -seg + (w() + seg) * phase_;
+      double a = pos < 0 ? 0 : pos, b = pos + seg > w() ? w() : pos + seg;
+      if (b - a > 1) {
+        n_push_clip(x(), ty, w(), th);
+        n_icyus_gradient_pill(x() + a, ty, b - a, th, fill, fill2);
+        n_pop_clip();
+      }
+    } else {
+      int pw = (int)(w() * f + .5);
+      if (pw > 0) n_icyus_gradient_pill(x(), ty, pw < th ? th : pw, th,
+                                        fill, n_color_average(fill2, fill, (float)f));
+    }
     draw_label();
     return;
   }
@@ -125,7 +139,31 @@ N_Progress::N_Progress(int X, int Y, int W, int H, const char* L)
   align(NTK_ALIGN_INSIDE);
   box(NTK_DOWN_BOX);
   color(NTK_BACKGROUND2_COLOR, NTK_YELLOW);
+  busy_ = false;
+  phase_ = 0;
   minimum(0.0f);
   maximum(100.0f);
   value(0.0f);
+}
+
+N_Progress::~N_Progress() {
+  Ntk::remove_timeout(tick_, this);
+}
+
+void N_Progress::tick_(void *v) {
+  N_Progress *p = (N_Progress *)v;
+  if (!p->busy_) return;
+  p->phase_ += 1.0 / (60 * 1.6);         // one run every 1.6 s
+  if (p->phase_ >= 1) p->phase_ -= 1;
+  if (p->visible_r() && !N_Motion::reduced()) p->redraw();
+  Ntk::repeat_timeout(1.0 / 60, tick_, v);
+}
+
+void N_Progress::indeterminate(bool on) {
+  if (on == busy_) return;
+  busy_ = on;
+  phase_ = 0;
+  if (on) Ntk::add_timeout(1.0 / 60, tick_, this);
+  else Ntk::remove_timeout(tick_, this);
+  redraw();
 }

@@ -85,6 +85,10 @@ public:
   /** True while the icyus scheme's colours are in use. */
   static bool active();
 
+  /** True when focus rings should show: after keyboard use, not after a
+    click (as CSS :focus-visible). Use it in your own draw() code. */
+  static bool focus_visible();
+
   /** Gives a widget a colour style: fill, label and toggled colours. */
   static void style(N_Widget *w, Icyus_Style s);
 

@@ -171,6 +171,7 @@ static int focus_kind(N_Boxtype bt) {
 }
 
 static void focus_ring(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Color) {
+  if (!n_keyboard_focus) return;   // after a click: no ring
   double r = (bt == _FL_ROUND_UP_BOX || bt == _FL_ROUND_DOWN_BOX)
            ? (w < h ? w : h) / 2.0 : radius_for(focus_kind(bt), w, h);
   N_Color save = n_color();
@@ -299,5 +300,88 @@ int n_icyus_box_is_round(N_Boxtype b) {
       return 1;
     default:
       return 0;
+  }
+}
+
+// ------------------------------------------------------------------ shared helpers
+
+#include <NTK/N_Widget.H>
+#include <NTK/N_Group.H>
+
+N_Color n_icyus_parent_bg(const N_Widget *w) {
+  for (N_Widget *p = w->parent(); p; p = p->parent())
+    if (p->box() != NTK_NO_BOX || p->as_window()) return p->color();
+  return NTK_BACKGROUND_COLOR;
+}
+
+// A rounded rectangle with its own radius per corner (top-left, top-right,
+// bottom-right, bottom-left): Icyus sharpens one corner of a chosen item.
+void n_icyus_rrect4_fill(double x, double y, double w, double h,
+                         double tl, double tr, double br, double bl, N_Color c) {
+  if (w <= 0 || h <= 0) return;
+  double m = (w < h ? w : h) / 2;
+  if (tl > m) tl = m; if (tr > m) tr = m; if (br > m) br = m; if (bl > m) bl = m;
+  n_color(c);
+  n_begin_complex_polygon();
+  if (tr > 0.5) n_arc(x + w - tr, y + tr, tr, 90, 0); else n_vertex(x + w, y);
+  if (br > 0.5) n_arc(x + w - br, y + h - br, br, 360, 270); else n_vertex(x + w, y + h);
+  if (bl > 0.5) n_arc(x + bl, y + h - bl, bl, 270, 180); else n_vertex(x, y + h);
+  if (tl > 0.5) n_arc(x + tl, y + tl, tl, 180, 90); else n_vertex(x, y);
+  n_end_complex_polygon();
+}
+
+// A pill that goes from colour c1 at the left to c2 at the right (Icyus's
+// "dawn" gradient: primary to signal).
+void n_icyus_gradient_pill(double x, double y, double w, double h, N_Color c1, N_Color c2) {
+  if (w <= 0 || h <= 0) return;
+  double r = h / 2;
+  if (w <= h) { n_icyus_rrect_fill(x, y, w, h, w < h ? w / 2 : r, c1); return; }
+  n_icyus_circle_fill(x + r, y + r, r, c1);
+  n_icyus_circle_fill(x + w - r, y + r, r, c2);
+  double span = w - h;
+  int n = (int)(span / 2) + 1;
+  for (int i = 0; i < n; i++) {
+    double a = x + r + span * i / n, b = x + r + span * (i + 1) / n;
+    n_color(n_color_average(c2, c1, (float)((i + 0.5) / n)));
+    n_rectf((int)floor(a), (int)y, (int)ceil(b) - (int)floor(a), (int)ceil(h));
+  }
+}
+
+// How much of a shadow (blurred edge) reaches d pixels outside the edge.
+static double shadow_cover(double d, double blur) {
+  if (blur <= 0) return d < 0.5 ? 1 : 0;
+  double sigma = blur / 2.0;
+  return 0.5 * erfc(d / (sigma * 1.4142135623730951));
+}
+
+// Icyus elevation 1..3 under a rounded box, painted onto the colour \p bg
+// that is behind it (so it needs no alpha blending from the platform).
+void n_icyus_shadow(int x, int y, int w, int h, double r, int level, N_Color bg) {
+  static const Icyus_Shadow E[ICYUS_ELEVATION_COUNT][2] = ICYUS_ELEVATIONS;
+  if (level <= 0) return;
+  if (level >= ICYUS_ELEVATION_COUNT) level = ICYUS_ELEVATION_COUNT - 1;
+  const Icyus_Shadow *L = E[level];
+  // one shared offset, weighted by how strong each layer is
+  double wsum = 0, ox = 0, oy = 0;
+  int reach = 0;
+  for (int i = 0; i < 2; i++) {
+    double wt = L[i].alpha * (L[i].blur + 1);
+    wsum += wt; ox += L[i].dx * wt; oy += L[i].dy * wt;
+    int rr = L[i].blur + L[i].spread;
+    if (rr > reach) reach = rr;
+  }
+  if (wsum > 0) { ox /= wsum; oy /= wsum; }
+  N_Color sc = n_rgb_color((uchar)(L[0].rgb >> 16), (uchar)(L[0].rgb >> 8), (uchar)L[0].rgb);
+  // dark surfaces: shadows read as a deeper dark, keep them a bit stronger
+  float boost = N_Icyus::is_dark() ? 1.4f : 1.0f;
+  for (int d = reach; d >= 0; d--) {
+    double keep = 1;
+    for (int i = 0; i < 2; i++)
+      keep *= 1 - L[i].alpha * shadow_cover(d - L[i].spread, L[i].blur);
+    double a = (1 - keep) * boost;
+    if (a < 0.004) continue;
+    if (a > 1) a = 1;
+    n_icyus_rrect_fill(x - d + ox, y - d + oy, w + 2 * d, h + 2 * d, r + d,
+                       n_color_average(sc, bg, (float)a));
   }
 }
