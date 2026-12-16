@@ -55,6 +55,7 @@ class N_Double_Window;
 class NTK_EXPORT N_Window : public N_Group {
   friend class N_X;
   friend class N_Window_Driver;
+  friend class N_Header_Bar;
 private:
   static char *default_xclass_;
   static char show_next_window_iconic_; // 1 means create next window in iconic form
@@ -558,6 +559,15 @@ public:
   void un_maximize();
   /** Returns whether the window is currently maximized */
   unsigned int maximize_active() const { return flags() & MAXIMIZED; }
+
+  /** Lets the user move the window with the mouse button that is down now, as if
+    they had pressed the title bar. For windows without one; call it when
+    handling NTK_PUSH or NTK_DRAG. Returns false if the desktop can't.
+    \see N_Header_Bar */
+  bool user_move();
+  /** The same for resizing. \p edges: which edges follow the mouse, a sum of
+    1 (left), 2 (right), 4 (top) and 8 (bottom). */
+  bool user_resize(int edges);
 public:
   /**
     Iconifies the window.  If you call this when shown() is false

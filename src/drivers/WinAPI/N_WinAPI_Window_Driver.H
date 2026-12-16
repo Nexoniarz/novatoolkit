@@ -99,6 +99,8 @@ public:
   void fullscreen_on() NTK_OVERRIDE;
   void fullscreen_off(int X, int Y, int W, int H) NTK_OVERRIDE;
   void maximize() NTK_OVERRIDE;
+  bool user_move() NTK_OVERRIDE;
+  bool user_resize(int edges) NTK_OVERRIDE;
   void un_maximize() NTK_OVERRIDE;
   bool maximize_needs_hide() NTK_OVERRIDE { return true; }
   void iconize() NTK_OVERRIDE;

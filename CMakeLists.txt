@@ -207,6 +207,11 @@ if(NTK_BUILD_NTK_OPTIONS)
   add_subdirectory(tools/ntk-options)
 endif(NTK_BUILD_NTK_OPTIONS)
 
+# ntk-theme: NTK's colours for GTK and Qt apps
+if(NTK_BUILD_NTK_OPTIONS AND NOT CMAKE_CROSSCOMPILING)
+  add_subdirectory(tools/ntk-theme)
+endif()
+
 #######################################################################
 # variables shared by export and install
 # export.cmake creates configuration files for direct use in a built but uninstalled NTK

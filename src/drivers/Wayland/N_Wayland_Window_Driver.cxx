@@ -36,6 +36,8 @@
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Menu_Button.H>
 #include "../../n_icyus.h"
+#include <NTK/N_Icyus.H>
+#include <sys/mman.h>
 #include <string.h>
 #include <math.h> // for ceil()
 #include <sys/types.h> // for pid_t
@@ -50,6 +52,7 @@ struct cursor_image { // as in wayland-cursor.c of the Wayland project source co
 
 extern "C" {
 # include "../../../third_party/libdecor/src/libdecor-plugin.h"
+# include "../../../third_party/libdecor/src/os-compatibility.h"
   uchar *n_libdecor_titlebar_buffer(struct libdecor_frame *frame, int *w, int *h, int *stride);
 }
 
@@ -71,6 +74,9 @@ N_Wayland_Window_Driver::N_Wayland_Window_Driver(N_Window *win) : N_Window_Drive
 {
   shape_data_ = NULL;
   ext_blur_ = NULL;
+  shadow_ = NULL;
+  shadow_sub_ = NULL;
+  shadow_buffer_ = NULL;
   standard_cursor_ = NTK_CURSOR_DEFAULT;
   in_handle_configure = false;
   screen_num_ = -1;
@@ -466,6 +472,7 @@ void N_Wayland_Window_Driver::hide() {
   }
   screen_num_ = -1;
   struct wld_window *wld_win = (struct wld_window*)ip->xid;
+  drop_shadow();
   if (wld_win) { // this test makes sure ip->xid has not been destroyed already
     N_Wayland_Graphics_Driver::buffer_release(wld_win);
     if (wld_win->kind == SUBWINDOW && wld_win->subsurface) {
@@ -1091,17 +1098,19 @@ static const struct xdg_surface_listener xdg_surface_listener = {
 };
 
 
-static bool parse_states_fullscreen(struct wl_array *states)
+static bool has_state(struct wl_array *states, uint32_t which)
 {
   uint32_t *p;
   // Replace wl_array_for_each(p, states) rejected by C++
   for (p = (uint32_t *)(states)->data;
       (const char *) p < ((const char *) (states)->data + (states)->size);
       (p)++) {
-    if (*p == XDG_TOPLEVEL_STATE_FULLSCREEN) return true;
+    if (*p == which) return true;
   }
   return false;
 }
+
+static bool parse_states_fullscreen(struct wl_array *states) { return has_state(states, XDG_TOPLEVEL_STATE_FULLSCREEN); }
 
 
 static void xdg_toplevel_configure(void *data, struct xdg_toplevel *xdg_toplevel,
@@ -1128,6 +1137,15 @@ static void xdg_toplevel_configure(void *data, struct xdg_toplevel *xdg_toplevel
     N_Window_Driver::driver(window->n_win)->wait_for_expose_value = 0;
   }
   float f = Ntk::screen_scale(window->n_win->screen_num());
+  bool maximized = has_state(states, XDG_TOPLEVEL_STATE_MAXIMIZED), was = window->n_win->maximize_active() != 0;
+  N_Window_Driver::driver(window->n_win)->is_maximized(maximized);
+  if (maximized != was) window->n_win->redraw();
+  // no size given: the one it had before it was maximized
+  if ((width == 0 || height == 0) && !maximized && window->floating_width) {
+    width = window->floating_width;
+    height = window->floating_height;
+  }
+  if (!maximized) window->floating_width = window->floating_height = 0;
   if (width == 0 || height == 0) {
     width = window->n_win->w() * f;
     height = window->n_win->h() * f;
@@ -1144,6 +1162,7 @@ static void xdg_toplevel_configure(void *data, struct xdg_toplevel *xdg_toplevel
 
 static void xdg_toplevel_close(void *data, struct xdg_toplevel *toplevel)
 {
+  Ntk::add_check((N_Timeout_Handler)delayed_close, ((struct wld_window *)data)->n_win);
 }
 
 
@@ -1471,6 +1490,54 @@ void N_Wayland_Window_Driver::blur_of(struct wl_surface *surface) {
     } else org_kde_kwin_blur_manager_unset(d->kde_blur, surface);
   }
   wl_region_destroy(all);
+}
+
+// The shadow is a surface of its own below the popup's and deaf to the mouse.
+// The popup's geometry stays its own size, so its place doesn't change.
+void N_Wayland_Window_Driver::popup_shadow(double radius, int level) {
+  struct wld_window *win = n_wl_xid(pWindow);
+  if (!win || win->kind != POPUP || !win->xdg_surface || !win->configured_width) return;
+  N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  float f = Ntk::screen_scale(pWindow->screen_num());
+  int W = int(pWindow->w() * f), H = int(pWindow->h() * f);
+  bool dark = N_Icyus::is_dark();
+  if (W < 1 || H < 1 || (shadow_ && W == shadow_w_ && H == shadow_h_ && dark == shadow_dark_)) return;
+  drop_shadow();
+  std::vector<unsigned> px;
+  int pad;
+  n_icyus_shadow_pixels(W, H, level, radius, f, pad, px);
+  int w = W + 2 * pad, h = H + 2 * pad;
+  size_t size = px.size() * 4;
+  int fd = libdecor_os_create_anonymous_file(size);
+  if (fd < 0) return;
+  void *mem = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  if (mem == MAP_FAILED) { close(fd); return; }
+  memcpy(mem, &px[0], size);
+  munmap(mem, size);
+  struct wl_shm_pool *pool = wl_shm_create_pool(d->wl_shm, fd, (int32_t)size);
+  shadow_buffer_ = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4, WL_SHM_FORMAT_ARGB8888);
+  wl_shm_pool_destroy(pool);
+  close(fd);
+  shadow_ = wl_compositor_create_surface(d->wl_compositor);
+  struct wl_region *none = wl_compositor_create_region(d->wl_compositor);
+  wl_surface_set_input_region(shadow_, none);
+  wl_region_destroy(none);
+  shadow_sub_ = wl_subcompositor_get_subsurface(d->wl_subcompositor, shadow_, win->wl_surface);
+  wl_subsurface_set_position(shadow_sub_, -pad, -pad);
+  wl_subsurface_place_below(shadow_sub_, win->wl_surface);
+  wl_surface_attach(shadow_, shadow_buffer_, 0, 0);
+  wl_surface_damage(shadow_, 0, 0, w, h);
+  wl_surface_commit(shadow_);                    // shows with the popup's next commit
+  xdg_surface_set_window_geometry(win->xdg_surface, 0, 0, W, H);
+  shadow_w_ = W; shadow_h_ = H; shadow_dark_ = dark;
+}
+
+void N_Wayland_Window_Driver::drop_shadow() {
+  if (!shadow_) return;
+  wl_subsurface_destroy(shadow_sub_);
+  wl_surface_destroy(shadow_);
+  wl_buffer_destroy(shadow_buffer_);
+  shadow_ = NULL; shadow_sub_ = NULL; shadow_buffer_ = NULL;
 }
 
 void N_Wayland_Window_Driver::clear_to_transparent() {
@@ -2236,12 +2303,45 @@ N_Wayland_Plugin *N_Wayland_Window_Driver::gl_plugin() {
 void N_Wayland_Window_Driver::maximize() {
   struct wld_window *xid = (struct wld_window *)N_X::flx(pWindow)->xid;
   if (xid->kind == DECORATED) libdecor_frame_set_maximized(xid->frame);
-  else N_Window_Driver::maximize();
+  else if (xid->kind == UNFRAMED && xid->xdg_toplevel) {
+    float f = Ntk::screen_scale(pWindow->screen_num());
+    xid->floating_width = pWindow->w() * f;
+    xid->floating_height = pWindow->h() * f;
+    is_maximized(false);                         // until the compositor says so
+    xdg_toplevel_set_maximized(xid->xdg_toplevel);
+  } else N_Window_Driver::maximize();
 }
 
 
 void N_Wayland_Window_Driver::un_maximize() {
   struct wld_window *xid = (struct wld_window *)N_X::flx(pWindow)->xid;
   if (xid->kind == DECORATED) libdecor_frame_unset_maximized(xid->frame);
-  else N_Window_Driver::un_maximize();
+  else if (xid->kind == UNFRAMED && xid->xdg_toplevel) {
+    is_maximized(true);
+    xdg_toplevel_unset_maximized(xid->xdg_toplevel);
+  } else N_Window_Driver::un_maximize();
+}
+
+
+bool N_Wayland_Window_Driver::user_move() {
+  N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  struct xdg_toplevel *t = xdg_toplevel();
+  if (!t || !d->seat) return false;
+  xdg_toplevel_move(t, d->get_wl_seat(), d->get_serial());
+  Ntk::e_state &= ~NTK_BUTTONS;                  // we won't see the release
+  Ntk::pushed(0);
+  return true;
+}
+
+
+bool N_Wayland_Window_Driver::user_resize(int edges) {
+  N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  struct xdg_toplevel *t = xdg_toplevel();
+  if (!t || !d->seat) return false;
+  uint32_t e = (edges & 1 ? XDG_TOPLEVEL_RESIZE_EDGE_LEFT : 0) | (edges & 2 ? XDG_TOPLEVEL_RESIZE_EDGE_RIGHT : 0) |
+               (edges & 4 ? XDG_TOPLEVEL_RESIZE_EDGE_TOP : 0) | (edges & 8 ? XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM : 0);
+  xdg_toplevel_resize(t, d->get_wl_seat(), d->get_serial(), e);
+  Ntk::e_state &= ~NTK_BUTTONS;
+  Ntk::pushed(0);
+  return true;
 }

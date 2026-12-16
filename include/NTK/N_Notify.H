@@ -25,7 +25,8 @@
   For news inside the app ("Message deleted — Undo") use N_Toast instead.
 
   Linux and BSD: org.freedesktop.Notifications (every desktop has it).
-  Elsewhere send() returns 0 for now.
+  Windows: the notification area; it has no buttons, so the callback gets
+  "default" only. macOS: send() returns 0 for now.
 */
 
 #ifndef N_Notify_H

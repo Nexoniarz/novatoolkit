@@ -2394,6 +2394,9 @@ void N_X11_Window_Driver::resize(int X,int Y,int W,int H) {
       }
     } else
       XMoveWindow(n_display, n_xid(pWindow), rint(X*s), rint(Y*s));
+#if NTK_USE_CAIRO
+    if (is_a_resize) drop_shadow(); else move_shadow();   // a new size draws a new one
+#endif
   }
 }
 
@@ -2534,6 +2537,28 @@ void N_X11_Window_Driver::fullscreen_off(int X, int Y, int W, int H) {
   }
 }
 
+
+// _NET_WM_MOVERESIZE: the window manager goes on with the mouse button that is down.
+static bool wm_drag(Window w, int how) {
+  if (!N_X11_Screen_Driver::ewmh_supported()) return false;
+  Window root, child;
+  int rx, ry, x, y;
+  unsigned mask;
+  if (!XQueryPointer(n_display, w, &root, &child, &rx, &ry, &x, &y, &mask)) return false;
+  XUngrabPointer(n_display, n_event_time);       // the button press gave it to us
+  send_wm_event(w, XInternAtom(n_display, "_NET_WM_MOVERESIZE", False), rx, ry, how, Button1, 1);
+  XFlush(n_display);
+  Ntk::e_state &= ~NTK_BUTTONS;                  // we won't see the release
+  Ntk::pushed(0);
+  return true;
+}
+
+bool N_X11_Window_Driver::user_move() { return wm_drag(n_xid(pWindow), 8); }
+
+bool N_X11_Window_Driver::user_resize(int edges) {
+  static const int how[] = { -1, 7, 3, -1, 1, 0, 2, -1, 5, 6, 4 };       // by 1 left, 2 right, 4 top, 8 bottom
+  return edges > 0 && edges < 11 && how[edges] >= 0 && wm_drag(n_xid(pWindow), how[edges]);
+}
 
 void N_X11_Window_Driver::maximize() {
   if (N_X11_Screen_Driver::ewmh_supported()) {
@@ -2784,7 +2809,7 @@ void N_X::make_xid(N_Window* win, XVisualInfo *visual, Colormap colormap)
     }
 
     // Make sure that borderless windows do not show in the task bar
-    if (!win->border()) {
+    if (!win->border() && !N_Window_Driver::driver(win)->has_header_bar()) {
       Atom net_wm_state = XInternAtom (n_display, "_NET_WM_STATE", 0);
       Atom net_wm_state_skip_taskbar = XInternAtom (n_display, "_NET_WM_STATE_SKIP_TASKBAR", 0);
       XChangeProperty (n_display, xp->xid, net_wm_state, XA_ATOM, 32,

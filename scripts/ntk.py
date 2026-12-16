@@ -187,6 +187,18 @@ def cmd_fluid(args: list[str]) -> None:
     cmd_run(["fluid", *args])
 
 
+def cmd_theme(args: list[str]) -> None:
+    """Write NTK's colours for GTK and Qt apps: ./ntk theme [--accent RRGGBB] [--mode dark] FOLDER"""
+    if not (BIN / "ntk-theme").exists():
+        cmd_build([])
+    sys.exit(subprocess.run([str(BIN / "ntk-theme"), *args]).returncode)
+
+
+def cmd_port(args: list[str]) -> None:
+    """Turn a program for FLTK into one for NTK: ./ntk port FOLDER [--write]"""
+    sys.exit(subprocess.run([sys.executable, str(ROOT / "scripts" / "ntk-port.py"), *args]).returncode)
+
+
 def cmd_clean(args: list[str]) -> None:
     """Delete the build folder."""
     if BUILD.exists():
@@ -210,6 +222,8 @@ COMMANDS = {
     "test": cmd_test,
     "windows": cmd_windows,
     "fluid": cmd_fluid,
+    "theme": cmd_theme,
+    "port": cmd_port,
     "clean": cmd_clean,
     "help": cmd_help,
 }

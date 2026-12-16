@@ -55,6 +55,11 @@ static void icyus_dial(N_Dial *o, int X, int Y, int W, int H, double a1, double 
   n_vertex(cx - 0.5 + s * f * from, cy - 0.5 + c * f * from);
   n_vertex(cx - 0.5 + s * f * 0.8, cy - 0.5 + c * f * 0.8);
   n_end_line();
+  if (Ntk::focus() == o && N_Icyus::focus_visible() && o->visible_focus()) {
+    n_color(N_Icyus::color(ICYUS_SIGNAL));
+    n_line_style(NTK_SOLID, 2);
+    n_begin_loop(); n_arc(cx - 0.5, cy - 0.5, f + 1, 0, 360); n_end_loop();
+  }
   n_line_style(0);
 }
 
@@ -125,6 +130,7 @@ void N_Dial::draw(int X, int Y, int W, int H) {
     n_begin_loop(); n_circle(-0.20, 0.20, 0.07); n_end_loop();
   }
   n_pop_matrix();
+  if (Ntk::focus() == this) draw_focus();
 }
 
 /**
@@ -169,6 +175,31 @@ int N_Dial::handle(int event, int X, int Y, int W, int H) {
   case NTK_ENTER: /* FALLTHROUGH */
   case NTK_LEAVE:
     return 1;
+  case NTK_FOCUS:
+  case NTK_UNFOCUS:
+    if (!Ntk::visible_focus()) return 0;
+    redraw();
+    return 1;
+  case NTK_KEYBOARD: {
+    double v = value(), step = 1;
+    switch (Ntk::event_key()) {
+      case NTK_Up: case NTK_Right: v = increment(v, 1); break;
+      case NTK_Down: case NTK_Left: v = increment(v, -1); break;
+      case NTK_Page_Up: step = -1;               // a tenth of the way
+      /* FALLTHROUGH */
+      case NTK_Page_Down: v = round(v - step * (maximum() - minimum()) / 10); break;
+      case NTK_Home: v = minimum(); break;
+      case NTK_End: v = maximum(); break;
+      default: return 0;
+    }
+    N_Widget_Tracker wp(this);
+    handle_push();
+    if (wp.deleted()) return 1;
+    handle_drag(clamp(v));
+    if (wp.deleted()) return 1;
+    handle_release();
+    return 1;
+  }
   default:
     return 0;
   }

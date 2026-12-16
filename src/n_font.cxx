@@ -29,7 +29,10 @@ double n_width(const char* c) {
   else return 0.0f;
 }
 
+void n_draw_seen(const char *str);      // n_draw.cxx
+
 void n_draw(const char* str, int x, int y) {
+  n_draw_seen(str);
   n_draw(str, (int) strlen(str), x, y);
 }
 

@@ -26,23 +26,27 @@ See [icyus.md](icyus.md).
 - [x] Gallery example: `./ntk run icyus-gallery`
 - [x] Follow the desktop on Linux/BSD: dark mode, accent, contrast, reduced
       motion, live (freedesktop portal)
-- [ ] Follow the desktop on Windows and macOS
-- [ ] Mona Sans on Windows and macOS
+- [x] Follow the desktop on Windows: dark mode, accent, contrast, animations,
+      text size; dark title bars
+- [x] Mona Sans on Windows (apps bring the file along)
+- [ ] Both on macOS
 - [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
       selection, tooltips
 - [x] Icyus tabs
 - [x] Icyus counter, spinner, input choice, tree
 - [x] Icyus drawing for dial, roller, adjuster
-- [ ] Icyus drawing for `N_Table` headers
+- [x] Icyus drawing for `N_Table` headers
 - [x] Live colour roles; button styles (`N_Icyus::style()`)
 - [x] Motion: `N_Motion` springs and fades; buttons, switches, checks,
       radios, nav, toasts; reduced motion respected
 - [x] Elevation shadows (cards, toasts); shadows drawn under neighbours
 - [x] Translucent windows, blur, glass panels (`N_Window::blur_behind()`, `N_Glass`)
 - [ ] Transparency on Windows (only whole windows now) and macOS
-- [ ] Shadows for menus and tooltips
+- [x] Shadows for menus and tooltips
 - [x] Focus rings only after keyboard use (focus-visible)
-- [ ] HiDPI / fractional scaling check on X11 and Wayland
+- [x] Looked at in scale 1.5 (X11) and 2 (Wayland)
+- [ ] Wayland's fractional-scale protocol (1.25 and the like are scaled by the
+      compositor now)
 
 ## 0.3: Accessibility
 NTK apps should be usable with a screen reader, keyboard only, and high contrast.
@@ -50,15 +54,16 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
       value, state, text and actions (`N_Accessible`)
 - [x] Linux/BSD: AT-SPI2 over D-Bus (Orca); starts when a screen reader does
 - [x] `N_Data_View` rows as list items
-- [ ] `N_Data_View` with columns as a real table (AT-SPI Table interface)
-- [ ] Tables and trees: rows and cells as their own objects
-- [ ] Menus: menu items while a menu is open
+- [x] `N_Data_View` with columns as a real table (AT-SPI Table interface)
+- [x] Tables and trees: cells and items as their own objects
+- [x] Menus: menu items while a menu is open
 - [x] Windows: UI Automation (tested in Wine)
 - [ ] ... heard with Narrator and NVDA on a real machine
 - [ ] macOS: NSAccessibility
-- [ ] Keyboard: every widget reachable and usable without a mouse, visible
-      focus everywhere
-- [ ] High-contrast mode and larger-text support
+- [ ] ... heard with Orca (tried with a test client only)
+- [x] Keyboard: Tab reaches the widgets, F10 the menu bar; dials, check lists
+      and positioners have keys; the focus scrolls into view
+- [x] High contrast, and the desktop's text size
 - [x] Accessibility checklist for new widgets (docs/accessibility.md)
 
 ## 0.4: Modern widgets
@@ -67,13 +72,14 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Indeterminate progress
 - [x] Desktop notifications (`N_Notify`), Linux/BSD
 - [x] Icon themes (`N_Icon`), Linux/BSD
-- [ ] Notifications on Windows and macOS
-- [ ] Header bar (title bar with controls; client-side decorations on Wayland)
+- [x] Notifications on Windows (without buttons)
+- [ ] Notifications on macOS
+- [x] Header bar: `N_Header_Bar`, a title bar with controls
 - [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`
 - [x] Adaptive layouts (window gets narrow → layout changes): `N_Split_View`
-- [ ] Toasts over any background (their corners show the window colour)
+- [x] Toasts over any background
 - [x] The desktop's file dialog by default (portal on Linux/BSD; native on Windows/macOS)
-- [ ] NTK's own file chooser in the Icyus style (the fallback)
+- [x] NTK's own file chooser in the Icyus style (the fallback)
 
 ## App building blocks
 See [building-apps.md](building-apps.md).
@@ -94,12 +100,11 @@ See [building-apps.md](building-apps.md).
 - [x] Rich text: lines of different heights, pictures, tables, copying
       formats to and from other apps
 - [x] Rich text: wrapped text in table cells
-- [ ] Rich text: scrolling by pixels
+- [x] Rich text: scrolling by pixels
 
 ## 0.5: Desktop integration
 - [x] xdg-desktop-portal: file chooser, color scheme, accent color, contrast, reduced motion
-- [ ] Theme bridge: GTK and Qt apps follow NTK's colors (export a GTK theme
-      and Qt color scheme)
+- [x] Theme bridge: `ntk-theme` writes NTK's colours for GTK and Qt apps
 - [ ] Input methods: verify IBus/Fcitx on X11 and Wayland, emoji input
 
 ## 0.6: Platforms
@@ -114,8 +119,10 @@ See [building-apps.md](building-apps.md).
 - More C++ modernization of the API where it helps (std::string, RAII),
   without breaking simple code
 - Shared libraries by default
-- `ntk port` tool: convert FLTK app code to NTK names
+- [x] `ntk port`: turns FLTK app code into NTK code
 - [x] Automated test suite (`./ntk test`, headless, X11 and Wayland)
-- [ ] Run it in CI (`.gitlab-ci.yml` is still FLTK's and doesn't work for NTK)
+- [x] CI: GitHub Actions, Linux and Wine on every push; a real Windows and
+      macOS by hand
+- [ ] ... its first run, and whatever macOS and Visual Studio find
 - Python bindings
 - Releases and packages

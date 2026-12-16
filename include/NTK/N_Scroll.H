@@ -177,6 +177,9 @@ public:
   int xposition() const {return xposition_;}
   /**    Gets the current vertical scrolling position.  */
   int yposition() const {return yposition_;}
+  /** Scrolls as little as needed to bring a widget inside it into view. It is done
+    for the widget that gets the focus with the keyboard. */
+  void show_child(const N_Widget *w);
   void scroll_to(int, int);
   void clear();
 

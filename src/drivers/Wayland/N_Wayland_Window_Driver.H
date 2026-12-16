@@ -89,6 +89,13 @@ public:
   void opacity_changed() NTK_OVERRIDE;
   void blur_behind_changed() NTK_OVERRIDE;
   void clear_to_transparent() NTK_OVERRIDE;
+  struct wl_surface *shadow_;      // under a popup, NULL: none
+  struct wl_subsurface *shadow_sub_;
+  struct wl_buffer *shadow_buffer_;
+  int shadow_w_, shadow_h_;
+  bool shadow_dark_;
+  void popup_shadow(double radius, int level) NTK_OVERRIDE;
+  void drop_shadow();
   void set_opaque_region_of(struct wl_surface *);
   void blur_of(struct wl_surface *);
   struct ext_background_effect_surface_v1 *ext_blur_;
@@ -130,6 +137,8 @@ public:
   void fullscreen_on() NTK_OVERRIDE;
   void fullscreen_off(int X, int Y, int W, int H) NTK_OVERRIDE;
   void maximize() NTK_OVERRIDE;
+  bool user_move() NTK_OVERRIDE;
+  bool user_resize(int edges) NTK_OVERRIDE;
   void un_maximize() NTK_OVERRIDE;
   void use_border() NTK_OVERRIDE;
   void size_range() NTK_OVERRIDE;

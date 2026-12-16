@@ -30,7 +30,11 @@ NTK works all of this out from the widgets themselves:
 | `N_Counter`, `N_Spinner`, `N_Value_Input` | spin button | label |
 | `N_Progress` | progress bar (busy when indeterminate) | label |
 | `N_Choice` | combo box | label |
-| `N_Browser`, `N_Nav`, `N_Data_View` | list, with list items | label |
+| `N_Browser`, `N_Nav` | list, with list items | label |
+| `N_Data_View` | list; tree; table if it has more than one column | label |
+| `N_Table` | table, with its cells | label |
+| `N_Tree` | tree, with levels, open or closed | label |
+| Menus | menu bar, menus and their items while they are open | the items |
 | `N_Tabs` | page tab list, page tabs | each page's label |
 | `N_Card` | grouping | label |
 | `N_Avatar` | image | the person's name |
@@ -53,10 +57,23 @@ N_Accessible::role(title, N_ROLE_HEADING);
 N_Accessible::role(decoration, N_ROLE_NONE);     // hide it
 ```
 
+A table you draw yourself is read too: NTK notes the text that `draw_cell()`
+draws. If a cell shows a picture, or draws only a part, override
+`N_Table::cell_text()`.
+
 Own widgets: set the role that matches what it does, and call
 `N_Accessible::changed(w)` when its name changes in a way NTK can't see.
 The full API (roles, states, values, text, items) is in
 `include/NTK/N_Accessible.H`.
+
+## Keyboard, contrast and text size
+
+- **Tab** goes through the widgets, **F10** or Alt and a letter open the menu bar.
+  The ring shows only after keyboard use. In an `N_Scroll` the widget with the
+  focus comes into view.
+- **High contrast** is followed from the desktop, or `NTK_ICYUS_MODE=dark-contrast`.
+- **Larger text**: the desktop's setting makes the whole interface larger, so
+  that text still fits. Ctrl and + or - do the same in one app.
 
 ## Checklist for new widgets
 

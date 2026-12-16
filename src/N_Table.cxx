@@ -17,6 +17,8 @@
 //
 
 #include <NTK/N_Table.H>
+#include "n_icyus.h"
+#include <NTK/N_Image_Surface.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
 
@@ -1208,7 +1210,32 @@ void N_Table::_redraw_cell(TableContext context, int r, int c) {
   if ( r < 0 || c < 0 ) return;
   int X,Y,W,H;
   find_cell(context, r, c, X, Y, W, H); // find positions of cell
+  int was = n_icyus_cell;
+  n_icyus_cell = context == CONTEXT_CELL ? N_ICYUS_CELL : N_ICYUS_HEADER_CELL;
   draw_cell(context, r, c, X, Y, W, H); // call users' function to draw it
+  n_icyus_cell = was;
+}
+
+extern std::string *n_draw_record;       // n_draw.cxx: collects what is drawn
+
+std::string N_Table::cell_text(TableContext context, int R, int C) {
+  std::string text;
+  int X, Y, W, H;
+  if (find_cell(context, R, C, X, Y, W, H) < 0) return text;
+  if (W < 1) W = 1;
+  if (H < 1) H = 1;
+  N_Image_Surface nowhere(W, H);
+  N_Surface_Device::push_current(&nowhere);
+  std::string *was = n_draw_record;
+  n_draw_record = &text;
+  draw_cell(CONTEXT_STARTPAGE, 0, 0, 0, 0, W, H);          // it may set the font there
+  text.clear();
+  draw_cell(context, R, C, 0, 0, W, H);
+  n_draw_record = 0;
+  draw_cell(CONTEXT_ENDPAGE, 0, 0, 0, 0, W, H);
+  n_draw_record = was;
+  N_Surface_Device::pop_current();
+  return text;
 }
 
 /**

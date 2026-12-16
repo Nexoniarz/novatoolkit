@@ -30,6 +30,7 @@
 #include "flstring.h"
 #include <NTK/N_Icyus.H>
 #include "n_icyus.h"
+#include "n_a11y.h"
 
 /** Size of the menu starting from this menu item.
 
@@ -733,6 +734,12 @@ struct menustate {
   int is_inside(int mx, int my);
 };
 static menustate* p=0;
+static menustate* open_menus = 0;      // p, while a menu is open
+struct Open_Menus {                    // until pulldown() returns
+  menustate *was;
+  Open_Menus(menustate *now) : was(open_menus) { open_menus = now; }
+  ~Open_Menus() { open_menus = was; }
+};
 
 // return 1 if the coordinates are inside any of the menuwindows
 int menustate::is_inside(int mx, int my) {
@@ -1058,6 +1065,7 @@ const N_Menu_Item* N_Menu_Item::pulldown(
   if (menuwindow::parent_)
     menuwindow::parent_->cursor(NTK_CURSOR_DEFAULT);
   menustate pp; p = &pp;
+  Open_Menus as_open(&pp);
   pp.p[0] = &mw;
   pp.nummenus = 1;
   pp.menubar = menubar;
@@ -1312,4 +1320,70 @@ const N_Menu_Item* N_Menu_Item::test_shortcut() const {
     }
   }
   return ret;
+}
+
+////////////////////////////////////////////////////////////////
+// What assistive technology sees of open menus: see n_a11y.h
+
+static menuwindow *open_menu(const N_Widget *w, int *number = 0) {
+  if (!open_menus || !w) return 0;
+  for (int i = open_menus->menubar ? 1 : 0; i < open_menus->nummenus; i++)
+    if (open_menus->p[i] == w) { if (number) *number = i; return open_menus->p[i]; }
+  return 0;
+}
+
+N_Window *n_menu_open() {
+  if (!open_menus) return 0;
+  int n = open_menus->menu_number, first = open_menus->menubar ? 1 : 0;
+  if (n < first) n = first;                      // in the bar: the menu that hangs from it
+  return n < open_menus->nummenus ? open_menus->p[n] : 0;
+}
+
+int n_menu_count(const N_Widget *w) {
+  menuwindow *m = open_menu(w);
+  return m ? m->numitems : -1;
+}
+
+const N_Menu_Item *n_menu_item(const N_Widget *w, int i) {
+  menuwindow *m = open_menu(w);
+  return m && m->menu && i >= 0 && i < m->numitems ? m->menu->next(i) : 0;
+}
+
+int n_menu_current(const N_Widget *w) {
+  int n = 0;
+  menuwindow *m = open_menu(w, &n);
+  if (!m) return -1;
+  return n == open_menus->menu_number ? open_menus->item_number : m->selected;
+}
+
+const char *n_menu_name(const N_Widget *w) {
+  int n = 0;
+  menuwindow *m = open_menu(w, &n);
+  if (!m) return 0;
+  if (n > 0) {
+    menuwindow *from = open_menus->p[n - 1];
+    const N_Menu_Item *i = from->menu && from->selected >= 0 ? from->menu->next(from->selected) : 0;
+    return i ? i->text : 0;
+  }
+  return button ? button->label() : 0;
+}
+
+void n_menu_pick(N_Widget *w, int i) {
+  int n = 0;
+  menuwindow *m = open_menu(w, &n);
+  if (!m || i < 0 || i >= m->numitems) return;
+  const N_Menu_Item *item = m->menu->next(i);
+  if (!item->activevisible()) return;
+  setitem(n, i);
+  if (!item->submenu()) open_menus->state = DONE_STATE;
+  Ntk::add_timeout(0, [](void *) {});            // the menu's loop may be about to sleep
+}
+
+bool n_menu_box(const N_Widget *w, int i, int &X, int &Y, int &W, int &H) {
+  menuwindow *m = open_menu(w);
+  if (!m || !m->itemheight) return false;
+  int b = Ntk::box_dx(m->box());
+  X = b; W = m->w() - 2 * b;
+  Y = b + 1 + i * m->itemheight; H = m->itemheight;
+  return true;
 }

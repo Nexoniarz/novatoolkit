@@ -12,6 +12,7 @@
 
 #include <NTK/Enumerations.H>
 #include <NTK/N_Rect.H>
+#include <vector>
 
 extern bool n_rtl;                      // N_Language::rtl(): the interface runs right to left
 N_Align n_rtl_align(N_Align a);         // left and right swapped, if it does
@@ -27,6 +28,7 @@ void n_icyus_system_dark(int dark);     // the desktop's settings, as read by th
 void n_icyus_system_contrast(bool on);
 void n_icyus_system_accent(int rgb);    // -1: none
 void n_icyus_system_reduced_motion(bool on);
+void n_icyus_system_text(double size);  // 1: normal
 void n_icyus_unload_font();
 
 void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c);
@@ -52,5 +54,14 @@ void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal,
 
 // Fills a menu, popover or tooltip window: round corners if it can have them.
 void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim = true);
+
+// The shadow of a popup of w x h, as pixels for a surface that lies under it and
+// reaches pad further on every side. 0xAARRGGBB, colours multiplied by alpha.
+// Sizes are in pixels of the screen; scale is how many of them NTK's unit has.
+void n_icyus_shadow_pixels(int w, int h, int level, double r, double scale, int &pad, std::vector<unsigned> &out);
+
+// What N_Table is drawing: boxes in its cells are flat, not buttons.
+enum { N_ICYUS_NO_CELL = 0, N_ICYUS_CELL, N_ICYUS_HEADER_CELL };
+extern int n_icyus_cell;
 
 #endif

@@ -54,6 +54,7 @@ enum N_Select_Mode {
 class NTK_EXPORT N_Data_View : public N_Group {
   struct Column { std::string title; int width; N_Align align; bool hidden; };
   class Editor;
+  friend class N_Accessible;
   N_Model *model_;
   int slot_;
   std::vector<Column> columns_;
@@ -99,7 +100,6 @@ class NTK_EXPORT N_Data_View : public N_Group {
   bool has_header() const;
   int header_height() const;
   void area(int &X, int &Y, int &W, int &H) const;  // where rows are drawn
-  int column_count() const;
   int column_width(int c) const;
   int column_x(int c) const;
   int total_width() const;
@@ -139,6 +139,7 @@ public:
   /** Hides a column, or shows it again. */
   void column_visible(int column, bool on);
   bool column_visible(int column) const;
+  int column_count() const;
   /** Removes all columns. */
   void clear_columns();
 

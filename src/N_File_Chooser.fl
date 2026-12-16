@@ -58,6 +58,14 @@ Determines the type of file chooser presented to the user.
   }
   decl {int type_;} {private local
   }
+  decl {struct Places;} {private local
+  }
+  decl {Places *places_;} {private local
+  }
+  decl {void modern();} {private local
+  }
+  decl {static void free_places(Places *);} {private local
+  }
   decl {void favoritesButtonCB();} {private local
   }
   decl {void favoritesCB(N_Widget *w);} {private local
@@ -240,6 +248,7 @@ hide();}
       }
     }
     code {callback_ = 0;
+places_ = 0;
 data_ = 0;
 directory_[0] = 0;
 window->size_range(window->w(), window->h());
@@ -252,12 +261,14 @@ int e;
 prefs_->get("preview", e, 1);
 preview(e);
 N_Group::current(prev_current);} {}
-    code {ext_group=(N_Widget*)0;} {}
+    code {ext_group=(N_Widget*)0;
+modern();} {}
   }
   Function {~N_File_Chooser()} {open
   } {
     code {Ntk::remove_timeout((N_Timeout_Handler)previewCB, this);
 if(ext_group)window->remove(ext_group);
+free_places(places_);
 delete window;
 delete favWindow;} {}
   }
@@ -318,7 +329,7 @@ showChoiceCB();} {}
 int w=0, h=0;
 okButton->measure_label(w, h);
 okButton->resize(cancelButton->x() - 50 - w, cancelButton->y(),
-                 w + 40, 25);
+                 w + 40, cancelButton->h());
 okButton->parent()->init_sizes();} {}
   }
   Function {ok_label()} {return_type {const char *}

@@ -353,6 +353,16 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
           if (wp.deleted()) return 1;
           handle_release();
           return 1;
+        case NTK_Home: case NTK_End: case NTK_Page_Up: case NTK_Page_Down: {
+          double v = k == NTK_Home ? minimum() : k == NTK_End ? maximum()
+                   : round(value() + (k == NTK_Page_Up ? -1 : 1) * (maximum() - minimum()) / 10);
+          handle_push();
+          if (wp.deleted()) return 1;
+          handle_drag(clamp(v));
+          if (wp.deleted()) return 1;
+          handle_release();
+          return 1;
+        }
         default:
           return 0;
       }

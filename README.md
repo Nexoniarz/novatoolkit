@@ -8,8 +8,8 @@ NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
 developed as its own toolkit: own names, own layout, own direction.
 
 > **Status: 0.2 in progress.** NTK builds and runs on X11 and Wayland, and
-> draws with its own look, [Icyus](docs/icyus.md). Milestones are in the [roadmap](docs/roadmap.md).
-> See the [roadmap](docs/roadmap.md).
+> draws with its own look, [Icyus](docs/icyus.md).
+> What is done and what isn't: the [roadmap](docs/roadmap.md).
 
 <p>
   <img src="docs/images/icyus-widgets-light.png" width="49%" alt="An NTK app in the Icyus light mode: sidebar, search, chips, cards, switches and a toast">
@@ -83,7 +83,8 @@ novatoolkit/
 │   └── drivers/          platform backends: X11, Wayland, Windows, macOS, Cairo, …
 ├── tools/
 │   ├── fluid/            FLUID, the visual UI designer
-│   └── ntk-options/      system-wide NTK settings
+│   ├── ntk-options/      system-wide NTK settings
+│   └── ntk-theme/        NTK's colours for GTK and Qt apps
 ├── demos/              ~100 demo programs, one per feature
 ├── examples/           ~50 short "how to" programs
 ├── third_party/        bundled libraries: jpeg, png, zlib, nanosvg, libdecor

@@ -109,6 +109,7 @@ void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim) {
   N_Window_Driver::driver(w)->clear_to_transparent();
   n_icyus_rrect_fill(0, 0, w->w(), w->h(), ICYUS_SHAPE_SM, fill);
   if (rim) n_icyus_rrect_line(0, 0, w->w(), w->h(), ICYUS_SHAPE_SM, line, 1);
+  N_Window_Driver::driver(w)->popup_shadow(ICYUS_SHAPE_SM, w->tooltip_window() ? 1 : 2);
 }
 
 // Colours of a box: shown greyed when the widget is inactive.
@@ -134,7 +135,25 @@ static double morph(double r, int w, int h) {
   return m < 0 ? 0 : (m > s ? s : m);
 }
 
+// A table's cells and headers: flat, with a thin line below and at the end.
+int n_icyus_cell = N_ICYUS_NO_CELL;
+
+static bool cell_box(int x, int y, int w, int h, N_Color c) {
+  if (n_icyus_cell == N_ICYUS_NO_CELL) return false;
+  N_Color f = Ntk::box_color(c);
+  bool header = n_icyus_cell == N_ICYUS_HEADER_CELL;
+  if (header && (f == NTK_BACKGROUND_COLOR || f == NTK_GRAY)) f = N_Icyus::color(ICYUS_SURFACE_CONTAINER);
+  n_rectf(x, y, w, h, shown(f));
+  n_color(rim());
+  n_xyline(x, y + h - 1, x + w - 1);
+  int in = header && h > 12 ? 5 : 0;             // headers: a short mark where to drag
+  int ex = n_rtl ? x : x + w - 1;
+  n_yxline(ex, y + in, y + h - 1 - in);
+  return true;
+}
+
 static void up_box(int x, int y, int w, int h, N_Color c) {
+  if (cell_box(x, y, w, h, c)) return;
   double r = morph(radius_for(0, w, h), w, h);
   N_Color f = Ntk::box_color(c);
   n_icyus_rrect_fill(x, y, w, h, r, shown(f));
@@ -153,6 +172,7 @@ void n_icyus_field_rim(int x, int y, int w, int h, N_Color c) {
 // Sunken: fields and lists. In the colours a field has by itself they get the
 // rim too, or they would look like a disabled button on the window's colour.
 static void down_box(int x, int y, int w, int h, N_Color c) {
+  if (cell_box(x, y, w, h, c)) return;
   double r = morph(radius_for(1, w, h), w, h);
   n_icyus_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c)));
   if (c == NTK_BACKGROUND2_COLOR) n_icyus_rrect_line(x, y, w, h, r, rim(), 1);
@@ -163,6 +183,7 @@ static void down_frame(int x, int y, int w, int h, N_Color) {
 }
 
 static void thin_up_box(int x, int y, int w, int h, N_Color c) {
+  if (cell_box(x, y, w, h, c)) return;
   double r = radius_for(2, w, h);
   N_Color f = Ntk::box_color(c);
   n_icyus_rrect_fill(x, y, w, h, r, shown(f));
@@ -170,6 +191,7 @@ static void thin_up_box(int x, int y, int w, int h, N_Color c) {
 }
 
 static void thin_down_box(int x, int y, int w, int h, N_Color c) {
+  if (cell_box(x, y, w, h, c)) return;
   n_icyus_rrect_fill(x, y, w, h, radius_for(2, w, h), shown(Ntk::box_color(c)));
 }
 
@@ -507,4 +529,35 @@ void n_icyus_shadow(int x, int y, int w, int h, double r, int level) {
     N_RGB_Image(img, W, H, 4).draw(X, Y);
     delete[] img;
   }
+}
+
+void n_icyus_shadow_pixels(int w, int h, int level, double r, double scale, int &pad, std::vector<unsigned> &out) {
+  static const Icyus_Shadow E[ICYUS_ELEVATION_COUNT][2] = ICYUS_ELEVATIONS;
+  const Icyus_Shadow *L = E[level < ICYUS_ELEVATION_COUNT ? level : ICYUS_ELEVATION_COUNT - 1];
+  const double boost = N_Icyus::is_dark() ? 1.4 : 1.0;
+  double reach = 0;
+  for (int i = 0; i < 2; i++) {
+    double p = L[i].blur + L[i].spread + (abs(L[i].dx) > abs(L[i].dy) ? abs(L[i].dx) : abs(L[i].dy));
+    if (p > reach) reach = p;
+  }
+  pad = (int)ceil(reach * scale);
+  int W = w + 2 * pad, H = h + 2 * pad;
+  out.assign((size_t)W * H, 0);
+  unsigned R = L[0].rgb >> 16 & 255, G = L[0].rgb >> 8 & 255, B = L[0].rgb & 255;
+  int keep_out = (int)ceil(r * scale);           // the popup hides all but its corners
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      if (x >= pad && x < pad + w && y >= pad + keep_out && y < pad + h - keep_out) { x = pad + w - 1; continue; }
+      double keep = 1;
+      for (int i = 0; i < 2; i++) {
+        double s = L[i].spread * scale, rr = r * scale + s > 0 ? r * scale + s : 0;
+        double d = box_distance(x + 0.5, y + 0.5, pad + L[i].dx * scale - s, pad + L[i].dy * scale - s,
+                                w + 2 * s, h + 2 * s, rr);
+        keep *= 1 - L[i].alpha * shadow_cover(d, L[i].blur * scale);
+      }
+      double a = (1 - keep) * boost;
+      if (a > 1) a = 1;
+      out[(size_t)y * W + x] = (unsigned)(a * 255 + 0.5) << 24 | (unsigned)(R * a + 0.5) << 16 |
+                               (unsigned)(G * a + 0.5) << 8 | (unsigned)(B * a + 0.5);
+    }
 }

@@ -44,7 +44,7 @@
 // UI Automation's numbers (uiautomationclient.h). Not all SDKs have all of them.
 enum {
   P_Invoke = 10000, P_Selection = 10001, P_Value = 10002, P_RangeValue = 10003, P_SelectionItem = 10010,
-  P_Text = 10014, P_Toggle = 10015
+  P_Text = 10014, P_Toggle = 10015, P_ExpandCollapse = 10005, P_Grid = 10006, P_GridItem = 10007
 };
 enum {
   E_TextSelectionChanged = 20014, E_TextChanged = 20015, E_FocusChanged = 20005, E_ElementSelected = 20012,
@@ -56,14 +56,14 @@ enum {
   PR_HelpText = 30013, PR_IsControlElement = 30016, PR_IsContentElement = 30017, PR_IsPassword = 30019,
   PR_IsOffscreen = 30022, PR_Orientation = 30023, PR_FrameworkId = 30024, PR_ValueValue = 30045,
   PR_RangeValueValue = 30047, PR_IsSelected = 30079, PR_ToggleState = 30086, PR_LiveSetting = 30135,
-  PR_HeadingLevel = 30173, PR_IsDialog = 30174
+  PR_HeadingLevel = 30173, PR_Level = 30154, PR_ExpandState = 30070, PR_IsDialog = 30174
 };
 enum {
   C_Button = 50000, C_CheckBox = 50002, C_ComboBox = 50003, C_Edit = 50004, C_Image = 50006, C_ListItem = 50007,
   C_List = 50008, C_Menu = 50009, C_MenuBar = 50010, C_MenuItem = 50011, C_ProgressBar = 50012, C_RadioButton = 50013,
   C_ScrollBar = 50014, C_Slider = 50015, C_Spinner = 50016, C_StatusBar = 50017, C_Tab = 50018, C_TabItem = 50019,
   C_Text = 50020, C_ToolBar = 50021, C_ToolTip = 50022, C_Tree = 50023, C_Custom = 50025, C_Group = 50026,
-  C_Document = 50030, C_Window = 50032, C_Pane = 50033, C_Table = 50036, C_Separator = 50038
+  C_Document = 50030, C_Window = 50032, C_Pane = 50033, C_Table = 50036, C_Separator = 50038, C_TreeItem = 50024, C_DataItem = 50029
 };
 static const int HEADING_LEVEL_1 = 80051;
 static const HRESULT GONE = (HRESULT)0x80040201L;           // UIA_E_ELEMENTNOTAVAILABLE
@@ -230,7 +230,8 @@ static int id_of(N_Widget *w) {
 class Provider : public IRawElementProviderSimple, public IRawElementProviderFragment,
                  public IRawElementProviderFragmentRoot, public IInvokeProvider, public IToggleProvider,
                  public IValueProvider, public IRangeValueProvider, public ISelectionProvider,
-                 public ISelectionItemProvider {
+                 public ISelectionItemProvider, public IExpandCollapseProvider, public IGridProvider,
+                 public IGridItemProvider {
   LONG refs;
 public:
   N_Widget *w;                                  // 0: it was deleted
@@ -244,7 +245,8 @@ public:
   }
   bool ok() const { return w && (item < 0 || item < N_Accessible::items(w)); }
   bool is_root() const { return w && item < 0 && w->as_window() && !w->parent(); }
-  N_Role role() const { return item >= 0 ? N_ROLE_LIST_ITEM : N_Accessible::role(w); }
+  N_Role role() const { return item >= 0 ? N_Accessible::item_role(w, item) : N_Accessible::role(w); }
+  unsigned state() const { return item >= 0 ? N_Accessible::item_state(w, item) : N_Accessible::state(w); }
 
   // IUnknown
   HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void **out) override {
@@ -259,6 +261,9 @@ public:
     else if (iid == __uuidof(IRangeValueProvider)) *out = static_cast<IRangeValueProvider *>(this);
     else if (iid == __uuidof(ISelectionProvider)) *out = static_cast<ISelectionProvider *>(this);
     else if (iid == __uuidof(ISelectionItemProvider)) *out = static_cast<ISelectionItemProvider *>(this);
+    else if (iid == __uuidof(IExpandCollapseProvider)) *out = static_cast<IExpandCollapseProvider *>(this);
+    else if (iid == __uuidof(IGridProvider)) *out = static_cast<IGridProvider *>(this);
+    else if (iid == __uuidof(IGridItemProvider)) *out = static_cast<IGridItemProvider *>(this);
     if (!*out) return E_NOINTERFACE;
     AddRef();
     return S_OK;
@@ -277,14 +282,25 @@ public:
   }
   bool supports(int pattern) const {
     N_Role r = role();
-    if (item >= 0) return pattern == P_SelectionItem;
+    if (item >= 0) {
+      bool menu = r == N_ROLE_MENU_ITEM || r == N_ROLE_MENU;
+      switch (pattern) {
+        case P_SelectionItem: return !menu;
+        case P_Invoke: return r == N_ROLE_MENU_ITEM;
+        case P_Toggle: return menu && (state() & N_A11Y_CHECKABLE);
+        case P_ExpandCollapse: return r == N_ROLE_MENU || (state() & N_A11Y_EXPANDABLE);
+        case P_GridItem: return r == N_ROLE_TABLE_CELL;
+      }
+      return false;
+    }
     bool toggles = r == N_ROLE_CHECK_BOX || r == N_ROLE_SWITCH || r == N_ROLE_TOGGLE_BUTTON;
     switch (pattern) {
       case P_Invoke: return r == N_ROLE_BUTTON && N_Accessible::action_name(w, 0)[0];
       case P_Toggle: return toggles;
       case P_Value: return N_Accessible::has_text(w);
       case P_RangeValue: return N_Accessible::has_value(w) && !(N_Accessible::state(w) & N_A11Y_BUSY);
-      case P_Selection: return N_Accessible::items(w) > 0 || r == N_ROLE_TAB_LIST;
+      case P_Selection: return (N_Accessible::items(w) > 0 && r != N_ROLE_MENU && r != N_ROLE_MENU_BAR) || r == N_ROLE_TAB_LIST;
+      case P_Grid: return N_Accessible::columns(w) > 0;
       case P_SelectionItem: return is_item_role(r);
       case P_Text: return can_read(w);
     }
@@ -329,6 +345,7 @@ public:
   // must not wait for that: it is done from the event loop.
   HRESULT act() {
     if (!ok()) return GONE;
+    if (item >= 0) return Select();
     if (!N_Accessible::actions(w)) return DISABLED;
     AddRef();
     Ntk::add_timeout(0, [](void *v) {
@@ -342,7 +359,7 @@ public:
   HRESULT STDMETHODCALLTYPE Toggle() override { return act(); }
   HRESULT STDMETHODCALLTYPE get_ToggleState(enum ToggleState *out) override {
     if (!ok()) return GONE;
-    *out = N_Accessible::state(w) & N_A11Y_CHECKED ? ToggleState_On : ToggleState_Off;
+    *out = state() & N_A11Y_CHECKED ? ToggleState_On : ToggleState_Off;
     return S_OK;
   }
 
@@ -408,6 +425,7 @@ public:
     if (!ok()) return GONE;
     if (!w->active_r()) return DISABLED;
     if (item < 0) return selected() ? S_OK : act();
+    if (!(state() & N_A11Y_ENABLED)) return DISABLED;
     AddRef();
     Ntk::add_timeout(0, [](void *v) {
       Provider *p = (Provider *)v;
@@ -425,6 +443,43 @@ public:
   }
   HRESULT STDMETHODCALLTYPE get_IsSelected(WINBOOL *out) override { if (!ok()) return GONE; *out = selected(); return S_OK; }
   HRESULT STDMETHODCALLTYPE get_SelectionContainer(IRawElementProviderSimple **out) override;
+
+  // IExpandCollapseProvider: tree items, menus in menus
+  HRESULT expand(bool open) {
+    if (!ok()) return GONE;
+    if (role() == N_ROLE_MENU) return open ? Select() : NOT_NOW;
+    if (!(state() & N_A11Y_EXPANDABLE)) return NOT_NOW;
+    N_Accessible::expand_item(w, item, open);
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE Expand() override { return expand(true); }
+  HRESULT STDMETHODCALLTYPE Collapse() override { return expand(false); }
+  ExpandCollapseState expand_state() const {
+    if (role() == N_ROLE_MENU) return ExpandCollapseState_Collapsed;
+    return state() & N_A11Y_EXPANDED ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed;
+  }
+  HRESULT STDMETHODCALLTYPE get_ExpandCollapseState(enum ExpandCollapseState *out) override {
+    if (!ok()) return GONE;
+    *out = expand_state();
+    return S_OK;
+  }
+
+  // IGridProvider: tables. IGridItemProvider: their cells
+  HRESULT STDMETHODCALLTYPE GetItem(int row, int column, IRawElementProviderSimple **out) override;
+  HRESULT STDMETHODCALLTYPE get_RowCount(int *out) override { if (!ok()) return GONE; *out = N_Accessible::rows(w); return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_ColumnCount(int *out) override { if (!ok()) return GONE; *out = N_Accessible::columns(w); return S_OK; }
+  HRESULT cell(int *row, int *column) const {
+    int c = ok() && item >= 0 ? N_Accessible::columns(w) : 0;
+    if (!c) return GONE;
+    if (row) *row = item / c;
+    if (column) *column = item % c;
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE get_Row(int *out) override { return cell(out, 0); }
+  HRESULT STDMETHODCALLTYPE get_Column(int *out) override { return cell(0, out); }
+  HRESULT STDMETHODCALLTYPE get_RowSpan(int *out) override { *out = 1; return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_ColumnSpan(int *out) override { *out = 1; return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_ContainingGrid(IRawElementProviderSimple **out) override;
 };
 Provider *Provider::first = 0;
 
@@ -433,6 +488,20 @@ static Provider *provider(N_Widget *w, int item = -1) {
   for (Provider *p = Provider::first; p; p = p->next)
     if (p->w == w && p->item == item) { p->AddRef(); return p; }
   return new Provider(w, item);
+}
+HRESULT Provider::GetItem(int row, int column, IRawElementProviderSimple **out) {
+  *out = 0;
+  if (!ok()) return GONE;
+  int c = N_Accessible::columns(w);
+  if (row < 0 || column < 0 || column >= c || row >= N_Accessible::rows(w)) return E_INVALIDARG;
+  *out = provider(w, row * c + column);
+  return S_OK;
+}
+HRESULT Provider::get_ContainingGrid(IRawElementProviderSimple **out) {
+  *out = 0;
+  if (!ok()) return GONE;
+  *out = provider(w);
+  return S_OK;
 }
 static IRawElementProviderFragment *fragment(N_Widget *w, int item = -1) { return w ? provider(w, item) : 0; }
 
@@ -667,6 +736,9 @@ HRESULT Provider::GetPatternProvider(PATTERNID pattern, IUnknown **out) {
     case P_RangeValue: *out = static_cast<IRangeValueProvider *>(this); break;
     case P_Selection: *out = static_cast<ISelectionProvider *>(this); break;
     case P_SelectionItem: *out = static_cast<ISelectionItemProvider *>(this); break;
+    case P_ExpandCollapse: *out = static_cast<IExpandCollapseProvider *>(this); break;
+    case P_Grid: *out = static_cast<IGridProvider *>(this); break;
+    case P_GridItem: *out = static_cast<IGridItemProvider *>(this); break;
     case P_Text: *out = new Text(this); return S_OK;
   }
   AddRef();
@@ -696,6 +768,8 @@ static int control_type(N_Role r) {
     case N_ROLE_LIST: return C_List;
     case N_ROLE_LIST_ITEM: return C_ListItem;
     case N_ROLE_TREE: return C_Tree;
+    case N_ROLE_TREE_ITEM: return C_TreeItem;
+    case N_ROLE_TABLE_CELL: return C_DataItem;
     case N_ROLE_TABLE: return C_Table;
     case N_ROLE_TAB_LIST: return C_Tab;
     case N_ROLE_TAB: return C_TabItem;
@@ -711,8 +785,7 @@ HRESULT Provider::GetPropertyValue(PROPERTYID p, VARIANT *v) {
   v->vt = VT_EMPTY;                             // "ask the window", or: not known
   if (!ok()) return GONE;
   N_Role r = role();
-  unsigned s = N_Accessible::state(w);
-  bool here = item < 0 || item == N_Accessible::current_item(w);
+  unsigned s = state();
   switch (p) {
     case PR_ControlType: put(v, control_type(r)); break;
     case PR_LocalizedControlType:               // where the type says too little
@@ -731,7 +804,7 @@ HRESULT Provider::GetPropertyValue(PROPERTYID p, VARIANT *v) {
     case PR_IsEnabled: put(v, (s & N_A11Y_ENABLED) != 0); break;
     case PR_IsKeyboardFocusable: put(v, (s & N_A11Y_FOCUSABLE) != 0); break;
     case PR_HasKeyboardFocus:                   // of a list with a current item, that has it
-      put(v, (s & N_A11Y_FOCUSED) && here && !(item < 0 && N_Accessible::items(w) && N_Accessible::current_item(w) >= 0));
+      put(v, (s & N_A11Y_FOCUSED) && !(item < 0 && N_Accessible::items(w) && N_Accessible::current_item(w) >= 0));
       break;
     case PR_IsControlElement: case PR_IsContentElement: put(v, true); break;
     case PR_IsPassword: put(v, r == N_ROLE_PASSWORD_FIELD); break;
@@ -746,6 +819,8 @@ HRESULT Provider::GetPropertyValue(PROPERTYID p, VARIANT *v) {
       break;
     case PR_LiveSetting: if (r == N_ROLE_NOTIFICATION) put(v, 1); break;       // read when it's quiet
     case PR_HeadingLevel: if (r == N_ROLE_HEADING) put(v, HEADING_LEVEL_1); break;
+    case PR_Level: if (item >= 0 && N_Accessible::item_level(w, item)) put(v, N_Accessible::item_level(w, item)); break;
+    case PR_ExpandState: if (supports(P_ExpandCollapse)) put(v, (int)expand_state()); break;
     case PR_IsDialog: if (r == N_ROLE_DIALOG) put(v, true); break;
   }
   return S_OK;
@@ -816,7 +891,7 @@ HRESULT Provider::ElementProviderFromPoint(double x, double y, IRawElementProvid
 }
 
 static Provider *focused() {                    // with a reference, or 0
-  N_Widget *f = Ntk::focus();
+  N_Widget *menu = n_menu_open(), *f = menu ? menu : Ntk::focus();
   while (f && !f->as_window() && N_Accessible::role(f) == N_ROLE_NONE) f = f->parent();
   if (!f) return 0;
   return provider(f, N_Accessible::items(f) ? N_Accessible::current_item(f) : -1);
@@ -826,7 +901,7 @@ HRESULT Provider::GetFocus(IRawElementProviderFragment **out) {
   *out = 0;
   if (!ok()) return GONE;
   Provider *f = focused();
-  if (f && f->w != w && f->w->top_window() == w) *out = f;
+  if (f && (f->item >= 0 || f->w != w) && (f->w == w || f->w->top_window() == w)) *out = f;
   else if (f) f->Release();
   return S_OK;
 }
@@ -858,7 +933,7 @@ HRESULT Provider::get_SelectionContainer(IRawElementProviderSimple **out) {
 
 static N_Widget *last_focus = 0;
 static int last_item = -1, last_from = 0, last_to = 0;
-static unsigned last_state = 0;
+static unsigned last_state = 0, last_item_state = 0;
 static double last_value = 0;
 static std::wstring last_text;
 
@@ -886,6 +961,7 @@ static void check_cb(void *) {
     uia.RaiseEvent(p, E_FocusChanged);
     if (p->item >= 0 && p->selected()) uia.RaiseEvent(p, E_ElementSelected);
   } else {
+    if (p->item >= 0 && ((p->state() ^ last_item_state) & N_A11Y_EXPANDED)) { put(&now, (int)p->expand_state()); changed(p, PR_ExpandState, &now); }
     if ((s ^ last_state) & N_A11Y_CHECKED) {
       if (p->supports(P_Toggle)) { put(&now, (int)(s & N_A11Y_CHECKED ? ToggleState_On : ToggleState_Off)); changed(p, PR_ToggleState, &now); }
       else if (s & N_A11Y_CHECKED) uia.RaiseEvent(p, E_ElementSelected);
@@ -902,6 +978,7 @@ static void check_cb(void *) {
   last_focus = f;
   last_item = p->item;
   last_state = s;
+  last_item_state = p->item >= 0 ? p->state() : 0;
   last_value = v;
   last_text.swap(t);
   last_from = from;
@@ -915,7 +992,7 @@ static bool active = false;                     // somebody asked
 
 // WM_GETOBJECT. False: not for us.
 bool n_uia_get_object(N_Window *win, WPARAM wp, LPARAM lp, LRESULT *result) {
-  if ((LONG)lp != -25 /* UiaRootObjectId */ || win->parent() || win->menu_window() || win->tooltip_window()) return false;
+  if ((LONG)lp != -25 /* UiaRootObjectId */ || win->parent() || (win->menu_window() && n_a11y_hidden(win)) || win->tooltip_window()) return false;
   if (switched_off() || !load()) return false;
   if (!active) { active = true; Ntk::add_check(check_cb); }
   Provider *p = provider(win);

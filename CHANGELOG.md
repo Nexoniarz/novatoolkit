@@ -2,6 +2,31 @@
 
 ## 0.2: Modern look (in progress)
 
+- **Header bar:** `N_Header_Bar` is a title bar with the app's own controls.
+  The desktop moves, resizes and maximizes the window as usual, on X11,
+  Wayland and Windows. `N_Window::user_move()` and `user_resize()` do it for
+  other windows without a border. Example: `header-bar`.
+- **Windows** follows the system's dark mode, accent colour, contrast, animation
+  setting and text size; title bars are dark in dark mode; Mona Sans is
+  used if the app brings it; `N_Notify` works.
+- **File chooser:** NTK's own (the fallback) has the Icyus look, the user's
+  folders at its side, and folder and file glyphs.
+- **Screen readers** read tables by row and column, trees with their levels,
+  and menus while they are open, on Linux/BSD and Windows.
+- **Keyboard:** F10 opens the menu bar; dials, positioners and check lists have
+  keys, sliders also Home, End and Page Up/Down; a widget that gets the focus
+  scrolls into view (`N_Scroll::show_child()`).
+- **Text size:** the desktop's setting makes the whole interface larger, on
+  Wayland and Windows too.
+- **Rich text** scrolls by pixels.
+- **Shadows** under menus and tooltips; toasts have clean corners over any
+  background; flat table headers.
+- **`ntk-theme`** (`./ntk theme`) writes NTK's colours for GTK and Qt apps;
+  `N_Icyus::export_theme()`.
+- **`./ntk port`** turns a program for FLTK into one for NTK.
+- **CI:** GitHub Actions instead of FLTK's GitLab file.
+- **Fixed:** on Wayland, a window without a border ignored the desktop's request
+  to close it, and didn't know when the desktop had maximized it.
 - **App building blocks** ([docs/building-apps.md](docs/building-apps.md)):
   - `N_Widget::on()`: lambdas as callbacks. `N_Signal`: many listeners.
   - `N_Model`, `N_Text_Model`, `N_Sort_Filter_Model` and `N_Data_View`: lists

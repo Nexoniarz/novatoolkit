@@ -66,6 +66,7 @@ private:
   cb_item *last;
   cb_item *cache;
   int cached_item;
+  int at_;                        // the line the keyboard is on, from 1
   int nitems_;
   int nchecked_;
   cb_item *find_item(int) const;

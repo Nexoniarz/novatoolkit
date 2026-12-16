@@ -8,6 +8,8 @@
 //
 // Linux and BSD: org.freedesktop.Notifications on the session bus. Button
 // clicks come back as ActionInvoked signals and call the app's callback.
+// Windows: the notification area. It has no buttons, only the click on the
+// notification itself ("default").
 //
 
 #include <NTK/N_Notify.H>
@@ -206,6 +208,107 @@ bool N_Notify::available() {
   if (r) dbus_message_unref(r);
   return ok;
 }
+
+#elif defined(_WIN32)
+
+#include <NTK/n_utf8.h>
+#include <windows.h>
+#include <shellapi.h>
+#include <map>
+
+static const UINT NOTE = WM_APP + 7;             // what the system tells us about them
+struct Note { N_Notify::Callback *cb; void *data; };
+static std::map<unsigned, Note> notes;           // those that show; each has an icon of its own
+static unsigned next_note = 1;
+static HWND listener = 0;
+
+static NOTIFYICONDATAW about(unsigned id) {
+  NOTIFYICONDATAW d;
+  memset(&d, 0, sizeof(d));
+  d.cbSize = sizeof(d);
+  d.hWnd = listener;
+  d.uID = id;
+  return d;
+}
+
+static void gone(unsigned id) {
+  if (!notes.erase(id)) return;
+  NOTIFYICONDATAW d = about(id);
+  Shell_NotifyIconW(NIM_DELETE, &d);
+}
+
+static LRESULT CALLBACK note_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+  if (msg == NOTE) {
+    unsigned id = (unsigned)wp;
+    switch (LOWORD(lp)) {
+      case WM_USER + 5: case WM_LBUTTONUP: {     // NIN_BALLOONUSERCLICK, or the icon itself
+        std::map<unsigned, Note>::iterator i = notes.find(id);
+        if (i == notes.end()) break;
+        struct Click { unsigned id; Note n; } *c = new Click;
+        c->id = id; c->n = i->second;
+        gone(id);
+        if (c->n.cb) Ntk::add_timeout(0, [](void *v) {      // not from inside the system's message
+          Click c = *(Click *)v;
+          delete (Click *)v;
+          c.n.cb(c.id, "default", c.n.data);
+        }, c);
+        else delete c;
+        break;
+      }
+      case WM_USER + 3: case WM_USER + 4:        // NIN_BALLOONHIDE, NIN_BALLOONTIMEOUT
+        gone(id);
+        break;
+    }
+    return 0;
+  }
+  return DefWindowProcW(h, msg, wp, lp);
+}
+
+static void leave() { while (!notes.empty()) gone(notes.begin()->first); }   // or the icons stay
+
+static bool listen() {
+  if (listener) return true;
+  WNDCLASSEXW c;
+  memset(&c, 0, sizeof(c));
+  c.cbSize = sizeof(c);
+  c.lpfnWndProc = note_proc;
+  c.hInstance = GetModuleHandleW(0);
+  c.lpszClassName = L"NTK::Notify";
+  RegisterClassExW(&c);
+  listener = CreateWindowExW(0, c.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, 0, c.hInstance, 0);
+  if (listener) atexit(leave);
+  return listener != 0;
+}
+
+template <size_t N> static void put(wchar_t (&out)[N], const char *s) {     // cut to fit, at a character
+  if (!s) s = "";
+  unsigned len = (unsigned)strlen(s);
+  while (n_utf8toUtf16(s, len, 0, 0) >= N) do len--; while (len && (s[len] & 0xc0) == 0x80);
+  n_utf8toUtf16(s, len, (unsigned short *)out, N);
+}
+
+unsigned N_Notify::replace(unsigned id, const char *title, const char *body, const char *,
+                           Callback *cb, void *data, N_Notify_Urgency urgency) {
+  if (!listen()) return 0;
+  bool there = id && notes.count(id);
+  if (!there) id = next_note++;
+  N_Window *w = Ntk::first_window();
+  NOTIFYICONDATAW d = about(id);
+  d.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_INFO;
+  d.uCallbackMessage = NOTE;
+  d.hIcon = w && w->icon() ? (HICON)w->icon() : LoadIcon(NULL, IDI_APPLICATION);
+  put(d.szTip, app_name_ ? app_name_ : w && w->label() ? w->label() : "NTK app");
+  put(d.szInfoTitle, title);
+  put(d.szInfo, body && *body ? body : " ");     // without a text nothing shows
+  d.dwInfoFlags = urgency == N_NOTIFY_CRITICAL ? NIIF_WARNING : urgency == N_NOTIFY_LOW ? NIIF_NOSOUND : NIIF_INFO;
+  if (!Shell_NotifyIconW(there ? NIM_MODIFY : NIM_ADD, &d)) return 0;
+  Note n = { cb, data };
+  notes[id] = n;
+  return id;
+}
+
+void N_Notify::close(unsigned id) { gone(id); }
+bool N_Notify::available() { return listen(); }
 
 #else // not yet on this platform
 

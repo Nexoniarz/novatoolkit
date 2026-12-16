@@ -165,7 +165,9 @@ set(CPPFILES
   n_font.cxx
   n_gleam.cxx
   n_icyus.cxx
+  n_icyus_export.cxx
   n_icyus_portal.cxx
+  n_icyus_windows.cxx
   N_Icyus.cxx
   N_Motion.cxx
   N_Accessible.cxx
@@ -178,6 +180,7 @@ set(CPPFILES
   N_Card.cxx
   N_Chip.cxx
   N_Nav.cxx
+  N_Header_Bar.cxx
   N_Search_Input.cxx
   N_Toast.cxx
   N_Action.cxx

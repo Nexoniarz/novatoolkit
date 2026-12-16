@@ -233,6 +233,19 @@ void n_icyus_system_contrast(bool on) { ensure_state(); if (sys_contrast != on) 
 void n_icyus_system_accent(int rgb) { ensure_state(); if (sys_accent != rgb) { sys_accent = rgb; changed(); } }
 void n_icyus_system_reduced_motion(bool on) { ensure_state(); sys_reduced = on; }
 
+float n_text_scale = 1;                // the desktop's text size, part of the interface's scale
+
+// Larger text makes everything larger, so that it still fits. (On X11 the desktop does it
+// through Xft.dpi, which NTK reads.)
+void n_icyus_system_text(double size) {
+  if (!(size >= 0.5 && size <= 4) || size == n_text_scale || n_getenv("NTK_SCALING_FACTOR")) return;
+  float by = (float)size / n_text_scale;
+  n_text_scale = (float)size;
+  if (!Ntk::screen_scaling_supported()) return;
+  if (Ntk::screen_scaling_supported() == 1) Ntk::screen_scale(0, Ntk::screen_scale(0) * by);      // one for all
+  else for (int i = 0; i < Ntk::screen_count(); i++) Ntk::screen_scale(i, Ntk::screen_scale(i) * by);
+}
+
 bool N_Icyus::is_dark() {
   Icyus_Mode m = mode();
   return m == ICYUS_DARK || m == ICYUS_DARK_CONTRAST || m == ICYUS_DARK_BLACK || m == ICYUS_DARK_CONTRAST_BLACK;
@@ -460,7 +473,8 @@ bool n_icyus_has_rim(N_Color c) {
 // ------------------------------------------------------------------ font
 // Icyus's interface font is Mona Sans (SIL OFL). Where NTK draws text with
 // Pango (Linux, BSD), it is loaded from NTK's data folder for this process
-// only; nothing is installed on the system. Elsewhere the system font stays.
+// only; nothing is installed on the system. So it is on Windows, where apps
+// bring the file along. On macOS the system font stays.
 
 #include <config.h>
 #include "n_icyus.h"
@@ -473,6 +487,10 @@ bool n_icyus_has_rim(N_Color c) {
 #  include <pango/pangocairo.h>
 #  include <pango/pangofc-fontmap.h>
 #  include <sys/stat.h>
+#endif
+
+#ifdef _WIN32
+const char *n_icyus_windows_font(const char **places, int n);   // n_icyus_windows.cxx
 #endif
 
 static const char *saved_fonts[4];
@@ -514,10 +532,27 @@ void n_icyus_load_font() {
     if (loaded && PANGO_IS_FC_FONT_MAP(fm)) pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(fm));
   }
   if (!loaded) return;
+#elif defined(_WIN32)
+  static int loaded = -1;
+  if (loaded < 0) {
+    const char *places[] = { n_getenv("NTK_ICYUS_FONT"), NTK_ICYUS_FONT_INSTALLED, NTK_ICYUS_FONT_SOURCE };
+    const char *f = n_icyus_windows_font(places, 3);
+    loaded = f != 0;
+    if (f) strlcpy(family, f, sizeof(family));
+  }
+  if (!loaded) return;
+#endif
+#if NTK_ICYUS_FONTCONFIG || defined(_WIN32)
   static char names[4][160];
+#  ifndef _WIN32
   static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
+#  endif
   for (int i = 0; i < 4; i++) {
+#  ifdef _WIN32
+    snprintf(names[i], sizeof(names[i]), "%c%s", " BIP"[i], family);      // how GDI's names are written
+#  else
     snprintf(names[i], sizeof(names[i]), "%s%s", family, styles[i]);
+#  endif
     saved_fonts[i] = Ntk::get_font((N_Font)(NTK_HELVETICA + i));
     Ntk::set_font((N_Font)(NTK_HELVETICA + i), names[i]);
   }

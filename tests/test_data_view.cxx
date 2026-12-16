@@ -195,11 +195,11 @@ TEST(view_callback_may_delete_it) {
 
 TEST(view_reads_to_screen_readers) {
   Fixture f(3);
-  CHECK_EQ(N_Accessible::items(f.v), 3);
-  CHECK_EQ(std::string(N_Accessible::item_name(f.v, 1)), "b1, x");
-  CHECK(N_Accessible::select_item(f.v, 2));
-  CHECK_EQ(N_Accessible::current_item(f.v), 2);
-  CHECK(N_Accessible::item_selected(f.v, 2));
+  CHECK_EQ(N_Accessible::items(f.v), 6);            // two columns: a table of cells
+  CHECK_EQ(std::string(N_Accessible::item_name(f.v, 2)), "b1");
+  CHECK(N_Accessible::select_item(f.v, 4));
+  CHECK_EQ(N_Accessible::current_item(f.v), 4);
+  CHECK(N_Accessible::item_selected(f.v, 5));
   CHECK_EQ(f.calls, 1);
 }
 

@@ -7,10 +7,15 @@
 
 add_executable(ntk-tests
   main.cxx
+  test_accessible.cxx
   test_bidi.cxx
   test_calendar.cxx
   test_data_view.cxx
+  test_export.cxx
+  test_file_chooser.cxx
   test_glass.cxx
+  test_header_bar.cxx
+  test_keyboard.cxx
   test_language.cxx
   test_model.cxx
   test_rich.cxx
@@ -20,6 +25,7 @@ add_executable(ntk-tests
   test_uia.cxx
   test_undo.cxx
   test_widgets.cxx
+  test_windows.cxx
 )
 target_link_libraries(ntk-tests PRIVATE ntk::ntk)
 set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

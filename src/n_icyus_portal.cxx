@@ -16,6 +16,7 @@
 #include "n_icyus.h"
 #include <NTK/Ntk.H>
 #include <NTK/N_Icyus.H>
+#include <NTK/platform.H>
 
 #if NTK_ICYUS_PORTAL
 
@@ -28,6 +29,8 @@ static const char *DEST  = "org.freedesktop.portal.Desktop";
 static const char *PATH  = "/org/freedesktop/portal/desktop";
 static const char *IFACE = "org.freedesktop.portal.Settings";
 static const char *NS    = "org.freedesktop.appearance";
+static const char *GNOME = "org.gnome.desktop.interface";      // has the text size
+static const char *TEXT  = "text-scaling-factor";
 
 // Steps into a variant (portal Read() wraps values twice; ReadOne() once).
 static void unwrap(DBusMessageIter *it) {
@@ -51,6 +54,11 @@ static void take(const char *key, DBusMessageIter *val) {
   } else if (!strcmp(key, "reduced-motion") && t == DBUS_TYPE_UINT32) {
     dbus_uint32_t v; dbus_message_iter_get_basic(val, &v);
     n_icyus_system_reduced_motion(v == 1);
+  } else if (!strcmp(key, TEXT) && t == DBUS_TYPE_DOUBLE) {
+    double v; dbus_message_iter_get_basic(val, &v);
+#ifdef NTK_USE_WAYLAND
+    if (n_wl_display()) n_icyus_system_text(v);
+#endif
   } else if (!strcmp(key, "accent-color") && t == DBUS_TYPE_STRUCT) {
     DBusMessageIter s; double c[3] = { -1, -1, -1 };
     dbus_message_iter_recurse(val, &s);
@@ -71,7 +79,7 @@ static void take(const char *key, DBusMessageIter *val) {
 }
 
 // Reads one key; tries ReadOne (portal v2) and falls back to Read.
-static void read_key(const char *key) {
+static void read_key(const char *key, const char *NS = ::NS) {
   const char *methods[2] = { "ReadOne", "Read" };
   for (int m = 0; m < 2; m++) {
     DBusMessage *msg = dbus_message_new_method_call(DEST, PATH, IFACE, methods[m]);
@@ -104,7 +112,7 @@ static DBusHandlerResult filter(DBusConnection *, DBusMessage *msg, void *) {
   if (dbus_message_iter_get_arg_type(&it) != DBUS_TYPE_STRING) return DBUS_HANDLER_RESULT_HANDLED;
   dbus_message_iter_get_basic(&it, &key);
   dbus_message_iter_next(&it);
-  if (ns && key && !strcmp(ns, NS)) take(key, &it);
+  if (ns && key && (!strcmp(ns, NS) || (!strcmp(ns, GNOME) && !strcmp(key, TEXT)))) take(key, &it);
   return DBUS_HANDLER_RESULT_HANDLED;
 }
 
@@ -128,16 +136,19 @@ void n_icyus_portal_start() {
   read_key("contrast");
   read_key("accent-color");
   read_key("reduced-motion");
+  read_key(TEXT, GNOME);
 
   dbus_bus_add_match(conn, "type='signal',interface='org.freedesktop.portal.Settings',"
                            "member='SettingChanged',arg0='org.freedesktop.appearance'", NULL);
+  dbus_bus_add_match(conn, "type='signal',interface='org.freedesktop.portal.Settings',"
+                           "member='SettingChanged',arg0='org.gnome.desktop.interface',arg1='text-scaling-factor'", NULL);
   dbus_connection_add_filter(conn, filter, NULL, NULL);
   int fd = -1;
   if (dbus_connection_get_unix_fd(conn, &fd) && fd >= 0) Ntk::add_fd(fd, NTK_READ, fd_cb);
   dbus_connection_flush(conn);
 }
 
-#else
+#elif !defined(_WIN32)   // Windows: n_icyus_windows.cxx
 
 void n_icyus_portal_start() {}   // built without D-Bus: the app's own choice only
 

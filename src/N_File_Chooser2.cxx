@@ -340,6 +340,9 @@
 //
 
 #include <NTK/N_File_Chooser.H>
+#include <NTK/N_Icyus.H>
+#include <NTK/N_Language.H>
+#include <NTK/N_Nav.H>
 #include "N_System_Driver.H"
 #include <NTK/Ntk.H>
 #include <NTK/filename.H>
@@ -354,6 +357,8 @@
 #include "flstring.h"
 #include <errno.h>
 #include <sys/stat.h>
+#include <string>
+#include <vector>
 
 //
 // File chooser label strings and sort function...
@@ -417,6 +422,156 @@ N_File_Chooser::count() {
   if (fcount) return fcount;
   else if (!filename || !filename[0]) return 0;
   else return 1;
+}
+
+
+// ------------------------------------------------------------------ Icyus
+// In the Icyus scheme the window is roomier, with the usual places at its side.
+
+extern bool n_scheme_chosen;                    // in N_get_system_colors.cxx
+
+struct N_File_Chooser::Places {
+  N_Nav *nav;
+  std::vector<std::string> path;
+  void add(const char *name, const std::string &where) {
+    if (where.empty() || !n_filename_isdir(where.c_str())) return;
+    for (size_t i = 0; i < path.size(); i++) if (path[i] == where) return;
+    path.push_back(where);
+    nav->add(name);
+  }
+  void show(const char *dir) {                   // marks the place we are in
+    int at = -1;
+    for (size_t i = 0; i < path.size(); i++) if (path[i] == dir) at = (int)i;
+    nav->value(at);
+  }
+};
+
+void N_File_Chooser::free_places(Places *p) { delete p; }
+
+// The user's folders have names in their language; the desktop keeps a list of them.
+static std::string user_folder(const std::string &home, const char *key, const char *usual) {
+#ifndef _WIN32
+  const char *config = n_getenv("XDG_CONFIG_HOME");
+  std::string file = (config && *config ? std::string(config) : home + "/.config") + "/user-dirs.dirs";
+  std::string want = std::string("XDG_") + key + "_DIR=\"";
+  if (FILE *f = n_fopen(file.c_str(), "r")) {
+    char line[1024];
+    std::string found;
+    while (fgets(line, sizeof(line), f)) {
+      if (strncmp(line, want.c_str(), want.size())) continue;
+      found = line + want.size();
+      found.resize(found.find('"') == std::string::npos ? 0 : found.find('"'));
+      if (found.compare(0, 5, "$HOME") == 0) found = home + found.substr(5);
+      while (found.size() > 1 && found[found.size() - 1] == '/') found.resize(found.size() - 1);
+    }
+    fclose(f);
+    if (!found.empty()) return found == home ? "" : found;
+  }
+#else
+  (void)key;
+#endif
+  return home + "/" + usual;
+}
+
+void N_File_Chooser::modern() {
+  if (places_ || !N_Icyus::active()) return;     // the scheme may start with the first window
+  N_Widget *extra = add_extra(0);
+  N_Group *was = N_Group::current();
+  window->begin();
+  const int SIDE = 184, PAD = 16, GAP = 12, W = 780, H = 560;
+  N_Widget *grows = window->resizable();
+  window->resizable(0);
+  window->size(W, H);
+  places_ = new Places;
+  N_Nav *nav = places_->nav = new N_Nav(0, 0, SIDE, H);
+  window->insert(*nav, window->children());      // Tab gets there last
+  N_Group::current(was);
+  const char *h = n_getenv("HOME");
+  if (!h) h = n_getenv("USERPROFILE");
+  std::string home = h ? h : "";
+  for (size_t i = 0; i < home.size(); i++) if (home[i] == '\\') home[i] = '/';
+  places_->add(n_tr("Home"), home);
+  static const char *const folders[][2] = {
+    { "DESKTOP", "Desktop" }, { "DOCUMENTS", "Documents" }, { "DOWNLOAD", "Downloads" },
+    { "PICTURES", "Pictures" }, { "MUSIC", "Music" }, { "VIDEOS", "Videos" }
+  };
+  for (int i = 0; i < 6 && !home.empty(); i++) {
+    std::string at = user_folder(home, folders[i][0], folders[i][1]);
+    places_->add(n_filename_name(at.c_str()), at);
+  }
+#ifndef _WIN32
+  places_->add(n_tr("Computer"), "/");
+#endif
+  nav->callback([](N_Widget *w, void *v) {
+    N_File_Chooser *fc = (N_File_Chooser *)v;
+    int i = ((N_Nav *)w)->value();
+    if (i >= 0 && i < (int)fc->places_->path.size()) fc->directory(fc->places_->path[i].c_str());
+  }, this);
+
+  // The groups are resized without moving their children, then those get their places.
+  const int X = SIDE + PAD, R = W - PAD, B = H - PAD;
+  #define PUT(wd, x, y, w, h) (wd)->N_Widget::resize(x, y, w, h)
+  N_Group *top = showChoice->parent(), *tile = fileList->parent(), *checks = previewButton->parent();
+  N_Group *bottom = fileName->parent(), *buttons = okButton->parent();
+  int row = ICYUS_SIZE_CONTROL_MD, lw = 0, lh = 0;
+  showChoice->measure_label(lw, lh);
+  PUT(top, X, PAD, R - X, row);
+  PUT(newButton, R - row, PAD, row, row);
+  PUT(favoritesButton, R - row - GAP - 150, PAD, 150, row);
+  showChoice->resize(X + lw + 8, PAD, favoritesButton->x() - GAP - X - lw - 8, row);
+  top->init_sizes();
+
+  int by = B - row;                              // from below: buttons, name, checks
+  PUT(buttons, X, by, R - X, row);
+  int cw = 0;
+  cancelButton->measure_label(cw, lh);
+  okButton->measure_label(lw, lh);
+  cw += 40;
+  PUT(cancelButton, R - cw, by, cw, row);
+  PUT(okButton, R - cw - GAP - lw - 40, by, lw + 40, row);
+  for (int i = 0; i < buttons->children(); i++)
+    if (buttons->child(i) != okButton && buttons->child(i) != cancelButton) PUT(buttons->child(i), X, by, 10, row);
+  buttons->init_sizes();
+  int ny = by - GAP - 50;
+  N_Widget *name_label = 0;
+  for (int i = 0; i < bottom->children(); i++) {
+    N_Widget *c = bottom->child(i);
+    if (c != checks && c != fileName && c != buttons) name_label = c;
+  }
+  lw = 0;
+  if (name_label) {
+    name_label->measure_label(lw, lh);
+    lw += 8;
+    PUT(name_label, X, ny + 10, lw, 40);
+    name_label->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE);
+  }
+  PUT(fileName, X + lw, ny, R - X - lw, 50);
+  int cy = ny - GAP - 24;
+  PUT(checks, X, cy, R - X, 24);
+  previewButton->measure_label(lw, lh);
+  PUT(previewButton, X, cy, lw + 40, 24);
+  PUT(showHiddenButton, X + lw + 56, cy, 200, 24);
+  for (int i = 0; i < checks->children(); i++)
+    if (checks->child(i) != previewButton && checks->child(i) != showHiddenButton) PUT(checks->child(i), X + lw + 260, cy, 10, 24);
+  checks->init_sizes();
+  PUT(bottom, X, cy, R - X, B - cy);
+  bottom->init_sizes();
+
+  int ty = PAD + row + GAP, th = cy - GAP - ty;
+  PUT(tile, X, ty, R - X, th);
+  PUT(fileList, X, ty, (R - X) * 2 / 3, th);
+  PUT(errorBox, X, ty, (R - X) * 2 / 3, th);
+  PUT(previewBox, X + (R - X) * 2 / 3, ty, R - X - (R - X) * 2 / 3, th);
+  previewBox->box(NTK_NO_BOX);
+  favoritesButton->align(NTK_ALIGN_CENTER | NTK_ALIGN_INSIDE);
+  #undef PUT
+  fileList->linespacing(6);
+  preview(previewButton->value());               // places the list and the preview
+  window->resizable(grows);
+  window->init_sizes();
+  window->size_range(640, 440);
+  places_->show(directory_);
+  if (extra) add_extra(extra);
 }
 
 
@@ -1084,6 +1239,7 @@ N_File_Chooser::rescan()
     strlcat(pathname, "/", sizeof(pathname));
   }
 //  puts("Setting fileName in rescan()");
+  if (places_) places_->show(directory_);
   fileName->value(pathname);
 
   if (type_ & DIRECTORY)
@@ -1557,6 +1713,8 @@ N_File_Chooser::value(const char *filename)
 /** Shows the N_File_Chooser window.*/
 void N_File_Chooser::show()
 {
+  if (!n_scheme_chosen) Ntk::scheme(NULL);
+  modern();
   window->hotspot(fileList);
   window->show();
   Ntk::flush();

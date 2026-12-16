@@ -71,6 +71,7 @@ set(SIMPLE_SOURCES
   tree-of-tables
   tree-simple
   welcome
+  header-bar
   icyus-gallery
   icyus-widgets
   wizard-simple

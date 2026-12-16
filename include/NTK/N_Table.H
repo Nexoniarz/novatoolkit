@@ -21,6 +21,7 @@
 
 #include <NTK/N_Group.H>
 #include <NTK/N_Scroll.H>
+#include <string>
 
 // EXPERIMENTAL
 // We use either std::vector or the private class N_Int_Vector
@@ -193,6 +194,7 @@ private:
   // Redraw single cell
   void _redraw_cell(TableContext context, int R, int C);
 
+  friend class N_Accessible;
   void _start_auto_drag();
   void _stop_auto_drag();
   void _auto_drag_cb();
@@ -857,6 +859,16 @@ public:
   N_Widget *child(int n) const {
     return(table->child(n));
   }
+
+  /**
+    The text of a cell or header, for screen readers.
+
+    \p context is CONTEXT_CELL, CONTEXT_ROW_HEADER or CONTEXT_COL_HEADER. As
+    it comes, this calls draw_cell() on a picture nobody sees and returns the
+    texts it draws. Override it when that says too little (pictures) or
+    drawing a cell does more than draw.
+  */
+  virtual std::string cell_text(TableContext context, int R, int C);
 
   /**
     Returns the number of children in the table.

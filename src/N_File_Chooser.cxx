@@ -310,6 +310,7 @@ N_File_Chooser::N_File_Chooser(const char *pathname, const char *pattern, int ty
     favWindow->end();
   } // N_Double_Window* favWindow
   callback_ = 0;
+  places_ = 0;
   data_ = 0;
   directory_[0] = 0;
   window->size_range(window->w(), window->h());
@@ -323,11 +324,13 @@ N_File_Chooser::N_File_Chooser(const char *pathname, const char *pattern, int ty
   preview(e);
   N_Group::current(prev_current);
   ext_group=(N_Widget*)0;
+  modern();
 }
 
 N_File_Chooser::~N_File_Chooser() {
   Ntk::remove_timeout((N_Timeout_Handler)previewCB, this);
   if(ext_group)window->remove(ext_group);
+  free_places(places_);
   delete window;
   delete favWindow;
 }
@@ -383,7 +386,7 @@ void N_File_Chooser::ok_label(const char *l) {
   int w=0, h=0;
   okButton->measure_label(w, h);
   okButton->resize(cancelButton->x() - 50 - w, cancelButton->y(),
-                   w + 40, 25);
+                   w + 40, cancelButton->h());
   okButton->parent()->init_sizes();
 }
 

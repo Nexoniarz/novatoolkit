@@ -12,7 +12,8 @@ By default NTK follows the desktop: **dark mode, high contrast, accent colour
 and reduced motion** come from the system, and change in a running app the
 moment you change them in the system settings. On Linux and BSD this is read
 through the freedesktop portal (GNOME, KDE and most others; also inside
-Flatpak). Windows and macOS: not yet.
+Flatpak). On Windows
+it reads the system's settings. macOS: not yet.
 
 What the app chooses wins over the desktop:
 
@@ -183,7 +184,8 @@ See `examples/icyus-widgets.cxx` (`./ntk run icyus-widgets`).
 Icyus uses **Mona Sans**. On Linux and BSD NTK loads it for your app only
 (nothing is installed on the system). It is looked for in, in order:
 `$NTK_ICYUS_FONT`, NTK's install folder (`share/ntk/fonts`), and the NTK
-source tree. On Windows and macOS the system font is used for now.
+source tree. On Windows apps bring `MonaSans.ttf` along ([how](desktop.md#windows));
+on macOS the system font is used for now.
 
 ## Updating Icyus
 

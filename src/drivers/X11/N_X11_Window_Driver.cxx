@@ -31,7 +31,14 @@
 #include <NTK/n_ask.H>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
+#if NTK_USE_CAIRO
+#  include <NTK/N_Icyus.H>
+#  include "../../n_icyus.h"
+#  include <X11/Xutil.h>
+#  include <X11/extensions/shape.h>
+#endif
 #include <string.h>
+#include <math.h>
 #if HAVE_DLFCN_H
 #include <dlfcn.h>
 #endif
@@ -53,6 +60,7 @@ N_X11_Window_Driver::N_X11_Window_Driver(N_Window *win)
 #if NTK_USE_CAIRO
   translucent_ = false;
   xlib_cairo_ = NULL;
+  shadow_ = 0;
 #endif
 }
 
@@ -193,6 +201,70 @@ void N_X11_Window_Driver::translucency_changed() {    // needs another visual, s
   pWindow->hide();
   pWindow->position(X, Y);
   pWindow->show();
+}
+
+// The shadow is a window of its own, right below the popup and deaf to the
+// mouse, so the popup's size and events stay as they are.
+void N_X11_Window_Driver::popup_shadow(double radius, int level) {
+  if (!translucent_ || !shown() || pWindow->parent()) return;
+  static int can_shape = -1;                     // input shapes came with version 1.1
+  if (can_shape < 0) {
+    int major = 0, minor = 0;
+    can_shape = XShapeQueryVersion(n_display, &major, &minor) && (major > 1 || minor >= 1);
+  }
+  if (!can_shape) return;
+  double s = Ntk::screen_driver()->scale(screen_num());
+  int W = (int)(pWindow->w() * s), H = (int)(pWindow->h() * s);
+  bool dark = N_Icyus::is_dark();
+  if (shadow_ && W == shadow_w_ && H == shadow_h_ && dark == shadow_dark_) return;
+  drop_shadow();
+  if (W < 1 || H < 1) return;
+  std::vector<unsigned> px;
+  n_icyus_shadow_pixels(W, H, level, radius, s, shadow_pad_, px);
+  int w = W + 2 * shadow_pad_, h = H + 2 * shadow_pad_;
+  XVisualInfo *v = argb_visual();
+  Window root = RootWindow(n_display, n_screen);
+  Pixmap pic = XCreatePixmap(n_display, root, w, h, 32);
+  XImage *img = XCreateImage(n_display, v->visual, 32, ZPixmap, 0, (char *)&px[0], w, h, 32, 0);
+  static const int one = 1;
+  img->byte_order = *(const char *)&one ? LSBFirst : MSBFirst;
+  GC gc = XCreateGC(n_display, pic, 0, 0);
+  XPutImage(n_display, pic, gc, img, 0, 0, 0, 0, w, h);
+  XFreeGC(n_display, gc);
+  img->data = 0;                                 // it's the vector's
+  XDestroyImage(img);
+  XSetWindowAttributes a;
+  a.override_redirect = True;
+  a.background_pixmap = pic;                     // the server paints it: no events needed
+  a.border_pixel = 0;
+  a.colormap = argb_colormap;
+  shadow_ = XCreateWindow(n_display, root, 0, 0, w, h, 0, 32, InputOutput, v->visual,
+                          CWOverrideRedirect | CWBackPixmap | CWBorderPixel | CWColormap, &a);
+  XFreePixmap(n_display, pic);
+  XShapeCombineRectangles(n_display, shadow_, ShapeInput, 0, 0, 0, 0, ShapeSet, Unsorted);
+  if (pWindow->opacity() < 1) {
+    Atom op = XInternAtom(n_display, "_NET_WM_WINDOW_OPACITY", False);
+    unsigned long o = (unsigned long)(pWindow->opacity() * 0xffffffffu);
+    XChangeProperty(n_display, shadow_, op, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&o, 1);
+  }
+  shadow_w_ = W; shadow_h_ = H; shadow_dark_ = dark;
+  XWindowChanges c;
+  c.sibling = n_xid(pWindow);
+  c.stack_mode = Below;
+  XConfigureWindow(n_display, shadow_, CWSibling | CWStackMode, &c);
+  move_shadow();
+  XMapWindow(n_display, shadow_);
+}
+
+void N_X11_Window_Driver::move_shadow() {
+  if (!shadow_) return;
+  double s = Ntk::screen_driver()->scale(screen_num());
+  XMoveWindow(n_display, shadow_, (int)rint(pWindow->x() * s) - shadow_pad_, (int)rint(pWindow->y() * s) - shadow_pad_);
+}
+
+void N_X11_Window_Driver::drop_shadow() {
+  if (shadow_) XDestroyWindow(n_display, shadow_);
+  shadow_ = 0;
 }
 
 void N_X11_Window_Driver::clear_to_transparent() {
@@ -493,6 +565,9 @@ void N_X11_Window_Driver::make_current() {
 void N_X11_Window_Driver::hide() {
   N_X* ip = N_X::flx(pWindow);
   if (hide_common()) return;
+# if NTK_USE_CAIRO
+  drop_shadow();
+# endif
   if (ip->region) N_Graphics_Driver::default_driver().XDestroyRegion(ip->region);
 # if USE_XFT && ! NTK_USE_CAIRO
   N_Xlib_Graphics_Driver::destroy_xft_draw(ip->xid);
@@ -516,6 +591,9 @@ void N_X11_Window_Driver::map() {
 
 
 void N_X11_Window_Driver::unmap() {
+#if NTK_USE_CAIRO
+  drop_shadow();
+#endif
   XUnmapWindow(n_display, n_xid(pWindow));
 }
 

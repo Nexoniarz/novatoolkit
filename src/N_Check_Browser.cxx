@@ -20,6 +20,7 @@
 #include <NTK/n_draw.H>
 #include <NTK/n_string_functions.h> // n_strdup()
 #include <NTK/N_Check_Browser.H>
+#include <NTK/N_Icyus.H>
 
 /* This uses a cache for faster access when you're scanning the list
 either forwards or backwards. */
@@ -77,6 +78,7 @@ int N_Check_Browser::lineno(cb_item *p0) const {
 N_Check_Browser::N_Check_Browser(int X, int Y, int W, int H, const char *l)
   : N_Browser_(X, Y, W, H, l) {
   type(NTK_SELECT_BROWSER);
+  at_ = 1;
   when(NTK_WHEN_NEVER);
   first = last = 0;
   nitems_ = nchecked_ = 0;
@@ -176,7 +178,8 @@ int N_Check_Browser::item_width(void *v) const {
   return int(n_width(((cb_item *)v)->text)) + CHECK_SIZE + 8;
 }
 
-void N_Check_Browser::item_draw(void *v, int X, int Y, int, int H) const {
+void N_Check_Browser::item_draw(void *v, int X, int Y, int W, int H) const {
+  int top = Y;
   Y += (H - item_height(v)) / 2;
   cb_item *i = (cb_item *)v;
   char *s = i->text;
@@ -202,6 +205,10 @@ void N_Check_Browser::item_draw(void *v, int X, int Y, int, int H) const {
   }
   n_color(col);
   n_draw(s, X + CHECK_SIZE + 8, Y + tsize - 1);
+  if (Ntk::focus() == this && N_Icyus::focus_visible() && lineno(i) == at_) {
+    n_color(N_Icyus::color(ICYUS_SIGNAL));
+    n_rect(X - 2, top, W, H);
+  }
 }
 
 void N_Check_Browser::item_select(void *v, int state) {
@@ -381,5 +388,32 @@ int N_Check_Browser::handle(int event) {
       deselect();
     }
   }
-  return N_Browser_::handle(event);
+  if (event == NTK_FOCUS || event == NTK_UNFOCUS) {
+    if (!Ntk::visible_focus()) return 0;
+    redraw();
+    return 1;
+  }
+  if (event == NTK_KEYBOARD && nitems_) {
+    int to = at_ > nitems_ ? nitems_ : at_;
+    switch (Ntk::event_key()) {
+      case NTK_Up: to--; break;
+      case NTK_Down: to++; break;
+      case NTK_Home: to = 1; break;
+      case NTK_End: to = nitems_; break;
+      case ' ':
+        checked(to, !checked(to));
+        set_changed();
+        if (when() & (NTK_WHEN_CHANGED | NTK_WHEN_RELEASE)) do_callback(NTK_REASON_CHANGED);
+        return 1;
+      default: return N_Browser_::handle(event);
+    }
+    at_ = to < 1 ? 1 : to > nitems_ ? nitems_ : to;
+    display(find_item(at_));
+    redraw();
+    return 1;
+  }
+  int done = N_Browser_::handle(event);
+  if (event == NTK_PUSH && done)                 // the keyboard goes on from the line clicked
+    if (cb_item *i = (cb_item *)N_Browser_::find_item(Ntk::event_y())) at_ = lineno(i);
+  return done;
 }

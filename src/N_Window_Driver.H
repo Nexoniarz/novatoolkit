@@ -137,6 +137,8 @@ public:
   virtual void translucency_changed() {}              // background_opacity() crossed 1
   virtual void blur_behind_changed() {}
   virtual void clear_to_transparent() {}              // inside the clip
+  // Puts an Icyus shadow under a translucent popup. Called whenever it is drawn.
+  virtual void popup_shadow(double /*radius*/, int /*level*/) {}
   bool wants_translucency() {                         // popups: for their round corners
     return pWindow->background_opacity() < 1 ||
            (!pWindow->parent() && (pWindow->menu_window() || pWindow->tooltip_window()));
@@ -170,6 +172,9 @@ public:
   virtual void use_border();
   virtual void size_range();
   virtual void iconize() {}
+  bool has_header_bar() const;                       // an N_Header_Bar is its title bar
+  virtual bool user_move() { return false; }         // the desktop takes over the mouse
+  virtual bool user_resize(int /*edges*/) { return false; }
   virtual void decoration_sizes(int *top, int *left,  int *right, int *bottom) {
     *top = *left = *right = *bottom = 0;
   }

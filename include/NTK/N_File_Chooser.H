@@ -62,6 +62,10 @@ private:
   char pattern_[NTK_PATH_MAX];
   char preview_text_[2048];
   int type_;
+  struct Places;
+  Places *places_;
+  void modern();
+  static void free_places(Places *);
   void favoritesButtonCB();
   void favoritesCB(N_Widget *w);
   void fileListCB();

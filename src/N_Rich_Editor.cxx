@@ -934,7 +934,7 @@ void N_Rich_Editor::draw() {
   // the lines of tables
   n_push_clip(text_area.x, text_area.y, text_area.w, text_area.h);
   N_Color c = N_Icyus::color(ICYUS_OUTLINE_VARIANT), strong = N_Icyus::color(ICYUS_OUTLINE);
-  for (int i = 0, Y = text_area.y; i < mNVisibleLines && Y < text_area.y + text_area.h; i++) {
+  for (int i = 0, Y = text_area.y + vline_top(0); i < mNVisibleLines && Y < text_area.y + text_area.h; i++) {
     int a = mLineStarts[i], H = vline_height(i);
     if (a >= 0 && format_at(a).row) {
       bool first = !a || !format_at(a - 1).row;

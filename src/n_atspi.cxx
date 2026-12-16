@@ -30,6 +30,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <vector>
 
 // AT-SPI numbers (at-spi2-core's atspi-constants.h)
 enum {
@@ -40,10 +41,10 @@ enum {
   R_SCROLL_BAR = 48, R_SEPARATOR = 50, R_SLIDER = 51, R_SPIN_BUTTON = 52, R_STATUS_BAR = 54,
   R_TABLE = 55, R_TERMINAL = 60, R_TEXT = 61, R_TOGGLE_BUTTON = 62, R_TOOL_BAR = 63,
   R_TOOL_TIP = 64, R_TREE = 65, R_UNKNOWN = 67, R_WINDOW = 69, R_APPLICATION = 75,
-  R_ENTRY = 79, R_HEADING = 83, R_GROUPING = 99, R_NOTIFICATION = 101, R_SWITCH = 130
+  R_ENTRY = 79, R_HEADING = 83, R_CHECK_MENU_ITEM = 8, R_RADIO_MENU_ITEM = 45, R_TABLE_CELL = 56, R_TREE_ITEM = 91, R_GROUPING = 99, R_NOTIFICATION = 101, R_SWITCH = 130
 };
 enum {
-  S_ACTIVE = 1, S_BUSY = 3, S_CHECKED = 4, S_EDITABLE = 7, S_ENABLED = 8, S_FOCUSABLE = 11,
+  S_ACTIVE = 1, S_BUSY = 3, S_CHECKED = 4, S_EDITABLE = 7, S_ENABLED = 8, S_EXPANDABLE = 9, S_EXPANDED = 10, S_FOCUSABLE = 11,
   S_FOCUSED = 12, S_HORIZONTAL = 14, S_MODAL = 16, S_MULTI_LINE = 17, S_PRESSED = 20,
   S_RESIZABLE = 21, S_SELECTABLE = 22, S_SELECTED = 23, S_SENSITIVE = 24, S_SHOWING = 25,
   S_SINGLE_LINE = 26, S_VERTICAL = 29, S_VISIBLE = 30, S_INDETERMINATE = 32, S_IS_DEFAULT = 39,
@@ -118,9 +119,8 @@ static int index_in_parent(N_Widget *w) {
 
 // ------------------------------------------------------------------ mapping
 
-static unsigned atspi_role(N_Widget *w) {
-  if (!w) return R_APPLICATION;
-  switch (N_Accessible::role(w)) {
+static unsigned role_number(N_Role r) {
+  switch (r) {
     case N_ROLE_WINDOW: return R_FRAME;
     case N_ROLE_DIALOG: return R_DIALOG;
     case N_ROLE_PANEL: return R_PANEL;
@@ -158,14 +158,16 @@ static unsigned atspi_role(N_Widget *w) {
     case N_ROLE_TOOLTIP: return R_TOOL_TIP;
     case N_ROLE_TERMINAL: return R_TERMINAL;
     case N_ROLE_APPLICATION: return R_APPLICATION;
+    case N_ROLE_TREE_ITEM: return R_TREE_ITEM;
+    case N_ROLE_TABLE_CELL: return R_TABLE_CELL;
     default: return R_UNKNOWN;
   }
 }
 
-static void atspi_states(N_Widget *w, dbus_uint32_t out[2]) {
+static unsigned atspi_role(N_Widget *w) { return w ? role_number(N_Accessible::role(w)) : (unsigned)R_APPLICATION; }
+
+static void state_bits(unsigned s, dbus_uint32_t out[2]) {
   out[0] = out[1] = 0;
-  if (!w) return;
-  unsigned s = N_Accessible::state(w);
   struct { unsigned ntk; int atspi; } map[] = {
     { N_A11Y_ENABLED, S_ENABLED }, { N_A11Y_ENABLED, S_SENSITIVE }, { N_A11Y_VISIBLE, S_VISIBLE },
     { N_A11Y_SHOWING, S_SHOWING }, { N_A11Y_FOCUSABLE, S_FOCUSABLE }, { N_A11Y_FOCUSED, S_FOCUSED },
@@ -176,11 +178,13 @@ static void atspi_states(N_Widget *w, dbus_uint32_t out[2]) {
     { N_A11Y_MODAL, S_MODAL }, { N_A11Y_BUSY, S_BUSY }, { N_A11Y_BUSY, S_INDETERMINATE },
     { N_A11Y_HAS_POPUP, S_HAS_POPUP }, { N_A11Y_IS_DEFAULT, S_IS_DEFAULT },
     { N_A11Y_SELECTABLE, S_SELECTABLE }, { N_A11Y_SELECTED, S_SELECTED },
-    { N_A11Y_RESIZABLE, S_RESIZABLE },
+    { N_A11Y_RESIZABLE, S_RESIZABLE }, { N_A11Y_EXPANDABLE, S_EXPANDABLE }, { N_A11Y_EXPANDED, S_EXPANDED },
   };
   for (unsigned i = 0; i < sizeof(map) / sizeof(map[0]); i++)
     if (s & map[i].ntk) out[map[i].atspi / 32] |= 1u << (map[i].atspi % 32);
 }
+
+static void atspi_states(N_Widget *w, dbus_uint32_t out[2]) { state_bits(w ? N_Accessible::state(w) : 0, out); }
 
 // Screen position of a widget (or window)
 static void extents(N_Widget *w, int &X, int &Y, int &W, int &H) {
@@ -267,6 +271,7 @@ static int byte_at_char(const char *s, int ch) {
 static const char *IF_ACC = "org.a11y.atspi.Accessible", *IF_APP = "org.a11y.atspi.Application",
                   *IF_COMP = "org.a11y.atspi.Component", *IF_ACT = "org.a11y.atspi.Action",
                   *IF_VAL = "org.a11y.atspi.Value", *IF_TEXT = "org.a11y.atspi.Text",
+                  *IF_TABLE = "org.a11y.atspi.Table", *IF_CELL = "org.a11y.atspi.TableCell",
                   *IF_PROPS = "org.freedesktop.DBus.Properties";
 
 static bool supports(N_Widget *w, const char *iface) {
@@ -276,7 +281,15 @@ static bool supports(N_Widget *w, const char *iface) {
   if (!strcmp(iface, IF_ACT)) return N_Accessible::actions(w) > 0;
   if (!strcmp(iface, IF_VAL)) return N_Accessible::has_value(w);
   if (!strcmp(iface, IF_TEXT)) return N_Accessible::has_text(w);
+  if (!strcmp(iface, IF_TABLE)) return N_Accessible::columns(w) > 0;
   return false;
+}
+
+static std::vector<dbus_int32_t> selected_rows(N_Widget *w) {
+  std::vector<dbus_int32_t> v;
+  int c = N_Accessible::columns(w);
+  for (int r = 0, n = N_Accessible::rows(w); r < n; r++) if (N_Accessible::item_selected(w, r * c)) v.push_back(r);
+  return v;
 }
 
 // Appends one property's value (as a variant). Returns false if unknown.
@@ -284,7 +297,11 @@ static bool append_property(DBusMessageIter *it, N_Widget *w, const char *iface,
   if (!strcmp(iface, IF_ACC)) {
     if (!strcmp(prop, "Name")) {
       const char *n = w ? N_Accessible::name(w) : "NTK app";
-      if (!w) { N_Window *wins[1]; if (n_a11y_windows(wins, 1)) n = N_Accessible::name(wins[0]); }
+      if (!w) {                                    // the first window's, not an open menu's
+        N_Window *wins[16];
+        int c = n_a11y_windows(wins, 16);
+        for (int i = 0; i < c && i < 16; i++) if (!wins[i]->menu_window()) { n = N_Accessible::name(wins[i]); break; }
+      }
       n = safe(n); append_variant(it, DBUS_TYPE_STRING, &n); return true;
     }
     if (!strcmp(prop, "Description")) {
@@ -341,6 +358,21 @@ static bool append_property(DBusMessageIter *it, N_Widget *w, const char *iface,
       dbus_int32_t c = N_Accessible::caret(w); append_variant(it, DBUS_TYPE_INT32, &c); return true;
     }
   }
+  if (w && !strcmp(iface, IF_TABLE)) {
+    dbus_int32_t n;
+    if (!strcmp(prop, "NRows")) n = N_Accessible::rows(w);
+    else if (!strcmp(prop, "NColumns")) n = N_Accessible::columns(w);
+    else if (!strcmp(prop, "NSelectedRows")) n = (dbus_int32_t)selected_rows(w).size();
+    else if (!strcmp(prop, "NSelectedColumns")) n = 0;
+    else if (!strcmp(prop, "Caption") || !strcmp(prop, "Summary")) {
+      DBusMessageIter v;
+      dbus_message_iter_open_container(it, DBUS_TYPE_VARIANT, "(so)", &v);
+      append_ref(&v, 0, true);
+      dbus_message_iter_close_container(it, &v);
+      return true;
+    } else return false;
+    append_variant(it, DBUS_TYPE_INT32, &n); return true;
+  }
   return false;
 }
 
@@ -367,6 +399,7 @@ static DBusHandlerResult properties(DBusMessage *msg, N_Widget *w, const char *m
     static const char *act[] = { "NActions", 0 };
     static const char *val[] = { "MinimumValue", "MaximumValue", "MinimumIncrement", "CurrentValue", "Text", 0 };
     static const char *txt[] = { "CharacterCount", "CaretOffset", 0 };
+    static const char *tab[] = { "NRows", "NColumns", "NSelectedRows", "NSelectedColumns", "Caption", "Summary", 0 };
     static const char *none[] = { 0 };
     const char **list = none;
     if (supports(w, iface)) {
@@ -375,6 +408,7 @@ static DBusHandlerResult properties(DBusMessage *msg, N_Widget *w, const char *m
       else if (!strcmp(iface, IF_ACT)) list = act;
       else if (!strcmp(iface, IF_VAL)) list = val;
       else if (!strcmp(iface, IF_TEXT)) list = txt;
+      else if (!strcmp(iface, IF_TABLE)) list = tab;
     }
     DBusMessage *r = dbus_message_new_method_return(msg);
     DBusMessageIter it, arr, de;
@@ -473,7 +507,7 @@ static DBusHandlerResult accessible(DBusMessage *msg, N_Widget *w, const char *m
   } else if (!strcmp(m, "GetInterfaces")) {
     DBusMessageIter a;
     dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &a);
-    const char *all[] = { IF_ACC, IF_APP, IF_COMP, IF_ACT, IF_VAL, IF_TEXT };
+    const char *all[] = { IF_ACC, IF_APP, IF_COMP, IF_ACT, IF_VAL, IF_TEXT, IF_TABLE };
     for (unsigned i = 0; i < sizeof(all) / sizeof(all[0]); i++)
       if (supports(w, all[i])) dbus_message_iter_append_basic(&a, DBUS_TYPE_STRING, &all[i]);
     dbus_message_iter_close_container(&it, &a);
@@ -681,36 +715,85 @@ static DBusHandlerResult text(DBusMessage *msg, N_Widget *w, const char *m) {
 
 // ------------------------------------------------------------------ list items
 
-static void item_states(N_Widget *w, int i, dbus_uint32_t out[2]) {
-  out[0] = out[1] = 0;
-  unsigned ws = N_Accessible::state(w);
-  int X, Y, W, H;
-  bool shown = N_Accessible::item_box(w, i, X, Y, W, H) && (ws & N_A11Y_SHOWING);
-  int bits[16], n = 0;
-  if (ws & N_A11Y_ENABLED) { bits[n++] = S_ENABLED; bits[n++] = S_SENSITIVE; bits[n++] = S_FOCUSABLE; }
-  bits[n++] = S_VISIBLE;
-  bits[n++] = S_SELECTABLE;
-  if (shown) bits[n++] = S_SHOWING;
-  if (N_Accessible::item_selected(w, i)) bits[n++] = S_SELECTED;
-  if ((ws & N_A11Y_FOCUSED) && N_Accessible::current_item(w) == i) bits[n++] = S_FOCUSED;
-  for (int k = 0; k < n; k++) out[bits[k] / 32] |= 1u << (bits[k] % 32);
-}
+static void item_states(N_Widget *w, int i, dbus_uint32_t out[2]) { state_bits(N_Accessible::item_state(w, i), out); }
 
-static void select_later(N_Widget *w, int i, bool focus) {
-  struct Job { unsigned id; int i; bool focus; };
-  Job *j = new Job; j->id = id_of(w); j->i = i; j->focus = focus;
+static void select_later(N_Widget *w, int i, bool focus, bool expand = false) {
+  struct Job { unsigned id; int i; bool focus, expand; };
+  Job *j = new Job; j->id = id_of(w); j->i = i; j->focus = focus; j->expand = expand;
   Ntk::add_timeout(0, [](void *v) {
     Job *j = (Job *)v;
     N_Widget *t = widget_of(j->id);
-    if (t) { if (j->focus) t->take_focus(); N_Accessible::select_item(t, j->i); }
-    delete j;
+    Job job = *j;
+    delete j;                                    // opening a menu runs until it closes
+    if (!t) return;
+    if (job.expand) { N_Accessible::expand_item(t, job.i, !(N_Accessible::item_state(t, job.i) & N_A11Y_EXPANDED)); return; }
+    if (job.focus) t->take_focus();
+    N_Accessible::select_item(t, job.i);
   }, j);
+}
+
+// Where a cell is: "(ii)" and friends
+static void append_ints(DBusMessageIter *it, const dbus_int32_t *v, int n) {
+  for (int i = 0; i < n; i++) dbus_message_iter_append_basic(it, DBUS_TYPE_INT32, &v[i]);
+}
+
+static DBusHandlerResult table(DBusMessage *msg, N_Widget *w, const char *m) {
+  dbus_int32_t a = 0, b = 0, rows = N_Accessible::rows(w), cols = N_Accessible::columns(w);
+  if (!dbus_message_get_args(msg, NULL, DBUS_TYPE_INT32, &a, DBUS_TYPE_INT32, &b, DBUS_TYPE_INVALID))
+    dbus_message_get_args(msg, NULL, DBUS_TYPE_INT32, &a, DBUS_TYPE_INVALID);
+  bool cell = a >= 0 && a < rows && b >= 0 && b < cols, index = a >= 0 && a < rows * cols, row = a >= 0 && a < rows;
+  DBusMessage *r = dbus_message_new_method_return(msg);
+  DBusMessageIter it;
+  dbus_message_iter_init_append(r, &it);
+  dbus_int32_t n = -1;
+  dbus_bool_t yes = FALSE;
+  if (!strcmp(m, "GetAccessibleAt")) {
+    if (cell) append_item_ref(&it, w, a * cols + b); else append_ref(&it, 0, true);
+  } else if (!strcmp(m, "GetIndexAt")) { if (cell) n = a * cols + b; append_ints(&it, &n, 1); }
+  else if (!strcmp(m, "GetRowAtIndex")) { if (index) n = a / cols; append_ints(&it, &n, 1); }
+  else if (!strcmp(m, "GetColumnAtIndex")) { if (index) n = a % cols; append_ints(&it, &n, 1); }
+  else if (!strcmp(m, "GetRowExtentAt") || !strcmp(m, "GetColumnExtentAt")) { n = cell ? 1 : 0; append_ints(&it, &n, 1); }
+  else if (!strcmp(m, "GetRowDescription") || !strcmp(m, "GetColumnDescription")) {
+    const char *d = safe(!strcmp(m, "GetRowDescription") ? "" : N_Accessible::column_name(w, a));
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &d);
+  } else if (!strcmp(m, "GetRowHeader") || !strcmp(m, "GetColumnHeader")) append_ref(&it, 0, true);
+  else if (!strcmp(m, "GetSelectedRows") || !strcmp(m, "GetSelectedColumns")) {
+    DBusMessageIter arr;
+    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "i", &arr);
+    if (!strcmp(m, "GetSelectedRows")) {
+      std::vector<dbus_int32_t> v = selected_rows(w);
+      if (!v.empty()) append_ints(&arr, &v[0], (int)v.size());
+    }
+    dbus_message_iter_close_container(&it, &arr);
+  } else if (!strcmp(m, "IsRowSelected") || !strcmp(m, "IsColumnSelected") || !strcmp(m, "IsSelected")) {
+    if (!strcmp(m, "IsRowSelected")) yes = row && N_Accessible::item_selected(w, a * cols);
+    else if (!strcmp(m, "IsSelected")) yes = cell && N_Accessible::item_selected(w, a * cols + b);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &yes);
+  } else if (!strcmp(m, "AddRowSelection")) {
+    yes = row && w->active_r();
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &yes);
+    if (yes) select_later(w, a * cols, false);
+  } else if (!strcmp(m, "AddColumnSelection") || !strcmp(m, "RemoveRowSelection") || !strcmp(m, "RemoveColumnSelection")) {
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &yes);
+  } else if (!strcmp(m, "GetRowColumnExtentsAtIndex")) {
+    yes = index;
+    dbus_bool_t sel = index && N_Accessible::item_selected(w, a);
+    dbus_int32_t v[4] = { index ? a / cols : -1, index ? a % cols : -1, 1, 1 };
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &yes);
+    append_ints(&it, v, 4);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &sel);
+  } else { dbus_message_unref(r); return error_reply(msg, DBUS_ERROR_UNKNOWN_METHOD, m); }
+  return send_reply(r);
 }
 
 static DBusHandlerResult item_message(DBusMessage *msg, N_Widget *w, int i, const char *iface, const char *m) {
   DBusMessage *r = dbus_message_new_method_return(msg);
   DBusMessageIter it;
   dbus_message_iter_init_append(r, &it);
+  const int cols = N_Accessible::columns(w);
+  const N_Role role = N_Accessible::item_role(w, i);
+  const unsigned state = N_Accessible::item_state(w, i);
+  const int actions = state & N_A11Y_EXPANDABLE ? 2 : 1;
   if (!strcmp(iface, IF_PROPS) && (!strcmp(m, "Get") || !strcmp(m, "GetAll"))) {
     const char *pi = 0, *pp = 0;
     DBusMessageIter ai;
@@ -721,7 +804,9 @@ static DBusHandlerResult item_message(DBusMessage *msg, N_Widget *w, int i, cons
     static const char *acc[] = { "Name", "Description", "Parent", "ChildCount", "Locale", "AccessibleId", 0 };
     static const char *act[] = { "NActions", 0 };
     static const char *none[] = { 0 };
-    const char **list = (pi && !strcmp(pi, IF_ACC)) ? acc : (pi && !strcmp(pi, IF_ACT)) ? act : none;
+    static const char *cel[] = { "ColumnSpan", "RowSpan", "Position", "Table", 0 };
+    const char **list = !pi ? none : !strcmp(pi, IF_ACC) ? acc : !strcmp(pi, IF_ACT) ? act
+                      : !strcmp(pi, IF_CELL) && cols ? cel : none;
     DBusMessageIter arr, de;
     bool all = !strcmp(m, "GetAll"), found = false;
     if (all) dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "{sv}", &arr);
@@ -737,13 +822,22 @@ static DBusHandlerResult item_message(DBusMessage *msg, N_Widget *w, int i, cons
       if (!strcmp(p, "Name")) { const char *n = safe(N_Accessible::item_name(w, i)); append_variant(dst, DBUS_TYPE_STRING, &n); }
       else if (!strcmp(p, "Description") || !strcmp(p, "Locale")) {
         const char *e = !strcmp(p, "Locale") ? "en" : ""; append_variant(dst, DBUS_TYPE_STRING, &e);
-      } else if (!strcmp(p, "Parent")) {
+      } else if (!strcmp(p, "ColumnSpan") || !strcmp(p, "RowSpan")) { dbus_int32_t one = 1; append_variant(dst, DBUS_TYPE_INT32, &one); }
+      else if (!strcmp(p, "Position")) {
+        DBusMessageIter v, st;
+        dbus_int32_t at[2] = { i / cols, i % cols };
+        dbus_message_iter_open_container(dst, DBUS_TYPE_VARIANT, "(ii)", &v);
+        dbus_message_iter_open_container(&v, DBUS_TYPE_STRUCT, NULL, &st);
+        append_ints(&st, at, 2);
+        dbus_message_iter_close_container(&v, &st);
+        dbus_message_iter_close_container(dst, &v);
+      } else if (!strcmp(p, "Parent") || !strcmp(p, "Table")) {
         DBusMessageIter v;
         dbus_message_iter_open_container(dst, DBUS_TYPE_VARIANT, "(so)", &v);
         append_ref(&v, w);
         dbus_message_iter_close_container(dst, &v);
       } else if (!strcmp(p, "ChildCount")) { dbus_int32_t z = 0; append_variant(dst, DBUS_TYPE_INT32, &z); }
-      else if (!strcmp(p, "NActions")) { dbus_int32_t one = 1; append_variant(dst, DBUS_TYPE_INT32, &one); }
+      else if (!strcmp(p, "NActions")) { dbus_int32_t n = actions; append_variant(dst, DBUS_TYPE_INT32, &n); }
       else if (!strcmp(p, "AccessibleId")) {
         char b[48]; snprintf(b, sizeof(b), "%u_%d", id_of(w), i);
         const char *bp = b; append_variant(dst, DBUS_TYPE_STRING, &bp);
@@ -756,9 +850,12 @@ static DBusHandlerResult item_message(DBusMessage *msg, N_Widget *w, int i, cons
     return send_reply(r);
   }
   if (!strcmp(iface, IF_ACC)) {
-    if (!strcmp(m, "GetRole")) { dbus_uint32_t ro = R_LIST_ITEM; dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &ro); }
+    if (!strcmp(m, "GetRole")) {
+      dbus_uint32_t ro = role_number(role);
+      if (role == N_ROLE_MENU_ITEM && (state & N_A11Y_CHECKABLE)) ro = R_CHECK_MENU_ITEM;
+      dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &ro); }
     else if (!strcmp(m, "GetRoleName") || !strcmp(m, "GetLocalizedRoleName")) {
-      const char *n = "list item"; dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &n);
+      const char *n = N_Accessible::role_name(role); dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &n);
     } else if (!strcmp(m, "GetState")) {
       dbus_uint32_t st[2]; item_states(w, i, st);
       DBusMessageIter a;
@@ -776,8 +873,19 @@ static DBusHandlerResult item_message(DBusMessage *msg, N_Widget *w, int i, cons
                       : !strcmp(m, "GetAttributes") ? "{ss}" : "s";
       dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, sig, &a);
       if (!strcmp(m, "GetInterfaces")) {
-        const char *ifs[] = { IF_ACC, IF_COMP, IF_ACT };
-        for (int k = 0; k < 3; k++) dbus_message_iter_append_basic(&a, DBUS_TYPE_STRING, &ifs[k]);
+        const char *ifs[] = { IF_ACC, IF_COMP, IF_ACT, IF_CELL };
+        for (int k = 0; k < (cols ? 4 : 3); k++) dbus_message_iter_append_basic(&a, DBUS_TYPE_STRING, &ifs[k]);
+      }
+      int level = N_Accessible::item_level(w, i);
+      if (!strcmp(m, "GetAttributes") && level) {
+        DBusMessageIter de;
+        char num[16];
+        snprintf(num, sizeof(num), "%d", level);
+        const char *k = "level", *v = num;
+        dbus_message_iter_open_container(&a, DBUS_TYPE_DICT_ENTRY, NULL, &de);
+        dbus_message_iter_append_basic(&de, DBUS_TYPE_STRING, &k);
+        dbus_message_iter_append_basic(&de, DBUS_TYPE_STRING, &v);
+        dbus_message_iter_close_container(&a, &de);
       }
       dbus_message_iter_close_container(&it, &a);
     } else { dbus_message_unref(r); return error_reply(msg, DBUS_ERROR_UNKNOWN_METHOD, m); }
@@ -812,24 +920,40 @@ static DBusHandlerResult item_message(DBusMessage *msg, N_Widget *w, int i, cons
     return send_reply(r);
   }
   if (!strcmp(iface, IF_ACT)) {
-    const char *n = "select", *e = "";
+    const char *names[] = { role == N_ROLE_MENU_ITEM || role == N_ROLE_MENU ? "click" : "select", "expand or contract" }, *e = "";
+    dbus_int32_t k = 0;
+    dbus_message_get_args(msg, NULL, DBUS_TYPE_INT32, &k, DBUS_TYPE_INVALID);
+    bool there = k >= 0 && k < actions;
     if (!strcmp(m, "GetActions")) {
       DBusMessageIter a, st;
       dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "(sss)", &a);
-      dbus_message_iter_open_container(&a, DBUS_TYPE_STRUCT, NULL, &st);
-      dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &n);
-      dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &n);
-      dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &e);
-      dbus_message_iter_close_container(&a, &st);
+      for (k = 0; k < actions; k++) {
+        dbus_message_iter_open_container(&a, DBUS_TYPE_STRUCT, NULL, &st);
+        dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &names[k]);
+        dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &names[k]);
+        dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &e);
+        dbus_message_iter_close_container(&a, &st);
+      }
       dbus_message_iter_close_container(&it, &a);
     } else if (!strcmp(m, "GetName") || !strcmp(m, "GetLocalizedName") || !strcmp(m, "GetDescription")) {
-      dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &n);
+      dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, there ? &names[k] : &e);
     } else if (!strcmp(m, "GetKeyBinding")) {
       dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &e);
     } else if (!strcmp(m, "DoAction")) {
-      dbus_bool_t ok = w->active_r();
+      dbus_bool_t ok = there && (state & N_A11Y_ENABLED);
       dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &ok);
-      if (ok) select_later(w, i, false);
+      if (ok) select_later(w, i, false, k == 1);
+    } else { dbus_message_unref(r); return error_reply(msg, DBUS_ERROR_UNKNOWN_METHOD, m); }
+    return send_reply(r);
+  }
+  if (cols && !strcmp(iface, IF_CELL)) {
+    if (!strcmp(m, "GetRowHeaderCells") || !strcmp(m, "GetColumnHeaderCells")) {
+      DBusMessageIter a;
+      dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "(so)", &a);
+      dbus_message_iter_close_container(&it, &a);
+    } else if (!strcmp(m, "GetRowColumnSpan")) {
+      dbus_int32_t v[4] = { i / cols, i % cols, 1, 1 };
+      append_ints(&it, v, 4);
     } else { dbus_message_unref(r); return error_reply(msg, DBUS_ERROR_UNKNOWN_METHOD, m); }
     return send_reply(r);
   }
@@ -861,6 +985,7 @@ static DBusHandlerResult on_message(DBusConnection *, DBusMessage *msg, void *) 
   if (!strcmp(iface, IF_COMP)) return component(msg, w, member);
   if (!strcmp(iface, IF_ACT)) return action(msg, w, member);
   if (!strcmp(iface, IF_TEXT)) return text(msg, w, member);
+  if (!strcmp(iface, IF_TABLE)) return table(msg, w, member);
   return error_reply(msg, DBUS_ERROR_UNKNOWN_METHOD, member);
 }
 
@@ -934,9 +1059,17 @@ static double last_value = 0;
 static char *last_text = 0;
 static int last_item = -1;
 
+static unsigned last_item_state = 0;
+
 static void watch_item(N_Widget *f, bool fresh) {
   int ci = N_Accessible::items(f) ? N_Accessible::current_item(f) : -1;
-  if (ci == last_item && !fresh) return;
+  unsigned s = ci >= 0 ? N_Accessible::item_state(f, ci) : 0, was = last_item_state;
+  last_item_state = s;
+  if (ci == last_item && !fresh) {
+    if ((s ^ was) & N_A11Y_EXPANDED) emit_item(f, ci, "StateChanged", "expanded", (s & N_A11Y_EXPANDED) != 0);
+    if ((s ^ was) & N_A11Y_CHECKED) emit_item(f, ci, "StateChanged", "checked", (s & N_A11Y_CHECKED) != 0);
+    return;
+  }
   if (last_item >= 0 && !fresh) emit_item(f, last_item, "StateChanged", "focused", 0);
   if (ci >= 0) {
     emit_active_descendant(f, ci);
@@ -947,8 +1080,9 @@ static void watch_item(N_Widget *f, bool fresh) {
 }
 
 static void watch_focused() {
-  N_Widget *f = Ntk::focus();
-  N_Window *top = f ? (f->as_window() ? f->as_window() : f->top_window()) : 0;
+  N_Window *menu = n_menu_open();                // an open menu has the keyboard
+  N_Widget *f = menu ? menu : Ntk::focus();
+  N_Window *top = menu ? last_window : f ? (f->as_window() ? f->as_window() : f->top_window()) : 0;
   if (top != last_window) {
     if (last_window) emit(last_window, EV_WIN, "Deactivate", "", 0, 0);
     if (top) { const char *n = safe(N_Accessible::name(top)); emit(top, EV_WIN, "Activate", "", 0, 0, DBUS_TYPE_STRING, &n); }
@@ -956,7 +1090,7 @@ static void watch_focused() {
   }
   if (f != last_focus) {
     if (last_focus) emit(last_focus, EV_OBJ, "StateChanged", "focused", 0, 0);
-    if (f && !f->as_window()) emit(f, EV_OBJ, "StateChanged", "focused", 1, 0);
+    if (f && (menu || !f->as_window())) emit(f, EV_OBJ, "StateChanged", "focused", 1, 0);
     last_focus = f;
     last_state = f ? N_Accessible::state(f) : 0;
     last_value = f && N_Accessible::has_value(f) ? N_Accessible::value(f) : 0;

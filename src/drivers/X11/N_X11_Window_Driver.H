@@ -86,6 +86,12 @@ private:
   bool translucent() NTK_OVERRIDE { return translucent_; }
   void translucency_changed() NTK_OVERRIDE;
   void clear_to_transparent() NTK_OVERRIDE;
+  Window shadow_;                  // under a popup, 0: none
+  int shadow_w_, shadow_h_, shadow_pad_;
+  bool shadow_dark_;
+  void popup_shadow(double radius, int level) NTK_OVERRIDE;
+  void drop_shadow();
+  void move_shadow();
 #endif
   void opacity_changed() NTK_OVERRIDE;
   void blur_behind_changed() NTK_OVERRIDE;
@@ -122,6 +128,8 @@ public:
   void fullscreen_on() NTK_OVERRIDE;
   void fullscreen_off(int X, int Y, int W, int H) NTK_OVERRIDE;
   void maximize() NTK_OVERRIDE;
+  bool user_move() NTK_OVERRIDE;
+  bool user_resize(int edges) NTK_OVERRIDE;
   void un_maximize() NTK_OVERRIDE;
   void use_border() NTK_OVERRIDE;
   void size_range() NTK_OVERRIDE;

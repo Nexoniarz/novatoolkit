@@ -813,7 +813,10 @@ void Ntk::redraw() {
   it should instead call Ntk::awake() to get the main thread to process the
   event queue.
 */
+void (*n_show_focus)(N_Widget *) = 0;          // set by N_Scroll: brings the focus into view
+int (*n_window_edges)(int, N_Window *) = 0; // set by N_Header_Bar: windows without the desktop's border
 void (*n_glass_prepare)(N_Window *) = 0;  // set by N_Glass: redraws what is under it
+void (*n_toast_prepare)(N_Window *) = 0;  // set by N_Toast: looks at what is under it
 
 void Ntk::flush() {
   if (damage()) {
@@ -824,6 +827,7 @@ void Ntk::flush() {
       if (!wi->visible_r()) continue;
       if (wi->damage()) {
         if (n_glass_prepare) n_glass_prepare(wi);
+        if (n_toast_prepare) n_toast_prepare(wi);
         N_Window_Driver::driver(wi)->flush();
         wi->clear_damage();
       }
@@ -1091,6 +1095,7 @@ void Ntk::focus(N_Widget *o)
       n_oldfocus = p;
     }
     e_number = old_event;
+    if (o && n_show_focus && n_keyboard_focus) n_show_focus(o);
   }
 }
 
@@ -1398,6 +1403,7 @@ int Ntk::handle_(int e, N_Window* window)
   if (e == NTK_KEYBOARD) n_keyboard_focus = true;
   else if (e == NTK_PUSH) n_keyboard_focus = false;
   if (n_local_grab) return n_local_grab(e);
+  if (n_window_edges && window && n_window_edges(e, window)) return 1;
 
   N_Widget* wi = window;
 

@@ -1064,6 +1064,9 @@ void N_Window::un_maximize() {
   pWindowDriver->un_maximize();
 }
 
+bool N_Window::user_move() { return shown() && !parent() && pWindowDriver->user_move(); }
+bool N_Window::user_resize(int edges) { return shown() && !parent() && pWindowDriver->user_resize(edges); }
+
 void N_Window::is_maximized_(bool b) {
   if (b) set_flag(MAXIMIZED);
   else clear_flag(MAXIMIZED);

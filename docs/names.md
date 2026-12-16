@@ -33,6 +33,9 @@ mechanical rename:
 | `FLTK_BACKEND`, `FLTK_...` macros | `NTK_BACKEND`, `NTK_...` |
 | `fltk::fltk`, `fltk-config` | `ntk::ntk`, `ntk-config` |
 
+`./ntk port my-app` shows what would change in a program, and `--write`
+changes it. It also lists the lines to look at yourself.
+
 The exact rules NTK itself was converted with are in `scripts/import-fltk.py`
 (`CONTENT_RULES`). FLUID opens `.fl` design files with either `FL_` or `NTK_`
 names.

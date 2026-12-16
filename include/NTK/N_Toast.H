@@ -22,6 +22,8 @@
 
 #include "N_Window.H"
 
+class N_RGB_Image;
+
 enum N_Toast_Kind {
   N_TOAST_INFO,      ///< default: dark on light, light on dark
   N_TOAST_ERROR      ///< something went wrong
@@ -35,6 +37,10 @@ class NTK_EXPORT N_Toast : public N_Window {
   N_Window *owner_;
   int action_x_;              // where the action button starts
   bool over_action_;
+  N_RGB_Image *under_;        // what lies below: it shows around the corners
+  void look_under_();
+  static void under_cb(void *);
+  static void owner_draws(N_Window *);
   static N_Toast *current_;
   static void timeout_cb(void *);
   N_Toast(N_Window *owner, const char *msg, const char *action, N_Callback *cb, void *data, N_Toast_Kind kind);

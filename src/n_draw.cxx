@@ -21,6 +21,7 @@
 // Expands all unprintable characters to ^X or \nnn notation
 // Aligns them against the inside of the box.
 
+#include <string>
 #include <NTK/n_utf8.h>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
@@ -187,6 +188,15 @@ const char*
 n_expand_text(const char* from, char* buf, int maxbuf, double maxw, int& n,
                double &width, int wrap, int draw_symbols) {
   return expand_text_(from,  buf, maxbuf, maxw,  n, width,  wrap,  draw_symbols);
+}
+
+// While this is set, drawn texts are added to it (N_Table::cell_text()).
+std::string *n_draw_record = 0;
+
+void n_draw_seen(const char *str) {
+  if (!n_draw_record || !str || !*str) return;
+  if (!n_draw_record->empty()) *n_draw_record += ' ';
+  *n_draw_record += str;
 }
 
 // Caution: put the documentation next to the function's declaration in n_draw.H for Doxygen
@@ -452,6 +462,7 @@ void n_draw(
   int spacing)
 {
   if ((!str || !*str) && !img) return;
+  n_draw_seen(str);
   if (w && h && !n_not_clipped(x, y, w, h) && (align & NTK_ALIGN_INSIDE)) return;
   if (align & NTK_ALIGN_CLIP)
     n_push_clip(x, y, w, h);

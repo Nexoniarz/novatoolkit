@@ -29,6 +29,7 @@
 #ifndef N_Icyus_H
 #define N_Icyus_H
 
+#include <string>
 #include "Enumerations.H"
 #include "icyus_tokens.H"
 
@@ -42,6 +43,13 @@ enum Icyus_Style {
   ICYUS_STYLE_SUBTLE,     ///< quiet filled button
   ICYUS_STYLE_DANGER,     ///< destroys something (delete, discard)
   ICYUS_STYLE_SUCCESS     ///< confirms something went well
+};
+
+/** What N_Icyus::export_theme() writes. */
+enum Icyus_Export {
+  ICYUS_EXPORT_GTK,       ///< CSS for GTK 4 (libadwaita) and GTK 3
+  ICYUS_EXPORT_KDE,       ///< a colour scheme for KDE's apps (a .colors file)
+  ICYUS_EXPORT_QTCT       ///< a colour scheme for qt5ct and qt6ct
 };
 
 class NTK_EXPORT N_Icyus {
@@ -62,7 +70,7 @@ public:
     What the app sets with mode() or accent(), or NTK_ICYUS_MODE and
     NTK_ICYUS_ACCENT, wins over the desktop; follow_system(true) gives
     those back to the desktop. On Linux and BSD the desktop is read through
-    the freedesktop portal, and changes show at once. */
+    the freedesktop portal, on Windows from its settings; changes show at once. */
   static void follow_system(bool on);
   static bool follow_system();
   /** True when the user asked for less motion (desktop setting or NTK_REDUCED_MOTION=1). */
@@ -108,6 +116,10 @@ public:
 
   /** Size and weight of a text style. */
   static const Icyus_Type_Style &type(Icyus_Type t);
+
+  /** The colours now, as a file for other toolkits, so that their apps match. The
+    program ntk-theme writes them all. */
+  static std::string export_theme(Icyus_Export what);
 
   /** Mixes \p over onto \p under: \p amount 0 is \p under, 1 is \p over (for state layers). */
   static N_Color mix(N_Color under, N_Color over, float amount);

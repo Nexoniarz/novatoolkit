@@ -594,7 +594,7 @@ void N_WinAPI_Window_Driver::fullscreen_on() {
 void N_WinAPI_Window_Driver::fullscreen_off(int X, int Y, int W, int H) {
   pWindow->_clear_fullscreen();
   DWORD style = GetWindowLong(n_xid(pWindow), GWL_STYLE);
-  if (pWindow->border()) style |= WS_THICKFRAME | WS_SYSMENU | WS_MAXIMIZEBOX | WS_CAPTION;
+  if (pWindow->border() || has_header_bar()) style |= WS_THICKFRAME | WS_SYSMENU | WS_MAXIMIZEBOX | WS_CAPTION;
   // Remove the xid temporarily so that N_WinAPI_Window_Driver::fake_X_wm() behaves like it
   // does in N_WinAPI_Window_Driver::makeWindow().
   HWND xid = n_xid(pWindow);
@@ -639,12 +639,12 @@ void N_WinAPI_Window_Driver::fullscreen_off(int X, int Y, int W, int H) {
 
 
 void N_WinAPI_Window_Driver::maximize() {
-  if (!border()) return N_Window_Driver::maximize();
+  if (!border() && !has_header_bar()) return N_Window_Driver::maximize();
   ShowWindow(n_xid(pWindow), SW_SHOWMAXIMIZED);
 }
 
 void N_WinAPI_Window_Driver::un_maximize() {
-  if (!border()) return N_Window_Driver::un_maximize();
+  if (!border() && !has_header_bar()) return N_Window_Driver::un_maximize();
   ShowWindow(n_xid(pWindow), SW_SHOWNORMAL);
 }
 

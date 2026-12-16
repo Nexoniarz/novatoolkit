@@ -528,6 +528,33 @@ void N_Scroll::scrollbar_cb(N_Widget* o, void*) {
   s->scroll_to(s->xposition(), int(((N_Scrollbar*)o)->value()));
 }
 
+extern void (*n_show_focus)(N_Widget *);       // in Ntk.cxx
+
+static void show_focus(N_Widget *w) {
+  for (N_Group *g = w->parent(); g; g = g->parent()) {
+    if (N_Scroll *s = dynamic_cast<N_Scroll *>(g)) s->show_child(w);
+    if (g->as_window()) break;
+  }
+}
+
+void N_Scroll::show_child(const N_Widget *w) {
+  if (w == &scrollbar || w == &hscrollbar || !contains(w)) return;
+  ScrollInfo si;
+  recalc_scrollbars(si);
+  int l = si.innerchild.x, t = si.innerchild.y, W = si.innerchild.w, H = si.innerchild.h, dx = 0, dy = 0;
+  const int M = 6;                               // and a little around it, for its ring
+  if (w->x() - M < l || w->w() + 2 * M > W) dx = w->x() - M - l;
+  else if (w->x() + w->w() + M > l + W) dx = w->x() + w->w() + M - l - W;
+  if (w->y() - M < t || w->h() + 2 * M > H) dy = w->y() - M - t;
+  else if (w->y() + w->h() + M > t + H) dy = w->y() + w->h() + M - t - H;
+  int right = si.child.r - l - W, down = si.child.b - t - H;       // how far it goes
+  if (dx > right) dx = right > 0 ? right : 0;
+  if (dx < si.child.l - l) dx = si.child.l < l ? si.child.l - l : 0;
+  if (dy > down) dy = down > 0 ? down : 0;
+  if (dy < si.child.t - t) dy = si.child.t < t ? si.child.t - t : 0;
+  if (dx || dy) scroll_to(xposition_ + dx, yposition_ + dy);
+}
+
 /**
   Creates a new N_Scroll widget using the given position,
   size, and label string. The default boxtype is NTK_NO_BOX.
@@ -552,6 +579,7 @@ N_Scroll::N_Scroll(int X, int Y, int W, int H, const char *L)
   hscrollbar.type(NTK_HORIZONTAL);
   hscrollbar.callback(hscrollbar_cb);
   scrollbar.callback(scrollbar_cb);
+  n_show_focus = show_focus;
 }
 
 int N_Scroll::handle(int event) {

@@ -1,0 +1,73 @@
+# Builds NTK and runs its tests. On every push: Linux (X11 and Wayland) and
+# Windows programs in Wine. By hand (Actions > Tests > Run workflow), also on a
+# real Windows and on macOS: private repositories pay more for those.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      other_systems:
+        description: Also test on Windows and macOS
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: X11 and Wayland
+        run: ./ntk test
+
+  wine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build for Windows and test in Wine
+        run: nix shell --inputs-from . nixpkgs#wineWow64Packages.stable -c ./ntk windows --test
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.other_systems
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      NTK_ICYUS_FOLLOW_SYSTEM: 0
+      NTK_REDUCED_MOTION: 1
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DNTK_BUILD_UNIT_TESTS=ON -DNTK_BUILD_EXAMPLES=ON
+      - run: cmake --build build --config Release --parallel
+      - name: Test
+        shell: bash
+        run: |
+          exe=$(find build -name ntk-tests.exe | head -1)
+          "$exe"
+
+  macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.other_systems
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      NTK_REDUCED_MOTION: 1
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DNTK_BUILD_UNIT_TESTS=ON -DNTK_BUILD_EXAMPLES=ON
+      - run: cmake --build build --parallel
+      - name: Test
+        run: |
+          exe=$(find build -name ntk-tests -type f | head -1)
+          "$exe"

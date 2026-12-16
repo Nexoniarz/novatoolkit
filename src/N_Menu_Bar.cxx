@@ -65,6 +65,12 @@ int N_Menu_Bar::handle(int event) {
     if (visible_r()) {
       v = menu()->find_shortcut(0, true);
       if (v && v->submenu()) goto J1;
+      if (!v && Ntk::event_key() == NTK_F + 10 && !(Ntk::event_state() & (NTK_SHIFT | NTK_CTRL | NTK_ALT | NTK_META))) {
+        v = menu()->first();                     // F10 opens the menu bar, as elsewhere
+        while (v && v->text && !v->active()) v = v->next();
+        if (v && v->text) goto J1;
+        v = 0;
+      }
     }
     return test_shortcut() != 0;
   }

@@ -1987,13 +1987,15 @@ int N_Wayland_Screen_Driver::get_key(int k) {
 }
 
 
+extern float n_text_scale;                     // in N_Icyus.cxx
+
 float N_Wayland_Screen_Driver::base_scale(int numscreen) {
   const char *p;
   float factor = 1;
   if ((p = n_getenv("NTK_SCALING_FACTOR"))) {
     sscanf(p, "%f", &factor);
   }
-  return factor;
+  return factor * n_text_scale;
 }
 
 

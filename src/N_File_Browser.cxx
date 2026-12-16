@@ -30,6 +30,7 @@
 //
 
 #include <NTK/N_File_Browser.H>
+#include <NTK/N_Icyus.H>
 #include <NTK/Ntk.H>
 #include "N_System_Driver.H"
 #include <NTK/n_draw.H>
@@ -216,6 +217,8 @@ N_File_Browser::item_width(void *p) const      // I - List item data
   // If we have enabled icons then add space for them...
   if (N_File_Icon::first() != NULL)
     width += iconsize_ + 8;
+  else if (N_Icyus::active())
+    width += 26;
 
   // Add space for the selection border..
   width += 2;
@@ -266,6 +269,25 @@ N_File_Browser::item_draw(void *p,     // I - List item data
     // No icons, just draw the text...
     X ++;
     W -= 2;
+    if (N_Icyus::active() && (H >= 16)) {        // a folder or a sheet of paper, in lines
+      bool dir = line->txt[strlen(line->txt) - 1] == '/';
+      int x0 = X + 3, y0 = Y + H / 2 - 6;
+      n_color(active_r() ? (line->flags & SELECTED) ? c : N_Icyus::color(dir ? ICYUS_PRIMARY : ICYUS_OUTLINE) : n_inactive(c));
+      n_line_style(NTK_SOLID, 1);
+      n_begin_loop();
+      if (dir) {
+        n_vertex(x0, y0 + 1); n_vertex(x0 + 5, y0 + 1); n_vertex(x0 + 7, y0 + 3);
+        n_vertex(x0 + 14, y0 + 3); n_vertex(x0 + 14, y0 + 12); n_vertex(x0, y0 + 12);
+      } else {
+        n_vertex(x0 + 2, y0); n_vertex(x0 + 8, y0); n_vertex(x0 + 12, y0 + 4);
+        n_vertex(x0 + 12, y0 + 13); n_vertex(x0 + 2, y0 + 13);
+      }
+      n_end_loop();
+      if (!dir) { n_begin_line(); n_vertex(x0 + 8, y0); n_vertex(x0 + 8, y0 + 4); n_vertex(x0 + 12, y0 + 4); n_end_line(); }
+      n_line_style(0);
+      X += 24;
+      W -= 24;
+    }
   }
   else
   {

@@ -527,6 +527,10 @@ protected:
   int y_to_vline(int y) const;
   int full_lines() const;
   int scroll_lines() const;
+  /** With vary_line_heights(): scrolls by pixels, down if \p dy is above 0. Returns
+    false if it can't go further. */
+  bool scroll_pixels(int dy);
+  int max_cut() const;
   int handle_vline(int mode,
                    int lineStart, int lineLen, int leftChar, int rightChar,
                    int topClip, int bottomClip,
@@ -636,6 +640,8 @@ protected:
                                    will take up 3 separate array entries. */
   int mTopLineNum;              /* Line number of top displayed line
                                  of file (first line of file is 1) */
+  int mTopCut;                  /* pixels of the top line above the view,
+                                 if lines have different heights */
   int mAbsTopLineNum;           /* In continuous wrap mode, the line
                                   number of the top line if the text
                                   were not wrapped (note that this is

@@ -287,6 +287,10 @@ N_Window *N_Window_Driver::find(n_uintptr_t xid) {
 }
 
 
+extern int (*n_window_edges)(int, N_Window *);   // set by N_Header_Bar
+
+bool N_Window_Driver::has_header_bar() const { return n_window_edges && n_window_edges(0, pWindow); }
+
 void N_Window_Driver::maximize() {
   *no_fullscreen_x() = x();
   *no_fullscreen_y() = y();

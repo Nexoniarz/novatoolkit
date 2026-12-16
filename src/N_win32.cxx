@@ -542,6 +542,8 @@ void N_WinAPI_Screen_Driver::update_scaling_capability() {
   }
 }
 
+extern float n_text_scale;                     // in N_Icyus.cxx: the system's text size
+
 void N_WinAPI_Screen_Driver::desktop_scale_factor() {
   typedef HRESULT(WINAPI * GetDpiForMonitor_type)(HMONITOR, int, UINT *, UINT *);
   typedef HMONITOR(WINAPI * MonitorFromRect_type)(LPCRECT, DWORD);
@@ -562,7 +564,7 @@ void N_WinAPI_Screen_Driver::desktop_scale_factor() {
     if (r != S_OK) { dpiX = dpiY = 96; }
     dpi[ns][0] = float(dpiX);
     dpi[ns][1] = float(dpiY);
-    scale(ns, dpiX / 96.f);
+    scale(ns, dpiX / 96.f * n_text_scale);
     // fprintf(LOG, "desktop_scale_factor ns=%d factor=%.2f dpi=%.1f\n", ns, scale(ns), dpi[ns][0]);
   }
   update_scaling_capability();
@@ -1285,6 +1287,22 @@ static BOOL CALLBACK child_window_cb(HWND child_xid, LPARAM data) {
 }
 
 
+// As if the title bar or border were pressed: Windows does the rest, and returns when it's over.
+static bool press_frame(HWND h, WPARAM part) {
+  ReleaseCapture();
+  Ntk::pushed(0);
+  Ntk::e_state &= ~NTK_BUTTONS;
+  SendMessageW(h, WM_NCLBUTTONDOWN, part, 0);
+  return true;
+}
+bool N_WinAPI_Window_Driver::user_move() { return press_frame(n_xid(pWindow), HTCAPTION); }
+bool N_WinAPI_Window_Driver::user_resize(int edges) {
+  static const int part[] = { 0, HTLEFT, HTRIGHT, 0, HTTOP, HTTOPLEFT, HTTOPRIGHT, 0, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT };
+  return edges > 0 && edges < 11 && part[edges] && press_frame(n_xid(pWindow), part[edges]);
+}
+
+void n_icyus_windows_changed();                 // n_icyus_windows.cxx
+void n_icyus_windows_dress(N_Window *);
 // in n_uia.cxx: screen readers
 extern bool n_uia_get_object(N_Window *win, WPARAM wp, LPARAM lp, LRESULT *result);
 extern void n_uia_window_gone(HWND hwnd);
@@ -1327,7 +1345,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
           int old_ns = N_Window_Driver::driver(window)->screen_num();
           if (sd->dpi[ns][0] != HIWORD(wParam) && ns == old_ns) { // change DPI of a screen
             sd->dpi[ns][0] = sd->dpi[ns][1] = HIWORD(wParam);
-            float f = HIWORD(wParam) / 96.f;
+            float f = HIWORD(wParam) / 96.f * n_text_scale;
             GetClientRect(hWnd, &r);
             float old_f = float(r.right) / window->w();
             Ntk::screen_driver()->scale(ns, f);
@@ -1361,6 +1379,20 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         return 0;
 
       case WM_SYNCPAINT:
+      case WM_NCCALCSIZE:                        // a header bar: the app draws the whole window
+        if (!N_Window_Driver::driver(window)->has_header_bar()) break;
+        if (wParam && IsZoomed(hWnd) && !window->fullscreen_active()) {      // its frame is off the screen then
+          MONITORINFO mi;
+          mi.cbSize = sizeof(mi);
+          if (GetMonitorInfoW(MonitorFromRect((RECT *)lParam, MONITOR_DEFAULTTONEAREST), &mi))
+            ((NCCALCSIZE_PARAMS *)lParam)->rgrc[0] = mi.rcWork;
+        }
+        return 0;
+
+      case WM_NCHITTEST:                         // ... and gets the mouse everywhere
+        if (!N_Window_Driver::driver(window)->has_header_bar()) break;
+        return HTCLIENT;
+
       case WM_NCPAINT:
       case WM_ERASEBKGND:
         // Andreas Weitl - WM_SYNCPAINT needs to be passed to DefWindowProc
@@ -1880,6 +1912,11 @@ content  key    keyboard layout
         n_i_own_selection[1] = 0;
         return 1;
 
+      case WM_SETTINGCHANGE:
+      case 0x0320: // WM_DWMCOLORIZATIONCOLORCHANGED: the accent colour
+        n_icyus_windows_changed();
+        break;
+
       case WM_DISPLAYCHANGE: {// when screen configuration (number, size, position) changes
         Ntk::call_screen_init();
         Ntk::handle(NTK_SCREEN_CONFIGURATION_CHANGED, NULL);
@@ -1947,6 +1984,13 @@ int N_WinAPI_Window_Driver::fake_X_wm(int &X, int &Y, int &bt, int &bx, int &by,
 
   const N_Window *w = pWindow;
 
+  if (has_header_bar()) {                        // has a frame, but all of it is ours
+    float s = Ntk::screen_driver()->scale(screen_num());
+    X = int(round(w->x() * s));
+    Y = int(round(w->y() * s));
+    bx = by = bt = 0;
+    return 0;
+  }
   int W = 0, H = 0, xoff = 0, yoff = 0, dx = 0, dy = 0;
   int ret = bx = by = bt = 0;
 
@@ -2236,6 +2280,16 @@ void N_WinAPI_Window_Driver::makeWindow() {
                  (unsigned short *)class_namew,                    // out
                  (unsigned)sizeof(class_namew) / sizeof(wchar_t)); // max. size
 
+  // Popups get the system's shadow: a setting of the class, so they have their own.
+  bool popup = !w->parent() && (w->menu_window() || w->tooltip_window());
+  char popup_name[100];
+  if (popup) {
+    snprintf(popup_name, sizeof(popup_name), "%.80s-popup", class_name);
+    class_name = popup_name;
+    n_utf8toUtf16(class_name, (unsigned)strlen(class_name), (unsigned short *)class_namew,
+                  (unsigned)sizeof(class_namew) / sizeof(wchar_t));
+  }
+
   if (!class_name_list.has_name(class_name)) {
     WNDCLASSEXW wcw;
     memset(&wcw, 0, sizeof(wcw));
@@ -2245,6 +2299,7 @@ void N_WinAPI_Window_Driver::makeWindow() {
     // of memory... so who cares? If 800 bytes per window is what it
     // takes to speed things up, I'm game.
     wcw.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC | CS_DBLCLKS;
+    if (popup) wcw.style |= CS_DROPSHADOW;
     wcw.lpfnWndProc = (WNDPROC)WndProc;
     wcw.cbClsExtra = wcw.cbWndExtra = 0;
     wcw.hInstance = n_display;
@@ -2314,6 +2369,11 @@ void N_WinAPI_Window_Driver::makeWindow() {
     switch (wintype) {
       // No border (used for menus)
       case 0:
+        if (has_header_bar()) {                  // a normal window; WM_NCCALCSIZE takes its frame away
+          style |= WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+          if (is_resizable()) style |= WS_THICKFRAME | WS_MAXIMIZEBOX;
+          break;
+        }
         style |= WS_POPUP;
         styleEx |= WS_EX_TOOLWINDOW;
         break;
@@ -2409,6 +2469,9 @@ void N_WinAPI_Window_Driver::makeWindow() {
   N_X::first = x;
 
   set_icons();
+  n_icyus_windows_dress(w);
+  if (has_header_bar())                          // it was created before we could answer WM_NCCALCSIZE
+    SetWindowPos((HWND)x->xid, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
   if (w->fullscreen_active()) {
     /* We need to make sure that the fullscreen is created on the

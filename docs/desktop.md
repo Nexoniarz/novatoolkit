@@ -57,11 +57,51 @@ N_Notify::send("New mail from Ada", "Re: the engine", "Reply|Mark as read", answ
 it away, `N_NOTIFY_CRITICAL` keeps it until dismissed. News that belongs
 inside the window ("Message deleted — Undo") is an `N_Toast`.
 
-## Windows and macOS
+## Title bars
 
-Native file dialogs and the system font, as before. Following the system's
-dark mode and accent is on the [roadmap](roadmap.md). Windows has a
-[screen-reader](accessibility.md) bridge (UI Automation); macOS has none yet.
+Windows have the desktop's title bar. `N_Header_Bar` puts the app's controls
+there instead, as GNOME's and many newer apps do:
+
+```cpp
+#include <NTK/N_Header_Bar.H>
+
+N_Double_Window window(800, 600, "Notes");
+N_Header_Bar bar(0, 0, 800);
+N_Button add(0, 0, 90, 32, "New note");
+bar.start(&add);
+bar.end();
+// the rest of the window goes below bar.h()
+```
+
+The desktop still moves and resizes the window, so snapping to edges works.
+Try it: `./ntk run header-bar`.
+
+## GTK and Qt apps in NTK's colours
+
+```sh
+./ntk theme --mode dark --accent 3584e4 my-theme
+```
+
+writes a GTK 3/4 stylesheet, a KDE colour scheme and one for qt5ct/qt6ct into
+that folder, and says where each belongs. It puts nothing there itself: those
+files may hold your own settings.
+
+## Windows
+
+| What | How |
+|---|---|
+| Dark mode, accent colour, high contrast, animations, text size | the system's settings, live |
+| Title bars | dark in dark mode |
+| File dialogs | Windows' own |
+| Notifications | `N_Notify`, in the notification area. No buttons: the callback gets `"default"` |
+| Screen readers | [UI Automation](accessibility.md) |
+| Font | Mona Sans if the app brings it: put `MonaSans.ttf` (and its licence) beside the program or into `fonts\` there. Else the system font |
+
+All of it is tested in Wine only, not yet on a real Windows.
+
+## macOS
+
+Native file dialogs and the system font. The rest is on the [roadmap](roadmap.md).
 
 ## Environment variables
 

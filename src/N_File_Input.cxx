@@ -18,6 +18,8 @@
 #include <NTK/Ntk.H>
 #include "N_System_Driver.H"
 #include <NTK/N_File_Input.H>
+#include <NTK/N_Group.H>
+#include <NTK/N_Icyus.H>
 #include <NTK/N_Window.H>
 #include <NTK/n_draw.H>
 #include <NTK/filename.H>
@@ -64,6 +66,16 @@ void N_File_Input::draw_buttons() {
 
   if (damage() & (NTK_DAMAGE_BAR | NTK_DAMAGE_ALL)) {
     update_buttons();
+  }
+
+  if (N_Icyus::active()) {                       // a thin line for each folder, ours while pressed
+    n_rectf(x(), y(), w(), DIR_HEIGHT, parent() ? parent()->color() : color());
+    n_push_clip(x(), y(), w(), DIR_HEIGHT);
+    for (X = x() - xscroll(), i = 0; buttons_[i]; X += buttons_[i++])
+      n_rectf(X + (i ? 2 : 8), y() + 3, buttons_[i] - (i ? 4 : 10), 3,
+              N_Icyus::color(pressed_ == i ? ICYUS_PRIMARY : ICYUS_OUTLINE_VARIANT));
+    n_pop_clip();
+    return;
   }
 
   for (X = 0, i = 0; buttons_[i]; i ++)

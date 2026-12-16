@@ -83,8 +83,31 @@ them, with one model interface for lists and tables, not two.
 `N_Rich_Editor` adds formats, its own undo, HTML and Markdown to the text
 editor we have, instead of a new layout engine. `N_Text_Display` got a few
 hooks for it (height of a line, pictures, parts of a line for table cells); plain
-text editors work as before. The price: the text scrolls by lines, so a high
-picture or table row leaves at once.
+text editors work as before. It
+scrolls by pixels, so a high picture or table row leaves little by little.
+
+## Header bars are the app's choice
+
+*2026-12-16*
+
+Windows keep the desktop's title bar unless an app adds an `N_Header_Bar`: people
+choose how their title bars look, and XFCE, KDE and others draw them. With one,
+moving and resizing are still left to the desktop (`_NET_WM_MOVERESIZE`,
+`xdg_toplevel`, a real frame on Windows), so that snapping works.
+
+## ntk-theme installs nothing
+
+*2026-12-16*
+
+Colours for GTK and Qt go into a folder the user names. The places where they
+take effect (`~/.config/gtk-4.0/gtk.css`) may hold the user's own rules.
+
+## Larger text is a larger interface
+
+*2026-12-16*
+
+Widgets in NTK have fixed sizes. Text that grows alone would be cut off, so the
+desktop's text size is part of the interface's scale.
 
 ## Blur is there, but Icyus doesn't use it
 

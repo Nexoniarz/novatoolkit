@@ -14,10 +14,14 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Motion.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_RGB_Image.H>
 #include <NTK/Ntk.H>
 #include "n_icyus.h"
 #include <stdlib.h>
 #include <string.h>
+
+extern void (*n_toast_prepare)(N_Window *);      // in Ntk.cxx, called before a window is drawn
 
 N_Toast *N_Toast::current_ = 0;
 static const int PAD = ICYUS_SPACE_4, HEIGHT = 48, MARGIN = ICYUS_SPACE_6, SHADOW = 10;
@@ -25,7 +29,7 @@ static const int PAD = ICYUS_SPACE_4, HEIGHT = 48, MARGIN = ICYUS_SPACE_6, SHADO
 N_Toast::N_Toast(N_Window *owner, const char *msg, const char *action, N_Callback *cb, void *data,
                  N_Toast_Kind kind)
 : N_Window(0, 0, 10, 10), action_cb_(cb), action_data_(data), kind_(kind), owner_(owner),
-  action_x_(0), over_action_(false) {
+  action_x_(0), over_action_(false), under_(0) {
   end();
   message_ = strdup(msg ? msg : "");
   action_ = action ? strdup(action) : 0;
@@ -37,6 +41,8 @@ N_Toast::N_Toast(N_Window *owner, const char *msg, const char *action, N_Callbac
 N_Toast::~N_Toast() {
   free(message_);
   free(action_);
+  delete under_;
+  Ntk::remove_timeout(under_cb, this);
   if (current_ == this) current_ = 0;
 }
 
@@ -55,12 +61,50 @@ void N_Toast::layout_() {
 }
 
 // The window around it changed size: a toast isn't scaled, it finds its place again.
-void N_Toast::resize(int, int, int, int) { layout_(); redraw(); }
+void N_Toast::resize(int, int, int, int) {
+  layout_();
+  Ntk::remove_timeout(under_cb, this);
+  Ntk::add_timeout(0, under_cb, this);          // when the window has its new layout
+  redraw();
+}
+
+// Child windows can't be see-through, so the toast draws what lies under it
+// itself: the owner's widgets, into a picture.
+void N_Toast::look_under_() {
+  if (!owner_ || w() < 1 || h() < 1) return;
+  if (owner_->damage()) return;                 // it draws soon, and we are called again
+  bool was = visible() != 0;
+  if (was) clear_visible();                     // not itself
+  N_Image_Surface s(w(), h());
+  N_Surface_Device::push_current(&s);
+  n_rectf(0, 0, w(), h(), owner_->color());
+  s.draw(owner_, -x(), -y());
+  N_RGB_Image *now = s.image();
+  N_Surface_Device::pop_current();
+  if (was) set_visible();
+  bool same = under_ && now && under_->data_w() == now->data_w() && under_->data_h() == now->data_h() &&
+              under_->d() == now->d() &&
+              !memcmp(under_->array, now->array, (size_t)now->data_w() * now->data_h() * now->d());
+  if (same) { delete now; return; }
+  delete under_;
+  under_ = now;
+  redraw();
+}
+
+void N_Toast::under_cb(void *v) {
+  if (current_ == v) current_->look_under_();
+}
+
+// The owner is about to be drawn: look again when that is done.
+void N_Toast::owner_draws(N_Window *win) {
+  if (!current_ || current_->owner_ != win || Ntk::has_timeout(under_cb, current_)) return;
+  Ntk::add_timeout(0, under_cb, current_);
+}
 
 void N_Toast::draw() {
-  // the area around the toast holds its shadow, on the window's colour
-  N_Color bg = owner_->color();
-  n_rectf(0, 0, w(), h(), bg);
+  // the area around the toast holds its shadow, on what lies below
+  n_rectf(0, 0, w(), h(), owner_->color());
+  if (under_) under_->draw(0, 0);
   int X = SHADOW, Y = SHADOW, W = w() - 2 * SHADOW, H = h() - 2 * SHADOW;
   // grows into place (Icyus: things grow, never slide)
   double t = N_Motion::value(this, 0, 1, N_MOTION_DEFAULT);
@@ -122,6 +166,8 @@ N_Toast *N_Toast::show(N_Window *owner, const char *message, const char *action,
   N_Group::current(save);
   owner->add(t);
   current_ = t;
+  n_toast_prepare = owner_draws;
+  t->look_under_();
   t->N_Window::show();
   if (seconds > 0) Ntk::add_timeout(seconds, timeout_cb, t);
   N_Motion::set(t, 0, 0);       // start small, then grow

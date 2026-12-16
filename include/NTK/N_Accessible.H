@@ -75,7 +75,9 @@ enum N_Role {
   N_ROLE_SEPARATOR,
   N_ROLE_NOTIFICATION,
   N_ROLE_TOOLTIP,
-  N_ROLE_TERMINAL
+  N_ROLE_TERMINAL,
+  N_ROLE_TREE_ITEM,
+  N_ROLE_TABLE_CELL
 };
 
 /** States a widget can be in (a set of bits). */
@@ -101,7 +103,9 @@ enum N_A11y_State {
   N_A11Y_IS_DEFAULT  = 1 << 18,  ///< the Return key presses it
   N_A11Y_SELECTABLE  = 1 << 19,
   N_A11Y_SELECTED    = 1 << 20,
-  N_A11Y_RESIZABLE   = 1 << 21
+  N_A11Y_RESIZABLE   = 1 << 21,
+  N_A11Y_EXPANDABLE  = 1 << 22,  ///< contains items that can be shown
+  N_A11Y_EXPANDED    = 1 << 23
 };
 
 class NTK_EXPORT N_Accessible {
@@ -147,8 +151,9 @@ public:
   /** Where the text cursor is, in characters (-1: none). */
   static int caret(const N_Widget *w);
 
-  /** Number of items in a list-like widget (N_Nav, N_Browser), else 0.
-    Items are read as list items inside the widget. */
+  /** Number of items in a list, table, tree or menu, else 0. Items are read
+    as objects inside the widget. A table's are its cells, row by row; a
+    tree's are the ones in view when all is scrolled to. */
   static int items(const N_Widget *w);
   /** Text of item \p i (from 0), formatting removed. */
   static const char *item_name(const N_Widget *w, int i);
@@ -157,6 +162,19 @@ public:
   static int current_item(const N_Widget *w);
   /** Selects item \p i as the user would (calls the callback). */
   static bool select_item(N_Widget *w, int i);
+  /** What item \p i is: list item, tree item, table cell or menu item. */
+  static N_Role item_role(const N_Widget *w, int i);
+  /** Its states, N_A11y_State bits. */
+  static unsigned item_state(const N_Widget *w, int i);
+  /** How deep a tree's item is, from 1; else 0. */
+  static int item_level(const N_Widget *w, int i);
+  /** Opens or closes a tree's item, if it has items in it. */
+  static bool expand_item(N_Widget *w, int i, bool open);
+  /** A table's size; columns() is 0 for everything else. */
+  static int columns(const N_Widget *w);
+  static int rows(const N_Widget *w);
+  /** The text of a column's header. */
+  static const char *column_name(const N_Widget *w, int column);
   /** Where item \p i is, in window coordinates; false if not shown. */
   static bool item_box(const N_Widget *w, int i, int &X, int &Y, int &W, int &H);
 

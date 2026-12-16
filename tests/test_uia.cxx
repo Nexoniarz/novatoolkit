@@ -15,6 +15,8 @@
 #include <NTK/N_Slider.H>
 #include <NTK/N_Text_Editor.H>
 #include <NTK/N_Task.H>
+#include <NTK/N_Data_View.H>
+#include <NTK/N_Tree.H>
 #include <stdio.h>
 #include <thread>
 
@@ -139,6 +141,47 @@ static std::string range_text(ITextRangeProvider *r) {
   for (int i = 0; i < n; i++) s += b[i] < 128 ? (char)b[i] : '?';
   SysFreeString(b);
   return s;
+}
+
+TEST(uia_tables_and_trees) {
+  N_Double_Window win(320, 300, "Main");
+  N_Text_Model m(2);
+  m.add({"Ada", "London"});
+  m.add({"Bob", "Paris"});
+  N_Data_View view(10, 10, 300, 120, "People");
+  view.column("Name");
+  view.column("City");
+  view.model(&m);
+  N_Tree t(10, 140, 300, 120, "Folders");
+  t.showroot(0);
+  t.add("Mail/Work");
+  win.end();
+  show(&win);
+  IGridProvider *grid = pattern<IGridProvider>(&view, 10006);
+  CHECK(grid);
+  int rows = 0, cols = 0, row = 0;
+  grid->get_RowCount(&rows);
+  grid->get_ColumnCount(&cols);
+  CHECK(rows == 2 && cols == 2);
+  IRawElementProviderSimple *cell = 0;
+  CHECK(SUCCEEDED(grid->GetItem(1, 1, &cell)) && cell);
+  CHECK_EQ(property(cell, 30005), "Paris");
+  IGridItemProvider *at = 0;
+  cell->QueryInterface(__uuidof(IGridItemProvider), (void **)&at);
+  at->get_Row(&row);
+  CHECK_EQ(row, 1);
+  at->Release();
+  cell->Release();
+  grid->Release();
+  IRawElementProviderFragment *f = 0;
+  IRawElementProviderSimple *p = n_uia_provider(&t);
+  p->QueryInterface(__uuidof(IRawElementProviderFragment), (void **)&f);
+  p->Release();
+  CHECK_EQ(tree(f), "Folders:50023(Mail:50024 Work:50024)");
+  CHECK(N_Accessible::expand_item(&t, 0, false));
+  CHECK_EQ(tree(f), "Folders:50023(Mail:50024)");
+  f->Release();
+  view.model(0);
 }
 
 TEST(uia_text) {

@@ -18,6 +18,7 @@
 // Written by: Mark Overmars
 
 #include <NTK/Ntk.H>
+#include <math.h>
 #include <NTK/N_Positioner.H>
 #include <NTK/n_draw.H>
 
@@ -38,6 +39,7 @@ void N_Positioner::draw(int X, int Y, int W, int H) {
   n_color(selection_color());
   n_xyline(x1, yy, x1+w1);
   n_yxline(xx, y1, y1+h1);
+  if (Ntk::focus() == this) draw_focus(box(), X, Y, W, H, color());
 }
 
 void N_Positioner::draw() {
@@ -107,6 +109,28 @@ int N_Positioner::handle(int event, int X, int Y, int W, int H) {
       do_callback(reason);
     }
     return 1;
+  case NTK_FOCUS:
+  case NTK_UNFOCUS:
+    if (!Ntk::visible_focus()) return 0;
+    redraw();
+    return 1;
+  case NTK_KEYBOARD: {
+    int k = Ntk::event_key(), dx = (k == NTK_Right) - (k == NTK_Left), dy = (k == NTK_Down) - (k == NTK_Up);
+    if (!dx && !dy) return 0;
+    int many = Ntk::event_state(NTK_CTRL) ? 10 : 1;
+    double xx = xvalue_ + dx * many * (xstep_ ? fabs(xstep_) : fabs(xmax - xmin) / 100) * (xmin < xmax ? 1 : -1);
+    double yy = yvalue_ + dy * many * (ystep_ ? fabs(ystep_) : fabs(ymax - ymin) / 100) * (ymin < ymax ? 1 : -1);
+    double x0 = xmin < xmax ? xmin : xmax, x1 = xmin < xmax ? xmax : xmin;
+    double y0 = ymin < ymax ? ymin : ymax, y1 = ymin < ymax ? ymax : ymin;
+    xx = xx < x0 ? x0 : xx > x1 ? x1 : xx;
+    yy = yy < y0 ? y0 : yy > y1 ? y1 : yy;
+    if (xx == xvalue_ && yy == yvalue_) return 1;
+    xvalue_ = xx; yvalue_ = yy;
+    set_changed();
+    redraw();
+    if (when() & (NTK_WHEN_CHANGED | NTK_WHEN_RELEASE)) do_callback(NTK_REASON_CHANGED);
+    return 1;
+  }
   default:
     return 0;
   }

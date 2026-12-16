@@ -38,6 +38,7 @@
 #define N_Model_H
 
 #include "N_Signal.H"
+#include <initializer_list>
 #include <string>
 
 class N_Image;
@@ -156,6 +157,7 @@ public:
   /** Adds a row at the end; returns its number. Missing cells are empty. */
   int add(const std::vector<std::string> &cells);
   int add(const std::string &text) { return add(std::vector<std::string>(1, text)); }
+  int add(std::initializer_list<std::string> cells) { return add(std::vector<std::string>(cells)); }
   /** Adds a row before row \p row. */
   void insert(int row, const std::vector<std::string> &cells);
   /** Changes one cell. */

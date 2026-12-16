@@ -257,6 +257,46 @@ TEST(rich_line_heights) {
   CHECK(last > e->buffer()->length() - 8);
 }
 
+TEST(rich_scrolls_by_pixels) {
+  struct P : R {
+    P(int X, int Y, int W, int H) : R(X, Y, W, H) {}
+    bool by(int dy) { return scroll_pixels(dy); }
+  };
+  N_Double_Window win(320, 240);
+  P *e = new P(10, 10, 300, 220);
+  win.end();
+  e->load_image = square;
+  show(&win);
+  std::string s = "<p>a</p><p><img src=\"40x400\" alt=\"tall\"></p>";
+  for (int i = 0; i < 40; i++) s += "<p>text</p>";
+  e->html(s.c_str());
+  settle();
+  int y = top_of(e, 0);
+  CHECK(!e->by(-5));                               // at the top
+  CHECK(e->by(7));
+  settle();
+  CHECK_EQ(top_of(e, 0), y - 7);
+  int pic = top_of(e, 2);
+  for (int i = 0; i < 8; i++) { CHECK(e->by(20)); settle(); CHECK_EQ(top_of(e, 2), pic - 20 * (i + 1)); }
+  CHECK(e->by(-167));
+  settle();
+  CHECK_EQ(top_of(e, 0), y);
+  for (int i = 0; i < 1000 && e->by(13); i++) settle();
+  int end = top_of(e, e->buffer()->length());
+  CHECK(end > 120 && end < 225);                   // the last line is in view, whole
+  while (e->by(-17)) {}
+  settle();
+  CHECK_EQ(top_of(e, 0), y);
+  Ntk::e_dy = 1;                                   // the wheel, and a click where it went
+  Ntk::e_x = 100; Ntk::e_y = 100;
+  e->handle(NTK_MOUSEWHEEL);
+  settle();
+  CHECK(top_of(e, 2) < pic);
+  Ntk::e_dy = 0;
+  click_at(&win, 250, 100);
+  CHECK_EQ(e->insert_position(), 5);
+}
+
 TEST(rich_pictures) {
   N_Double_Window win(320, 240);
   R *e = new R(10, 10, 300, 220);

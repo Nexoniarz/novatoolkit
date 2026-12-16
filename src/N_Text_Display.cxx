@@ -143,6 +143,7 @@ N_Text_Display::N_Text_Display(int X, int Y, int W, int H, const char* l)
 #endif
   mLineStarts[0] = 0;
   mTopLineNum = 1;
+  mTopCut = 0;
   mAbsTopLineNum = 1;
   mNeedAbsTopLineNum = 0;
   mHorizOffset = 0;
@@ -384,6 +385,7 @@ void N_Text_Display::buffer( N_Text_Buffer *buf ) {
     for (int i = 0; i < mNVisibleLines; i++) mLineStarts[i] = i ? -1 : 0;
     mFirstChar = mLastChar = mCursorPos = 0;
     mTopLineNum = mAbsTopLineNum = 1;
+    mTopCut = 0;
     mCursorToHint = NO_HINT;
     mCursorPreferredXPos = -1;
     mSuppressResync = 0;
@@ -601,7 +603,7 @@ void N_Text_Display::recalc_display() {
     /* reallocate and update the line starts array, which may have changed
      size and / or contents.  */
     int least = mMinHeight ? mMinHeight : mMaxsize;
-    int nvlines = (text_area.h + least - 1) / least;
+    int nvlines = (text_area.h + least - 1) / least + (mMinHeight ? 1 : 0);   // two may be cut
     if (nvlines < 1) nvlines = 1;
     if (mNVisibleLines != nvlines) {
       mNVisibleLines = nvlines;
@@ -717,11 +719,13 @@ void N_Text_Display::recalc_display() {
   // everything will fit in the viewport
   if ((mNBufferLines+1 < scroll_lines()) || (mBuffer == NULL) || (mBuffer->length() == 0)) {
     scroll_(1, mHorizOffset);
+    mTopCut = 0;
   /* if empty lines become visible, there may be an opportunity to
    display more text by scrolling down */
   } else if (mMinHeight) {
     int last = mNBufferLines + 3 - scroll_lines();
     if (mTopLineNum > last) scroll_(last, mHorizOffset);
+    mTopCut = min(mTopCut, max_cut());           // the line may have changed
   } else {
     while (   mNVisibleLines>=2
            && (mLineStarts[mNVisibleLines-2]==-1)
@@ -806,7 +810,7 @@ int N_Text_Display::vline_height(int line, int *below) const {
 // Where a line starts, below the top of the text area.
 int N_Text_Display::vline_top(int line) const {
   if (!mMinHeight) return line * (mMaxsize ? mMaxsize : textsize_);
-  int y = 0;
+  int y = -mTopCut;
   for (int i = 0; i < line; i++) y += vline_height(i);
   return y;
 }
@@ -816,6 +820,7 @@ int N_Text_Display::y_to_vline(int Y) const {
   Y -= text_area.y;
   if (Y < 0) return -1;
   if (!mMinHeight) return Y / (mMaxsize ? mMaxsize : textsize_);
+  Y += mTopCut;
   int i = 0;
   for (; i < mNVisibleLines; i++) if ((Y -= vline_height(i)) < 0) break;
   return i;
@@ -824,7 +829,7 @@ int N_Text_Display::y_to_vline(int Y) const {
 // How many lines fit completely, from the top one. At least one.
 int N_Text_Display::full_lines() const {
   if (!mMinHeight) return max(1, mNVisibleLines - 1);
-  int y = 0, i = 0;
+  int y = -mTopCut, i = 0;
   while (i < mNVisibleLines && (y += vline_height(i)) <= text_area.h) i++;
   return max(1, i);
 }
@@ -841,6 +846,35 @@ int N_Text_Display::scroll_lines() const {
     if (start <= 0) return mNVisibleLines + 2;             // all of it fits
   }
   return max(1, n) + 1;
+}
+
+
+// How much of the top line can be above the view. At the end of the text nothing,
+// unless the last line alone is higher than the view.
+int N_Text_Display::max_cut() const {
+  if (!mMinHeight) return 0;
+  int h = vline_height(0);
+  return mTopLineNum >= mNBufferLines + 3 - scroll_lines() ? max(0, h - text_area.h) : max(0, h - 1);
+}
+
+bool N_Text_Display::scroll_pixels(int dy) {
+  if (!mMinHeight || !mBuffer) return false;
+  int top = mTopLineNum, cut = mTopCut, last = max(1, mNBufferLines + 3 - scroll_lines());
+  mTopCut += dy;
+  while (mTopCut < 0 && mTopLineNum > 1) {
+    offset_line_starts(mTopLineNum - 1);
+    mTopCut += vline_height(0);
+  }
+  while (mTopLineNum < last && mTopCut >= vline_height(0)) {
+    mTopCut -= vline_height(0);
+    offset_line_starts(mTopLineNum + 1);
+  }
+  mTopCut = max(0, min(mTopCut, max_cut()));
+  mTopLineNumHint = mTopLineNum;
+  if (top == mTopLineNum && cut == mTopCut) return false;
+  update_v_scrollbar();
+  damage(NTK_DAMAGE_EXPOSE);
+  return true;
 }
 
 
@@ -1384,9 +1418,9 @@ void N_Text_Display::display_insert() {
       topLine = mTopLineNum;
     }
     if (position_to_line(insert_position(), &line)) {
-      int first = 0, end = vline_top(line + 1);       // as few lines up as needed
-      while (first < line && end - vline_top(first) > text_area.h) first++;
-      topLine += first;
+      int above = vline_top(line), over = above + vline_height(line) - text_area.h;
+      if (above < 0 || over > 0) scroll_pixels(above < 0 ? above : min(over, above));      // no more than needed
+      topLine = mTopLineNum;
     }
   } else if (mNVisibleLines>=2 && mLineStarts[mNVisibleLines-2] != -1) {
     int lastChar = line_end(mLineStarts[mNVisibleLines-2],true);
@@ -2870,7 +2904,7 @@ void N_Text_Display::draw_cursor( int X, int Y ) {
   //    int fontWidth = mFontStruct->min_bounds.width, nSegs = 0;
   int fontWidth = TMPFONTWIDTH; // CET - FIXME
   int nSegs = 0;
-  int below, line = y_to_vline(Y);
+  int below, line = y_to_vline(max(Y, text_area.y));      // the top line may start above
   int fontHeight = vline_height(line < 0 ? 0 : line, &below);
   int on = line >= 0 && line < mNVisibleLines ? mLineStarts[line] : -1;
   if (const std::vector<Piece> *pieces = on >= 0 && mCursorPos >= on ? line_pieces(on) : 0) {
@@ -3388,6 +3422,7 @@ void N_Text_Display::calc_last_char() {
 void N_Text_Display::scroll(int topLineNum, int horizOffset) {
   mTopLineNumHint = topLineNum;
   mHorizOffsetHint = horizOffset;
+  if (mTopCut) { mTopCut = 0; damage(NTK_DAMAGE_EXPOSE); }
   display_needs_recalc();     // resize(x(), y(), w(), h());
 }
 
@@ -3417,6 +3452,7 @@ int N_Text_Display::scroll_(int topLineNum, int horizOffset) {
 
   /* If the vertical scroll position has changed, update the line
    starts array and related counters in the text display */
+  if (topLineNum != mTopLineNum) mTopCut = 0;
   offset_line_starts(topLineNum);
 
   /* Just setting mHorizOffset is enough information for redisplay */
@@ -3448,6 +3484,10 @@ void N_Text_Display::update_v_scrollbar() {
   mVScrollBar->value(mTopLineNum, scroll_lines(), 1, mNBufferLines+1+
                      ((mContinuousWrap && mWrapMarginPix) ? 0 : 1));
   mVScrollBar->linesize(3);
+  if (mMinHeight) {                              // parts of lines, too
+    mVScrollBar->step(0);
+    ((N_Valuator *)mVScrollBar)->value(mTopLineNum + mTopCut / (double)max(1, vline_height(0)));
+  }
 }
 
 
@@ -3467,6 +3507,14 @@ void N_Text_Display::update_h_scrollbar() {
  \brief Callback for drag or valueChanged on vertical scrollbar.
  */
 void N_Text_Display::v_scrollbar_cb(N_Scrollbar* b, N_Text_Display* textD) {
+  if (textD->mMinHeight) {
+    double v = ((N_Valuator *)b)->value();
+    int line = max(1, (int)v);
+    if (line != textD->mTopLineNum) textD->scroll_(line, textD->mHorizOffset);
+    textD->scroll_pixels((int)((v - line) * textD->vline_height(0)) - textD->mTopCut);
+    textD->mTopLineNumHint = textD->mTopLineNum;
+    return;
+  }
   if (b->value() == textD->mTopLineNum) return;
   textD->scroll(b->value(), textD->mHorizOffset);
 }
@@ -3534,7 +3582,7 @@ void N_Text_Display::draw_line_numbers(bool /*clearAll*/) {
     // Draw line number text
     n_font(linenumber_font(), linenumber_size());
 
-    Y = y() + yoff;
+    Y = y() + yoff - mTopCut;
     line = get_absolute_top_line_number();
 
     // set font color for line numbers
@@ -4691,6 +4739,7 @@ int N_Text_Display::handle(int event) {
     }
 
     case NTK_MOUSEWHEEL:
+      if (Ntk::e_dy && mVScrollBar->visible() && mMinHeight) return scroll_pixels(Ntk::e_dy * 3 * mMinHeight);
       if (Ntk::e_dy && mVScrollBar->visible()) {
         // Issue #879
         N_Scrollbar *vs = mVScrollBar;

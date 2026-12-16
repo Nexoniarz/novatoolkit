@@ -30,6 +30,10 @@ Wayland compositor of its own. The tests are in `tests/`; `tests/test.h` has
 the checks and a pretend user (`click()`, `key()`, `type()`, `drag()`).
 Every bug that is fixed gets a test that failed before.
 
+GitHub runs them on every push to `main` (`.github/workflows/tests.yml`): Linux, and
+Windows in Wine. Started by hand (Actions, Tests, Run workflow), it also builds and
+tests on a real Windows and on macOS.
+
 Tests don't see ugliness: look at a screenshot, too (below). The `unittests`
 demo is a separate, visual check of drawing.
 

@@ -489,6 +489,8 @@ int N_WinAPI_Screen_Driver::screen_num_unscaled(int x, int y)
 }
 
 
+extern float n_text_scale;                     // in N_Icyus.cxx
+
 float N_WinAPI_Screen_Driver::base_scale(int numscreen) {
-  return float(dpi[numscreen][0] / 96.);
+  return float(dpi[numscreen][0] / 96.) * n_text_scale;
 }
