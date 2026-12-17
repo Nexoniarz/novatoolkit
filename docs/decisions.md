@@ -140,6 +140,8 @@ motion and type. NTK apps and Icyus web pages then look like one family.
 - **Licences.** Icyus is Apache-2.0 and belongs to the NTK project owner, who
   chose to use it here. Mona Sans is SIL OFL 1.1 and ships unchanged with its
   licence in `third_party/fonts/mona-sans/`.
+  For Windows it is changed (one weight a file, hints), so it has to have
+  another name: NTK Sans, in `third_party/fonts/ntk-sans/`.
 
 ## Android: one view, NTK's own windows in it
 
