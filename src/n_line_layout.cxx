@@ -176,7 +176,7 @@ class Portable : public N_Line_Layout {
     Font() : f(n_font()), s(n_size()) {}
     ~Font() { n_font(f, s); }
   };
-  double measure(const Part &p, int to) const {          // from the part's first letter
+  double measure_alone(const Part &p, int to) const {    // from the part's first letter
     if (to <= p.from) return 0;
     if (p.tab || to >= p.to) return p.w;
     n_font(fonts_[p.font].font, fonts_[p.font].size);
@@ -188,6 +188,14 @@ class Portable : public N_Line_Layout {
         return n_width(t.data(), (int)t.size());
       }
     return n_width(s_.data() + p.from, to - p.from);
+  }
+  double measure(const Part &p, int to) const {
+    double w = measure_alone(p, to);
+    if (to > p.from && to < p.to) {                      // lam and alef become one sign, which can be narrower than lam
+      double more = measure_alone(p, next(to));
+      if (more < w) w = more;
+    }
+    return w;
   }
   double edge(const Part &p, int at) const { double w = measure(p, at); return p.level & 1 ? p.x + p.w - w : p.x + w; }
   static bool mark(const Char &c) { return c.was == NSM; }

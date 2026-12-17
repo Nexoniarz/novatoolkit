@@ -16,6 +16,7 @@ NTK's first version. It has all of the [roadmap](docs/roadmap.md) up to *Later*.
   `NTK_ABI_VERSION` is gone: what it switched on is always on.
 - **Fixed:** on Wayland, a window that closed while an input method was writing in
   it could crash the app.
+- **Fixed:** with some Arabic fonts the cursor stepped back a little inside لا.
 - **Fixed:** `ntk-config --ldstaticflags` forgot `-lXext`.
 - **Header bar:** `N_Header_Bar` is a title bar with the app's own controls.
   The desktop moves, resizes and maximizes the window as usual, on X11,

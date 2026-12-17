@@ -3,6 +3,8 @@
 An NTK program becomes an iPhone or iPad app without changes: the same `main()`,
 the same widgets. iOS 15 and newer.
 
+![NTK's app-library example on iOS, light and dark](images/ios.png)
+
 You need a Mac with Xcode: Apple allows no other way.
 
 ## Try it in the simulator
