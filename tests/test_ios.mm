@@ -51,7 +51,8 @@ TEST(ios_keyboard_writes) {
   w.end();
   show(&w);
   in.take_focus();
-  __block bool typing = false;
+  static bool typing;                             // a lambda can't have a __block one
+  typing = false;
   CHECK(wait_until([&] { in_uikit(^(UITextView *v) { typing = v.isFirstResponder; }); return typing; }));
   in_uikit(^(UITextView *v) { [v insertText:@"Hel"]; [v insertText:@"o"]; });
   CHECK(wait_until([&] { return std::string(in.value()) == "Helo"; }));
@@ -63,7 +64,8 @@ TEST(ios_keyboard_writes) {
   CHECK(wait_until([&] { return std::string(in.value()) == "Helo"; }));
   in.value("from the app");                       // and the other way
   in.insert_position(4);
-  __block bool same = false;
+  static bool same;
+  same = false;
   CHECK(wait_until([&] { in_uikit(^(UITextView *v) { same = [v.text isEqualToString:@"from the app"]; }); return same; }));
   more.take_focus();
   in_uikit(^(UITextView *v) { [v insertText:@"\xf0\x9f\x98\x80"]; });
