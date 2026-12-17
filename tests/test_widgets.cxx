@@ -208,12 +208,15 @@ TEST(letters_stay_thin_while_a_switch_moves) {      // they were drawn over them
   wait_until([&] { return !win.damage(); });
   auto letters = [&] { win.make_current(); return n_capture_window(&win, 60, 10, 110, 32); };
   N_RGB_Image *before = letters();
+  bool follow = N_Icyus::follow_system();
+  N_Icyus::follow_system(false);                  // GitHub's Macs ask for less motion
   n_icyus_env_reduced_motion(false);
   s.drawn = 0;
   s.value(1);
   CHECK(wait_until([&] { return s.drawn > 3; }));   // it does move
   wait_until([&] { return !N_Motion::busy() && !win.damage() && !s.damage(); });
   n_icyus_env_reduced_motion(true);
+  N_Icyus::follow_system(follow);
   N_RGB_Image *after = letters();
   CHECK_EQ(memcmp(before->array, after->array, (size_t)before->data_w() * before->data_h() * 3), 0);
   delete before;

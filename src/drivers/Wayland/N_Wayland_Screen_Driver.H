@@ -164,6 +164,7 @@ public:
   int get_key(int k) NTK_OVERRIDE;
   void enable_im() NTK_OVERRIDE;
   void disable_im() NTK_OVERRIDE;
+  static void forget_im_surface(struct seat *seat, struct wl_surface *surface);
   bool screen_boundaries_known() NTK_OVERRIDE { return false; }
   float base_scale(int numscreen) NTK_OVERRIDE;
 

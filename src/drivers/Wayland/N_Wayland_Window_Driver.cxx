@@ -457,6 +457,7 @@ static void destroy_surface_caution_pointer_focus(struct wl_surface *surface,
                                       struct N_Wayland_Screen_Driver::seat *seat) {
   if (seat->pointer_focus == surface) seat->pointer_focus = NULL;
   if (seat->keyboard_surface == surface) seat->keyboard_surface = NULL;
+  N_Wayland_Screen_Driver::forget_im_surface(seat, surface);
   wl_surface_destroy(surface);
 }
 

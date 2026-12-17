@@ -159,5 +159,11 @@ TEST(input_method_wayland) {
   m.send("글", 0);
   EVENTUALLY(now(), "an한글b");
   free(t);
+
+  // the window closes while a word is on its way to it
+  m.send(0, "late");
+  win.hide();
+  wait_until([&] { m.pump(); return false; }, 0.3);
+  CHECK_EQ(buf.length(), 9);
   ed.buffer(0);
 }

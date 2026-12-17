@@ -1040,6 +1040,17 @@ void text_input_leave(void *data, struct zwp_text_input_v3 *ti, struct wl_surfac
 }
 
 
+// The window goes, but what the input method sent for it may still come
+void N_Wayland_Screen_Driver::forget_im_surface(struct seat *seat, struct wl_surface *surface) {
+  if (!seat->text_input || im_surface != surface) return;
+  zwp_text_input_v3_set_user_data(seat->text_input, NULL);
+  forget_pending();
+  next_marked_length = 0;
+  im_surface = NULL;
+  im_on = false;
+}
+
+
 static void send_text_to_ntk(const char *text, bool is_marked, struct wl_surface *current_surface) {
 //printf("send_text_to_ntk(%s, %d)\n",text,is_marked);
   N_Window *win =  N_Wayland_Window_Driver::surface_to_window(current_surface);
