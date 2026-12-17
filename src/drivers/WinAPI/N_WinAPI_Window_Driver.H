@@ -96,6 +96,7 @@ public:
   void translucency_changed() NTK_OVERRIDE;
   void blur_behind_changed() NTK_OVERRIDE;
   void clear_to_transparent() NTK_OVERRIDE;
+  unsigned see_through_pixel(int x, int y) const;  // for the tests: alpha, red, green, blue
   void flush() NTK_OVERRIDE;
   void flush_double() NTK_OVERRIDE;
   void flush_overlay() NTK_OVERRIDE;

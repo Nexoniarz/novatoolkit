@@ -688,10 +688,10 @@ bool N_WinAPI_Window_Driver::flush_see_through() {
       n_gdi_backdrop = -1;
       n_gdi_backdrop_dc = 0;
       RestoreDC(dc, saved);
+      n_gc = window_dc;                           // before dc goes: n_makeDC() makes the next one like it
+      n_graphics_driver->gc(window_dc);
       DeleteDC(dc);
     }
-    n_gc = window_dc;
-    n_graphics_driver->gc(window_dc);
     n_graphics_driver->clip_region(0);
     GdiFlush();
     int fade = int(pWindow->top_window()->opacity() * 255 + 0.5);
@@ -714,6 +714,11 @@ bool N_WinAPI_Window_Driver::flush_see_through() {
   DeleteDC(dc);
   return true;
 }
+
+unsigned N_WinAPI_Window_Driver::see_through_pixel(int x, int y) const {
+  return see_through_ && x < see_through_->w && y < see_through_->h ? (unsigned)see_through_->bits[0][y * see_through_->w + x] : 0;
+}
+unsigned n_windows_see_through_pixel(N_Window *w, int x, int y) { return N_WinAPI_Window_Driver::driver(w)->see_through_pixel(x, y); }
 
 // N_Window::opacity()
 void N_WinAPI_Window_Driver::opacity_changed() {

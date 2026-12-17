@@ -60,17 +60,6 @@ jobs:
             cmake --build build
             sh scripts/test-bsd.sh build/bin/ntk-tests
 
-  try:                                            # TEMPORARY
-    if: github.event_name == 'workflow_dispatch' && contains(inputs.systems, 'try')
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - shell: bash
-        run: |
-          g++ tests/try_see_through.cpp -o try.exe -lgdi32 -luser32 -ldwmapi -lmsimg32 -luxtheme
-          ./try.exe
-
   windows:
     if: github.event_name == 'workflow_dispatch' && contains(inputs.systems, 'windows')
     runs-on: windows-latest
