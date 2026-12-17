@@ -252,7 +252,7 @@ if(CMAKE_CXX_COMPILER_ID IN_LIST _compilers)
   foreach(hd ${all_headers})
     get_filename_component(hd "${hd}" NAME)
     # skip headers that must not be included directly and n_config.h if it exists
-    string(REGEX MATCH "^(mac|win32|x11|wayland|n_config|gl[a-z_0-9]*)\.[hH]$" skip "${hd}")
+    string(REGEX MATCH "^(android|mac|win32|x11|wayland|n_config|gl[a-z_0-9]*)\.[hH]$" skip "${hd}")
     if(skip STREQUAL "")
       file(APPEND ${include_all} "#include <NTK/${hd}>\n")
     endif()

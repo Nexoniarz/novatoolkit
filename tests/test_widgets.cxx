@@ -1,5 +1,6 @@
 // N_Split_View, N_Nav, N_Switch, Icyus colours
 #include "test.h"
+#include <NTK/N_Text_Editor.H>
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Icyus.H>
@@ -186,4 +187,20 @@ TEST(toast_stays_in_place_when_the_window_resizes) {
   CHECK_EQ(t->x(), (420 - w) / 2);
   CHECK_EQ(300 - t->y(), bottom);
   N_Toast::dismiss();
+}
+
+TEST(text_buffer_may_go_first) {                  // Windows ended the program here
+  N_Double_Window win(300, 200);
+  N_Text_Editor a(10, 10, 130, 100), b(150, 10, 130, 100);
+  win.end();
+  {
+    N_Text_Buffer buf;
+    buf.text("one\ntwo\nthree");
+    a.buffer(&buf);
+    b.buffer(&buf);
+    show(&win);
+  }
+  CHECK(!a.buffer() && !b.buffer());
+  win.redraw();
+  Ntk::check();
 }

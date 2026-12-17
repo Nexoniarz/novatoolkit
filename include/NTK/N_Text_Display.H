@@ -167,6 +167,7 @@ public:
 
   N_Text_Display(int X, int Y, int W, int H, const char *l = 0);
   ~N_Text_Display();
+  static bool forget_buffer_(N_Text_Modify_Cb cb, void *arg);  // internal: the buffer is being deleted
 
   int handle(int e) NTK_OVERRIDE;
 

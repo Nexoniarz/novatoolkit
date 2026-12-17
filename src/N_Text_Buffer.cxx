@@ -22,6 +22,7 @@
 #include <ctype.h>
 #include <NTK/Ntk.H>
 #include <NTK/N_Text_Buffer.H>
+#include <NTK/N_Text_Display.H>
 #include <NTK/n_ask.H>
 
 
@@ -239,6 +240,9 @@ N_Text_Buffer::N_Text_Buffer(int requestedSize, int preferredGapSize)
  */
 N_Text_Buffer::~N_Text_Buffer()
 {
+  // widgets that still show this text go on without it
+  for (int i = 0; i < mNModifyProcs;)
+    if (N_Text_Display::forget_buffer_(mModifyProcs[i], mCbArgs[i])) i = 0; else i++;
   free(mBuf);
   if (mNModifyProcs != 0) {
     delete[]mModifyProcs;

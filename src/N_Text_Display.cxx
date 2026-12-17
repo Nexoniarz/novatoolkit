@@ -220,6 +220,12 @@ N_Text_Display::N_Text_Display(int X, int Y, int W, int H, const char* l)
   \see N_Text_Display::buffer(N_Text_Buffer* buf)
 */
 
+bool N_Text_Display::forget_buffer_(N_Text_Modify_Cb cb, void *arg) {
+  if (cb != buffer_modified_cb) return false;
+  ((N_Text_Display *)arg)->buffer((N_Text_Buffer *)0);
+  return true;
+}
+
 N_Text_Display::~N_Text_Display() {
   if (scroll_direction) {
     Ntk::remove_timeout(scroll_timer_cb, this);

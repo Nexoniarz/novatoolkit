@@ -7,6 +7,9 @@
 
 #include "test.h"
 #include <NTK/platform.H>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <chrono>
 #include <stdio.h>
 #include <string.h>
@@ -108,7 +111,22 @@ bool wait_until(std::function<bool()> done, double seconds) {
   return true;
 }
 
+#ifdef _WIN32
+// The last words of a crash: Windows' shells only say "127"
+static const char *running = "(none)";
+static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
+  if (e->ExceptionRecord->ExceptionCode >= 0xC0000000) {
+    printf("  CRASH %s: %08lx\n", running, (unsigned long)e->ExceptionRecord->ExceptionCode);
+    fflush(stdout);
+  }
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
 int main(int argc, char **argv) {
+#ifdef _WIN32
+  AddVectoredExceptionHandler(1, crashed);
+#endif
   setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0
   Ntk::scheme("icyus");
   int ran = 0, bad = 0;
@@ -117,6 +135,9 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) if (strstr(t->name, argv[i])) wanted = true;
     if (!wanted) continue;
     int before = failures;
+#ifdef _WIN32
+    running = t->name;
+#endif
     t->run();
     while (Ntk::first_window()) Ntk::first_window()->hide();
     Ntk::wait(0);
