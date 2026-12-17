@@ -7,6 +7,7 @@
 // the file "COPYING" which should have been included with this file.
 //
 
+#include "../../n_field.h"
 #include "N_Android_Screen_Driver.H"
 #include "N_Android_Window_Driver.H"
 #include "../Unix/N_Unix_System_Driver.H"
@@ -443,29 +444,8 @@ void N_Android_Screen_Driver::tell_keyboard() {
   N_Widget *f = active_ && used_ ? Ntk::focus() : 0;          // not just because the app has started
   int now = 0;
   std::string before, selected, after;
-  if (N_Input_ *in = dynamic_cast<N_Input_ *>(f)) {
-    int t = in->input_type();
-    if (!in->readonly() && in->active_r())
-      now = t == NTK_SECRET_INPUT ? 3 : t == NTK_INT_INPUT ? 4 : t == NTK_FLOAT_INPUT ? 5 : t == NTK_MULTILINE_INPUT ? 2 : 1;
-    if (now && now != 3) {
-      int a = std::min(in->insert_position(), in->mark()), b = std::max(in->insert_position(), in->mark());
-      std::string all(in->value(), in->size());
-      before = all.substr(0, a);
-      selected = all.substr(a, b - a);
-      after = all.substr(b);
-    }
-  } else if (N_Text_Editor *e = dynamic_cast<N_Text_Editor *>(f)) {
-    if (e->active_r() && e->buffer()) {
-      now = 2;
-      int a, b;
-      N_Text_Buffer *buf = e->buffer();
-      if (!buf->selection_position(&a, &b)) a = b = e->insert_position();
-      char *p = buf->text_range(buf->utf8_align(std::max(0, a - 1000)), a), *q = buf->text_range(a, std::min(b, a + 1000)),
-           *r = buf->text_range(b, buf->utf8_align(std::min(buf->length(), b + 1000)));
-      before = p; selected = q; after = r;
-      free(p); free(q); free(r);
-    }
-  } else if (f && f->needs_keyboard()) now = 1;
+  now = n_field(f, before, selected, after);       // the numbers are NtkView.keyboard()'s, too
+  if (!now && f && f->needs_keyboard() && !dynamic_cast<N_Input_ *>(f) && !dynamic_cast<N_Text_Editor *>(f)) now = N_FIELD_LINE;
   if (now != kind || keyboard_again_) {
     if (now || kind) n_jni()->CallVoidMethod(view, n_java.view_keyboard, now, (jboolean)(keyboard_again_ && now));
     kind = now;

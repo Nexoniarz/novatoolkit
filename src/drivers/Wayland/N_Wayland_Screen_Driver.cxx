@@ -15,6 +15,10 @@
 //
 
 #include "N_Wayland_Screen_Driver.H"
+#include "../../n_a11y.h"
+#include "../../n_field.h"
+#include <NTK/N_Accessible.H>
+#include <string>
 #include "N_Wayland_Window_Driver.H"
 #include "N_Wayland_Graphics_Driver.H"
 #include <wayland-cursor.h>
@@ -651,6 +655,8 @@ static void send_commit(struct zwp_text_input_v3 *zwp_text_input_v3) {
 }
 
 
+static bool im_is_on();
+
 // inform TIM about location of the insertion point, and memorize this info.
 void N_Wayland_Screen_Driver::insertion_point_location(int x, int y, int height) {
 //printf("insertion_point_location %dx%d\n",x,y);
@@ -673,7 +679,7 @@ void N_Wayland_Screen_Driver::insertion_point_location(int x, int y, int height)
     insertion_point_y = s*(y-height);
     insertion_point_width = s*5;
     insertion_point_height = s*height;
-    if (zwp_text_input_v3_get_user_data(scr_driver->seat->text_input) ) {
+    if (im_is_on() && zwp_text_input_v3_get_user_data(scr_driver->seat->text_input) ) {
       zwp_text_input_v3_set_cursor_rectangle(scr_driver->seat->text_input,
                                              insertion_point_x, insertion_point_y,
                                              insertion_point_width, insertion_point_height);
@@ -926,35 +932,118 @@ static const struct wl_keyboard_listener wl_keyboard_listener = {
 };
 
 
-void text_input_enter(void *data, struct zwp_text_input_v3 *zwp_text_input_v3,
-                      struct wl_surface *surface) {
-//puts("text_input_enter");
-  zwp_text_input_v3_set_user_data(zwp_text_input_v3, surface);
-  zwp_text_input_v3_enable(zwp_text_input_v3);
-  zwp_text_input_v3_set_content_type(zwp_text_input_v3, ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE, ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL);
-  int x, y, width, height;
-  if (N_Wayland_Screen_Driver::insertion_point_location(&x, &y, &width, &height)) {
-    zwp_text_input_v3_set_cursor_rectangle(zwp_text_input_v3,  x,  y,  width, height);
-  }
-  send_commit(zwp_text_input_v3);
-}
+// ------------------------------------------------------------------ input methods
+//
+// After every round of events, the input method (IBus, Fcitx, a keyboard on the
+// screen) is told about the field you type into: its kind, and the text around
+// the cursor. Where you can't type it is off, so that it leaves the keys alone.
 
+static void send_text_to_ntk(const char *text, bool is_marked, struct wl_surface *current_surface);
 
-void text_input_leave(void *data, struct zwp_text_input_v3 *zwp_text_input_v3,
-                      struct wl_surface *surface) {
-//puts("text_input_leave");
-  zwp_text_input_v3_disable(zwp_text_input_v3);
-  zwp_text_input_v3_set_user_data(zwp_text_input_v3, NULL);
-  send_commit(zwp_text_input_v3);
+static struct wl_surface *im_surface = NULL;      // the window it is for
+static N_Widget *im_field = NULL;                 // the field it knows; only compared
+static N_Field_Kind im_kind = N_FIELD_NONE;
+static bool im_on = false, im_typed = false;      // the last change came from it
+static std::string im_text;
+static int im_cursor = 0, im_anchor = 0;
+static uint32_t pending_before = 0, pending_after = 0;
+
+static bool im_is_on() { return im_on; }
+
+static void forget_pending() {
   free(pending_pre_edit); pending_pre_edit = NULL;
   free(current_pre_edit); current_pre_edit = NULL;
   free(pending_commit); pending_commit = NULL;
+  pending_before = pending_after = 0;
+}
+
+static bool takes_text(N_Widget *f, N_Field_Kind kind) {
+  if (!f || n_menu_open()) return false;
+  if (kind != N_FIELD_NONE) return true;
+  switch (N_Accessible::role(f)) {                // an app's own widget may take text, NTK's other ones don't
+    case N_ROLE_NONE: case N_ROLE_PANEL: case N_ROLE_LABEL: case N_ROLE_HEADING: case N_ROLE_IMAGE: case N_ROLE_WINDOW:
+    case N_ROLE_GROUPING: case N_ROLE_DIALOG: case N_ROLE_TERMINAL: case N_ROLE_AUTO: return true;
+    default: return false;
+  }
+}
+
+static void tell_input_method(void *) {
+  N_Wayland_Screen_Driver *dr = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  struct zwp_text_input_v3 *ti = dr->seat ? dr->seat->text_input : NULL;
+  if (!ti || !im_surface) return;
+  N_Widget *f = Ntk::focus();
+  std::string before, selected, after;
+  N_Field_Kind kind = n_field(f, before, selected, after);
+  if (!takes_text(f, kind)) {
+    if (im_on) {
+      forget_pending();
+      N_Wayland_Screen_Driver::next_marked_length = 0;
+      zwp_text_input_v3_disable(ti);
+      send_commit(ti);
+    }
+    im_on = false;
+    im_field = NULL;
+    return;
+  }
+  if (current_pre_edit) selected.clear();         // what it is composing isn't part of the text yet
+  std::string text = before + selected + after;
+  int anchor = (int)before.size(), cursor = anchor + (int)selected.size();
+  bool fresh = !im_on || f != im_field || kind != im_kind;
+  if (!fresh && text == im_text && cursor == im_cursor && anchor == im_anchor) return;
+  if (fresh) {
+    if (f != im_field) { forget_pending(); N_Wayland_Screen_Driver::next_marked_length = 0; }
+    zwp_text_input_v3_enable(ti);                 // forgets all about the field before
+    uint32_t hint = kind == N_FIELD_PASSWORD ? ZWP_TEXT_INPUT_V3_CONTENT_HINT_HIDDEN_TEXT | ZWP_TEXT_INPUT_V3_CONTENT_HINT_SENSITIVE_DATA :
+                    kind == N_FIELD_LINES ? ZWP_TEXT_INPUT_V3_CONTENT_HINT_MULTILINE : ZWP_TEXT_INPUT_V3_CONTENT_HINT_NONE;
+    uint32_t purpose = kind == N_FIELD_PASSWORD ? ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_PASSWORD :
+                       kind == N_FIELD_INT || kind == N_FIELD_FLOAT ? ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NUMBER :
+                       ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL;
+    zwp_text_input_v3_set_content_type(ti, hint, purpose);
+    int x, y, width, height;
+    if (N_Wayland_Screen_Driver::insertion_point_location(&x, &y, &width, &height))
+      zwp_text_input_v3_set_cursor_rectangle(ti, x, y, width, height);
+  }
+  if (kind != N_FIELD_NONE && kind != N_FIELD_PASSWORD) {
+    zwp_text_input_v3_set_surrounding_text(ti, text.c_str(), cursor, anchor);
+    zwp_text_input_v3_set_text_change_cause(ti, im_typed ? ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_INPUT_METHOD : ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_OTHER);
+  }
+  send_commit(ti);
+  im_on = true;
+  im_typed = false;
+  im_field = f;
+  im_kind = kind;
+  im_text.swap(text);
+  im_cursor = cursor;
+  im_anchor = anchor;
+}
+
+void text_input_enter(void *data, struct zwp_text_input_v3 *ti, struct wl_surface *surface) {
+  static bool checking = false;
+  if (!checking) { checking = true; Ntk::add_check(tell_input_method); }
+  zwp_text_input_v3_set_user_data(ti, surface);
+  im_surface = surface;
+  im_on = false;
+}
+
+
+void text_input_leave(void *data, struct zwp_text_input_v3 *ti, struct wl_surface *surface) {
+  if (current_pre_edit) {                         // half a word: it goes with the input method
+    N_Window *win = N_Wayland_Window_Driver::surface_to_window(surface);
+    if (win) send_text_to_ntk(NULL, false, surface);
+  }
+  zwp_text_input_v3_disable(ti);
+  zwp_text_input_v3_set_user_data(ti, NULL);
+  send_commit(ti);
+  forget_pending();
+  im_surface = NULL;
+  im_on = false;
 }
 
 
 static void send_text_to_ntk(const char *text, bool is_marked, struct wl_surface *current_surface) {
 //printf("send_text_to_ntk(%s, %d)\n",text,is_marked);
   N_Window *win =  N_Wayland_Window_Driver::surface_to_window(current_surface);
+  if (!win) return;
   Ntk::e_text = text ? (char*)text : (char*)"";
   Ntk::e_length = text ? (int)strlen(text) : 0;
   Ntk::e_keysym = 'a'; // fake a simple key
@@ -993,33 +1082,36 @@ void text_input_commit_string(void *data, struct zwp_text_input_v3 *zwp_text_inp
 void text_input_delete_surrounding_text(void *data,
                                         struct zwp_text_input_v3 *zwp_text_input_v3,
                                         uint32_t before_length, uint32_t after_length) {
-  fprintf(stderr, "delete_surrounding_text before=%d adfter=%d\n",
-          before_length,after_length);
+  pending_before = before_length;                 // bytes
+  pending_after = after_length;
 }
 
 
+// All that came since the last time, in the protocol's order: what was being
+// composed goes, then text around it, the finished text comes, then the next
+// thing to compose. (Korean finishes a letter and starts the next one at once.)
 void text_input_done(void *data, struct zwp_text_input_v3 *zwp_text_input_v3,
                      uint32_t serial) {
-//puts("text_input_done");
-  struct wl_surface *current_surface = (struct wl_surface*)data;
-  const bool bad_event = (serial != commit_serial);
-  if ((pending_pre_edit == NULL && current_pre_edit == NULL) ||
-      (pending_pre_edit && current_pre_edit && strcmp(pending_pre_edit, current_pre_edit) == 0)) {
-      free(pending_pre_edit); pending_pre_edit = NULL;
-  } else {
-      free(current_pre_edit);
-      current_pre_edit = pending_pre_edit;
-      pending_pre_edit = NULL;
-      if (current_pre_edit) {
-        send_text_to_ntk(current_pre_edit, !bad_event, current_surface);
-      } else {
-        send_text_to_ntk(NULL, false, current_surface);
-      }
+  struct wl_surface *surface = (struct wl_surface*)data;
+  char *pre = pending_pre_edit, *commit = pending_commit;
+  uint32_t before = pending_before, after = pending_after;
+  pending_pre_edit = pending_commit = NULL;
+  pending_before = pending_after = 0;
+  if (pre && !*pre) { free(pre); pre = NULL; }
+  bool same = pre && current_pre_edit && !strcmp(pre, current_pre_edit);
+  if (surface && (commit || before || after || !(same || (!pre && !current_pre_edit)))) {
+    im_typed = true;
+    if (current_pre_edit && (before || after || (!commit && !pre))) {
+      send_text_to_ntk(NULL, false, surface);
+      free(current_pre_edit); current_pre_edit = NULL;
+    }
+    if (before || after) n_field_delete(Ntk::focus(), (int)before, (int)after);
+    if (commit) send_text_to_ntk(commit, false, surface);    // in place of what was composed
+    if (pre) send_text_to_ntk(pre, true, surface);
   }
-  if (pending_commit) {
-    send_text_to_ntk(pending_commit, false, current_surface);
-    free(pending_commit); pending_commit = NULL;
-  }
+  free(commit);
+  free(current_pre_edit);
+  current_pre_edit = pre;
 }
 
 
@@ -1049,9 +1141,9 @@ void N_Wayland_Screen_Driver::disable_im() {
     zwp_text_input_v3_commit(seat->text_input);
     zwp_text_input_v3_destroy(seat->text_input);
     seat->text_input = NULL;
-    free(pending_pre_edit); pending_pre_edit = NULL;
-    free(current_pre_edit); current_pre_edit = NULL;
-    free(pending_commit); pending_commit = NULL;
+    forget_pending();
+    im_surface = NULL;
+    im_on = false;
   }
 }
 

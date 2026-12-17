@@ -39,6 +39,23 @@ if(APPLE AND NOT NTK_BACKEND_X11)
   target_sources(ntk-tests PRIVATE test_mac.mm)
 endif()
 target_link_libraries(ntk-tests PRIVATE ntk::ntk)
+find_program(WAYLAND_SCANNER wayland-scanner)
+if(NTK_USE_WAYLAND AND WAYLAND_SCANNER)           # the tests play an input method, such as IBus
+  enable_language(C)
+  set(INFILE ${CMAKE_CURRENT_SOURCE_DIR}/protocols/input-method-unstable-v2.xml)
+  add_custom_command(
+    OUTPUT input-method-protocol.c input-method-client-protocol.h
+    COMMAND ${WAYLAND_SCANNER} private-code ${INFILE} input-method-protocol.c
+    COMMAND ${WAYLAND_SCANNER} client-header ${INFILE} input-method-client-protocol.h
+    DEPENDS ${INFILE}
+    VERBATIM
+  )
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(WLD_TEST REQUIRED IMPORTED_TARGET wayland-client)
+  target_sources(ntk-tests PRIVATE test_input_method.cxx input-method-protocol.c)
+  target_include_directories(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+  target_link_libraries(ntk-tests PRIVATE PkgConfig::WLD_TEST)
+endif()
 set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 add_test(NAME ntk-tests COMMAND ntk-tests)

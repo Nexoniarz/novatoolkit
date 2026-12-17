@@ -176,6 +176,7 @@ set(CPPFILES
   n_atspi.cxx
   n_touch.cxx
   n_a11y_objects.cxx
+  n_field.cxx
   n_uia.cxx
   N_Avatar.cxx
   N_Badge.cxx

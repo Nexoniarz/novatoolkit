@@ -194,18 +194,24 @@ TEST(toast_stays_in_place_when_the_window_resizes) {
 
 void n_icyus_env_reduced_motion(bool on);          // N_Icyus.cxx
 
+struct Counting_Switch : N_Switch {
+  int drawn;
+  Counting_Switch(int X, int Y, int W, int H, const char *l) : N_Switch(X, Y, W, H, l), drawn(0) {}
+  void draw() override { drawn++; N_Switch::draw(); }
+};
+
 TEST(letters_stay_thin_while_a_switch_moves) {      // they were drawn over themselves
   N_Double_Window win(200, 60);
-  N_Switch s(10, 10, 160, 32, "Sound");
+  Counting_Switch s(10, 10, 160, 32, "Sound");
   win.end();
   show(&win);
   wait_until([&] { return !win.damage(); });
   auto letters = [&] { win.make_current(); return n_capture_window(&win, 60, 10, 110, 32); };
   N_RGB_Image *before = letters();
   n_icyus_env_reduced_motion(false);
+  s.drawn = 0;
   s.value(1);
-  wait_until([&] { return N_Motion::busy(); }, 1);
-  CHECK(N_Motion::busy());
+  CHECK(wait_until([&] { return s.drawn > 3; }));   // it does move
   wait_until([&] { return !N_Motion::busy() && !win.damage() && !s.damage(); });
   n_icyus_env_reduced_motion(true);
   N_RGB_Image *after = letters();
