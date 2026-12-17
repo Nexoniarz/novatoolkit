@@ -15,6 +15,11 @@
   of letting the desktop shrink a larger picture. `n_wl_buffer_scale()` returns
   a `float` now.
 - **Windows:** `background_opacity()` and `blur_behind()` work there too.
+- **Windows letters** are sharp and have the right weight: apps bring NTK Sans
+  (`third_party/fonts/ntk-sans`), which is Mona Sans with hints.
+- **Fixed:** menus, tooltips and toasts flickered on Windows.
+- **Fixed:** the label of a check box or switch got fatter while it moved.
+- **Fixed:** screen readers didn't say toasts. They do now, and at once.
 - **`screen-reader-check`**: a small example to try a screen reader with.
 - **Touch:** a finger scrolls and flings, a long press opens the context menu
   or selects text.

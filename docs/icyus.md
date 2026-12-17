@@ -184,7 +184,7 @@ See `examples/icyus-widgets.cxx` (`./ntk run icyus-widgets`).
 Icyus uses **Mona Sans**. On Linux and BSD NTK loads it for your app only
 (nothing is installed on the system). It is looked for in, in order:
 `$NTK_ICYUS_FONT`, NTK's install folder (`share/ntk/fonts`), and the NTK
-source tree. On Windows apps bring `MonaSans.ttf` along ([how](desktop.md#windows));
+source tree. On Windows apps bring it along as `NTKSans-Regular.ttf` and `NTKSans-Bold.ttf` ([how](desktop.md#windows));
 on macOS the system font is used for now.
 
 ## Updating Icyus

@@ -28,7 +28,7 @@ See [icyus.md](icyus.md).
       motion, live (freedesktop portal)
 - [x] Follow the desktop on Windows: dark mode, accent, contrast, animations,
       text size; dark title bars
-- [x] Mona Sans on Windows (apps bring the file along)
+- [x] Mona Sans on Windows, as the hinted NTK Sans (apps bring the files along)
 - [x] Both on macOS
 - [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
       selection, tooltips
@@ -58,7 +58,8 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Tables and trees: cells and items as their own objects
 - [x] Menus: menu items while a menu is open
 - [x] Windows: UI Automation (tested in Wine)
-- [ ] ... heard with Narrator and NVDA on a real machine
+- [x] ... heard with Narrator on a real machine
+- [ ] ... heard with NVDA
 - [x] macOS: NSAccessibility (tested by a client, not heard)
 - [x] Android: accessibility nodes, heard with TalkBack on a phone
 - [ ] ... heard with Orca (tried with a test client only)

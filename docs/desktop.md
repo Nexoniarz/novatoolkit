@@ -95,7 +95,7 @@ files may hold your own settings.
 | File dialogs | Windows' own |
 | Notifications | `N_Notify`, in the notification area. No buttons: the callback gets `"default"` |
 | Screen readers | [UI Automation](accessibility.md) |
-| Font | Mona Sans if the app brings it: put `MonaSans.ttf` (and its licence) beside the program or into `fonts\` there. Else the system font |
+| Font | NTK Sans if the app brings it: put `NTKSans-Regular.ttf`, `NTKSans-Bold.ttf` and `OFL-NTKSans.txt` from `third_party/fonts/ntk-sans` beside the program or into `fonts\` there. It is Mona Sans, made fit for Windows' way to draw letters. Else the system font |
 
 All of it is tested in Wine only, not yet on a real Windows.
 

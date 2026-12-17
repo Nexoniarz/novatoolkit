@@ -36,10 +36,10 @@ function Click($x, $y) {
   [U]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 30; [U]::mouse_event(4, 0, 0, 0, 0)
 }
 Take "window"
-Click 45 267; Take "switch" 12
+Click 40 236; Take "switch" 12
 Start-Sleep 1; Take "after-switch"
-Click 200 360; Take "menu" 12
-[U]::SetCursorPos($o[0] + 200, $o[1] + 420) | Out-Null; Take "menu-hover" 8
-Click 200 420; Start-Sleep -Milliseconds 300
-Click 200 543; Take "toast" 20
+Click 200 328; Take "menu" 12
+[U]::SetCursorPos($o[0] + 200, $o[1] + 359) | Out-Null; Take "menu-hover" 8
+Click 200 359; Start-Sleep -Milliseconds 300
+Click 200 512; Take "toast" 20
 Stop-Process $p

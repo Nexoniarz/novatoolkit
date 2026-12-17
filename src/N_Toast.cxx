@@ -169,6 +169,7 @@ N_Toast *N_Toast::show(N_Window *owner, const char *message, const char *action,
   current_ = t;
   n_toast_prepare = owner_draws;
   t->look_under_();
+  N_Accessible::name(t, t->message_);
   t->N_Double_Window::show();
   if (seconds > 0) Ntk::add_timeout(seconds, timeout_cb, t);
   N_Motion::set(t, 0, 0);       // start small, then grow

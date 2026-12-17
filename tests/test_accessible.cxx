@@ -3,6 +3,7 @@
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Double_Window.H>
+#include <NTK/N_Toast.H>
 #include <NTK/N_Menu_Bar.H>
 #include <NTK/N_Table_Row.H>
 #include <NTK/N_Tree.H>
@@ -96,6 +97,16 @@ TEST(a11y_tree_items) {
   CHECK(A::select_item(&t, 1));
   CHECK_EQ(A::current_item(&t), 1);
   CHECK(t.find_item("Notes")->is_selected());
+}
+
+TEST(a11y_toast_has_its_words) {                    // it was nameless: silence
+  N_Double_Window win(320, 200);
+  win.end();
+  show(&win);
+  N_Toast *t = N_Toast::show(&win, "1 song deleted", "Undo", 0, 0, N_TOAST_INFO, 0);
+  CHECK_EQ(A::role(t), N_ROLE_NOTIFICATION);
+  CHECK_EQ(A::name(t), std::string("1 song deleted"));
+  N_Toast::dismiss();
 }
 
 static int picked = 0;
