@@ -16,14 +16,14 @@
 #include <vector>
 
 // A window's or an offscreen's pixels: what Window and N_Offscreen point to here
-struct n_android_canvas {
+struct n_canvas {
   jobject canvas, bitmap;                         // NtkCanvas and its Bitmap
   int pw, ph;                                     // pixels
   float scale;                                    // pixels per NTK unit
   bool translucent;
 
-  static n_android_canvas *create(int pw, int ph, float scale, bool opaque);
-  static void destroy(n_android_canvas *);
+  static n_canvas *create(int pw, int ph, float scale, bool opaque);
+  static void destroy(n_canvas *);
   unsigned char *lock(int &stride);               // RGBA, premultiplied
   void unlock();
 };
@@ -39,7 +39,7 @@ public:
 
 class N_Android_Graphics_Driver : public N_Graphics_Driver {
   struct Clip { double x, y, w, h; };             // w < 0: none. In NTK units, whatever the origin is
-  n_android_canvas *cv_;
+  n_canvas *cv_;
   std::vector<Clip> clips_;
   struct Origin { double x, y; };
   std::vector<Origin> origins_;
@@ -86,12 +86,12 @@ protected:
   void copy_offscreen(int x, int y, int w, int h, N_Offscreen src, int srcx, int srcy) NTK_OVERRIDE;
 public:
   N_Android_Graphics_Driver();
-  void canvas(n_android_canvas *c);               // starts anew there
-  void forget(n_android_canvas *c) { if (cv_ == c) cv_ = 0; }
+  void canvas(n_canvas *c);               // starts anew there
+  void forget(n_canvas *c) { if (cv_ == c) cv_ = 0; }
   void clear_transparent();                       // inside the clip
   void ps_translate(int x, int y);
   void ps_untranslate();
-  void gc(void *c) NTK_OVERRIDE { canvas((n_android_canvas *)c); }
+  void gc(void *c) NTK_OVERRIDE { canvas((n_canvas *)c); }
   void *gc() NTK_OVERRIDE { return cv_; }
   int has_feature(driver_feature f) NTK_OVERRIDE { return f & NATIVE; }
   char can_do_alpha_blending() NTK_OVERRIDE { return 1; }

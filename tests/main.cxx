@@ -128,7 +128,7 @@ int main(int argc, char **argv) {
   AddVectoredExceptionHandler(1, crashed);
 #endif
 #ifdef __ANDROID__
-  n_android_fill_screen(false);                   // the tests want the sizes they ask for
+  n_mobile_fill_screen(false);                   // the tests want the sizes they ask for
 #endif
   setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0
   Ntk::scheme("icyus");

@@ -259,8 +259,9 @@ if(ANDROID)
     drivers/Unix/N_Unix_System_Driver.cxx
     drivers/Unix/N_Unix_Screen_Driver.cxx
     drivers/Android/N_Android_Graphics_Driver.cxx
-    drivers/Android/N_Android_Screen_Driver.cxx
-    drivers/Android/N_Android_Window_Driver.cxx
+    drivers/Mobile/N_Mobile_Screen_Driver.cxx
+    drivers/Mobile/N_Mobile_Window_Driver.cxx
+    drivers/Mobile/n_mobile.cxx
     drivers/Android/n_android_a11y.cxx
     drivers/Android/n_android_jni.cxx
     drivers/Android/n_android_notify.cxx
@@ -269,9 +270,11 @@ if(ANDROID)
   )
   set(DRIVER_HEADER_FILES
     drivers/Android/n_android.h
+    drivers/Mobile/n_canvas.h
+    drivers/Mobile/n_mobile.h
     drivers/Android/N_Android_Graphics_Driver.H
-    drivers/Android/N_Android_Screen_Driver.H
-    drivers/Android/N_Android_Window_Driver.H
+    drivers/Mobile/N_Mobile_Screen_Driver.H
+    drivers/Mobile/N_Mobile_Window_Driver.H
   )
 
 elseif(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)

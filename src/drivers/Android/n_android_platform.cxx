@@ -1,5 +1,5 @@
 //
-// What makes the drivers on Android; opening links and files.
+// What makes the drivers on Android; what the code in ../Mobile wants of it.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -8,12 +8,12 @@
 //
 
 #include "N_Android_Graphics_Driver.H"
-#include "N_Android_Screen_Driver.H"
-#include "N_Android_Window_Driver.H"
+#include "n_android.h"
+#include "../Mobile/N_Mobile_Screen_Driver.H"
+#include "../Mobile/N_Mobile_Window_Driver.H"
 #include "../Unix/N_Unix_System_Driver.H"
 #include <NTK/N_Copy_Surface.H>
 #include <NTK/N_Image_Surface.H>
-#include <NTK/N_Native_File_Chooser.H>
 #include <NTK/N_RGB_Image.H>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
@@ -39,10 +39,10 @@ class N_Android_Image_Surface_Driver : public N_Image_Surface_Driver {
   Window window_;
   N_RGB_Image *mask_;
   N_RGB_Image *under_;                            // what was there before the masked drawing
-  n_android_canvas *cv() { return (n_android_canvas *)offscreen; }
+  n_canvas *cv() { return (n_canvas *)offscreen; }
   N_Android_Graphics_Driver *dr() { return (N_Android_Graphics_Driver *)driver(); }
   N_RGB_Image *read() {
-    n_android_canvas *c = cv();
+    n_canvas *c = cv();
     uchar *d = new uchar[(size_t)c->pw * c->ph * 3];
     int stride;
     if (uchar *p = c->lock(stride)) {
@@ -61,13 +61,13 @@ public:
     if (!off) {
       n_open_display();
       if (high_res) s = N_Graphics_Driver::default_driver().scale();
-      offscreen = (N_Offscreen)n_android_canvas::create((int)(w * s), (int)(h * s), s, true);
+      offscreen = (N_Offscreen)n_canvas::create((int)(w * s), (int)(h * s), s, true);
     } else s = cv()->scale;
     driver(new N_Android_Graphics_Driver());
     driver()->scale(s);
   }
   ~N_Android_Image_Surface_Driver() {
-    if (offscreen && !external_offscreen) n_android_canvas::destroy(cv());
+    if (offscreen && !external_offscreen) n_canvas::destroy(cv());
     delete mask_;
     delete under_;
     delete driver();
@@ -121,7 +121,7 @@ public:
   }
   ~N_Android_Copy_Surface_Driver() {
     N_RGB_Image *i = s_->image();
-    N_Android_Screen_Driver::copy_image(i->array, i->data_w(), i->data_h());
+    N_Mobile_Screen_Driver::copy_image(i->array, i->data_w(), i->data_h());
     delete i;
     delete s_;
     driver(NULL);
@@ -129,7 +129,7 @@ public:
   void set_current() NTK_OVERRIDE {
     N_Surface_Device::set_current();
     N_Android_Graphics_Driver *d = (N_Android_Graphics_Driver *)driver();
-    if (!d->gc()) d->canvas((n_android_canvas *)s_->offscreen());
+    if (!d->gc()) d->canvas((n_canvas *)s_->offscreen());
   }
   void translate(int x, int y) NTK_OVERRIDE { ((N_Android_Graphics_Driver *)driver())->ps_translate(x, y); }
   void untranslate() NTK_OVERRIDE { ((N_Android_Graphics_Driver *)driver())->ps_untranslate(); }
@@ -142,76 +142,95 @@ N_Graphics_Driver *N_Graphics_Driver::newMainGraphicsDriver() { return new N_And
 N_Copy_Surface_Driver *N_Copy_Surface_Driver::newCopySurfaceDriver(int w, int h) { return new N_Android_Copy_Surface_Driver(w, h); }
 N_Screen_Driver *N_Screen_Driver::newScreenDriver() {
   if (!N_Screen_Driver::system_driver) Ntk::system_driver();
-  return new N_Android_Screen_Driver();
+  return new N_Mobile_Screen_Driver();
 }
-N_Window_Driver *N_Window_Driver::newWindowDriver(N_Window *w) { return new N_Android_Window_Driver(w); }
+N_Window_Driver *N_Window_Driver::newWindowDriver(N_Window *w) { return new N_Mobile_Window_Driver(w); }
 N_Image_Surface_Driver *N_Image_Surface_Driver::newImageSurfaceDriver(int w, int h, int high_res, N_Offscreen off) {
   return new N_Android_Image_Surface_Driver(w, h, high_res, off);
 }
 
-// ------------------------------------------------------------------ files
+// ------------------------------------------------------------------ for ../Mobile (n_mobile.h)
 
-// Android's own picker. Its documents aren't files: the app gets a copy, and
-// what it saves there is passed on (NtkActivity.java). Folders: NTK's chooser.
-static std::vector<std::string> picked;
-static bool picking = false;
-void n_android_picked(const std::vector<std::string> &files) { picked = files; picking = false; }
+static N_Android_Graphics_Driver *main_driver() { return (N_Android_Graphics_Driver *)n_graphics_driver; }
+void n_mobile_draw_on(n_canvas *c) { main_driver()->canvas(c); }
+void n_mobile_clear() { main_driver()->clear_transparent(); }
 
-class N_Android_Native_File_Chooser_Driver : public N_Native_File_Chooser_NTK_Driver {
-  std::vector<std::string> files_;
-  bool ours_;                                     // Android's, not NTK's
-  bool folder() const { return type() == N_Native_File_Chooser::BROWSE_DIRECTORY || type() == N_Native_File_Chooser::BROWSE_MULTI_DIRECTORY ||
-                               type() == N_Native_File_Chooser::BROWSE_SAVE_DIRECTORY; }
-  std::vector<std::string> endings() const {      // "Pictures\t*.{png,jpg}" -> ".png", ".jpg"
-    std::vector<std::string> v;
-    for (const char *p = filter(); p && (p = strchr(p, '.')); p++) {
-      if (p[1] == '{') {
-        std::string e;
-        for (p += 2; *p && *p != '}'; p++) if (*p == ',') { v.push_back("." + e); e.clear(); } else e += *p;
-        v.push_back("." + e);
-      } else {
-        std::string e;
-        for (const char *q = p + 1; isalnum((unsigned char)*q); q++) e += *q;
-        if (!e.empty()) v.push_back("." + e);
-      }
-      if (!*p) break;
-    }
-    return v;
-  }
-public:
-  N_Android_Native_File_Chooser_Driver(int t) : N_Native_File_Chooser_NTK_Driver(t), ours_(false) {}
-  int count() const NTK_OVERRIDE { return ours_ ? (int)files_.size() : N_Native_File_Chooser_NTK_Driver::count(); }
-  const char *filename() const NTK_OVERRIDE { return ours_ ? filename(0) : N_Native_File_Chooser_NTK_Driver::filename(); }
-  const char *filename(int i) const NTK_OVERRIDE {
-    if (!ours_) return N_Native_File_Chooser_NTK_Driver::filename(i);
-    return i >= 0 && i < (int)files_.size() ? files_[i].c_str() : "";
-  }
-  int show() NTK_OVERRIDE {
-    const char *want = getenv("NTK_FILE_CHOOSER");
-    ours_ = !folder() && !(want && !strcmp(want, "ntk")) && !picking;
-    if (!ours_) return N_Native_File_Chooser_NTK_Driver::show();
-    n_open_display();
-    std::vector<std::string> e = endings();
-    picked.clear();
-    picking = true;
-    {
-      N_Local l;
-      if (type() == N_Native_File_Chooser::BROWSE_SAVE_FILE) {
-        const char *name = preset_file() ? preset_file() : "file";
-        if (strrchr(name, '/')) name = strrchr(name, '/') + 1;
-        const char *end = strrchr(name, '.');
-        l.e->CallStaticVoidMethod(n_java.activity, n_java.a_new_file, n_jstring(l.e, name), n_jstring(l.e, end ? end : e.empty() ? "*/*" : e[0].c_str()));
-      } else {
-        if (e.empty()) e.push_back("*/*");
-        jobjectArray a = l.e->NewObjectArray((jsize)e.size(), n_java.string, 0);
-        for (size_t i = 0; i < e.size(); i++) l.e->SetObjectArrayElement(a, (jsize)i, n_jstring(l.e, e[i].c_str()));
-        l.e->CallStaticVoidMethod(n_java.activity, n_java.a_pick_files, a, type() == N_Native_File_Chooser::BROWSE_MULTI_FILE);
-      }
-    }
-    while (picking) Ntk::wait();
-    files_ = picked;
-    return files_.empty() ? 1 : 0;
-  }
-};
+bool n_mobile_lock_offscreen(N_Offscreen o, N_Mobile_Pixels &p) {
+  n_canvas *c = (n_canvas *)o;
+  p.pw = c->pw; p.ph = c->ph; p.scale = c->scale;
+  return (p.data = c->lock(p.stride)) != 0;
+}
+void n_mobile_unlock_offscreen(N_Offscreen o) { ((n_canvas *)o)->unlock(); }
 
-N_Native_File_Chooser::N_Native_File_Chooser(int val) { platform_fnfc = new N_Android_Native_File_Chooser_Driver(val); }
+bool n_mobile_ready() { return n_android_view() != 0; }
+
+void n_mobile_present(const std::vector<N_Mobile_Layer> &v, unsigned background) {      // NtkView.present()
+  N_Local l;
+  jobjectArray a = l.e->NewObjectArray((jsize)v.size(), n_java.canvas, 0);
+  jintArray n = l.e->NewIntArray((jsize)v.size() * 12);
+  for (size_t i = 0; i < v.size(); i++) {
+    const N_Mobile_Layer &s = v[i];
+    jint at[12] = { s.l, s.t, s.r, s.b, s.cl, s.ct, s.cr, s.cb, s.dim, s.shade, s.round, s.opacity };
+    l.e->SetObjectArrayElement(a, (jsize)i, s.c->canvas);
+    l.e->SetIntArrayRegion(n, (jsize)i * 12, 12, at);
+  }
+  l.e->CallBooleanMethod(n_android_view(), n_java.view_present, a, n, (jint)v.size(), (jint)(0xff000000 | background));
+}
+
+void n_mobile_bars(bool dark) { n_jni()->CallStaticVoidMethod(n_java.activity, n_java.a_bars, (jboolean)dark); }
+void n_mobile_fullscreen(bool on) { n_jni()->CallStaticVoidMethod(n_java.activity, n_java.a_fullscreen, (jboolean)on); }
+void n_mobile_buzz() { if (jobject v = n_android_view()) n_jni()->CallVoidMethod(v, n_java.view_buzz); }
+void n_mobile_beep() { if (jobject v = n_android_view()) n_jni()->CallVoidMethod(v, n_java.view_beep); }
+
+int n_mobile_pointer(N_Cursor c) {
+  int t;
+  switch (c) {                                    // android.view.PointerIcon
+    case NTK_CURSOR_DEFAULT: case NTK_CURSOR_ARROW: t = 1000; break;
+    case NTK_CURSOR_HAND: t = 1002; break;
+    case NTK_CURSOR_HELP: t = 1003; break;
+    case NTK_CURSOR_WAIT: t = 1004; break;
+    case NTK_CURSOR_CROSS: t = 1007; break;
+    case NTK_CURSOR_INSERT: t = 1008; break;
+    case NTK_CURSOR_MOVE: t = 1013; break;
+    case NTK_CURSOR_WE: case NTK_CURSOR_E: case NTK_CURSOR_W: t = 1014; break;
+    case NTK_CURSOR_NS: case NTK_CURSOR_N: case NTK_CURSOR_S: t = 1015; break;
+    case NTK_CURSOR_NESW: case NTK_CURSOR_NE: case NTK_CURSOR_SW: t = 1016; break;
+    case NTK_CURSOR_NWSE: case NTK_CURSOR_NW: case NTK_CURSOR_SE: t = 1017; break;
+    case NTK_CURSOR_NONE: t = 0; break;
+    default: return 0;
+  }
+  if (jobject v = n_android_view()) n_jni()->CallVoidMethod(v, n_java.view_pointer, t);
+  return 1;
+}
+
+void n_mobile_keyboard(int kind, bool again) { n_jni()->CallVoidMethod(n_android_view(), n_java.view_keyboard, (jint)kind, (jboolean)again); }
+void n_mobile_around(const std::string &before, const std::string &selected, const std::string &after, int serial) {
+  N_Local l;
+  l.e->CallVoidMethod(n_android_view(), n_java.view_around, n_jstring(l.e, before.c_str()), n_jstring(l.e, after.c_str()), n_jstring(l.e, selected.c_str()), (jint)serial);
+}
+
+void n_mobile_set_clipboard(const std::string &text, const std::string &html) {
+  N_Local l;
+  l.e->CallStaticVoidMethod(n_java.activity, n_java.a_set_clipboard, n_jstring(l.e, text.data(), (int)text.size()),
+                            html.empty() ? (jstring)0 : n_jstring(l.e, html.c_str()));
+}
+std::string n_mobile_clipboard(bool html) {
+  N_Local l;
+  return n_string(l.e, (jstring)l.e->CallStaticObjectMethod(n_java.activity, n_java.a_get_clipboard, (jboolean)html));
+}
+bool n_mobile_has_clipboard(bool html) { return !n_mobile_clipboard(html).empty(); }
+
+// What the app saves in the file it gets here is passed on (NtkActivity.java)
+bool n_mobile_new_file(const char *name, const char *ending) {
+  N_Local l;
+  l.e->CallStaticVoidMethod(n_java.activity, n_java.a_new_file, n_jstring(l.e, name), n_jstring(l.e, *ending ? ending : "*/*"));
+  return true;
+}
+void n_mobile_pick_files(const std::vector<std::string> &endings, bool many) {
+  N_Local l;
+  std::vector<std::string> e = endings;
+  if (e.empty()) e.push_back("*/*");
+  jobjectArray a = l.e->NewObjectArray((jsize)e.size(), n_java.string, 0);
+  for (size_t i = 0; i < e.size(); i++) l.e->SetObjectArrayElement(a, (jsize)i, n_jstring(l.e, e[i].c_str()));
+  l.e->CallStaticVoidMethod(n_java.activity, n_java.a_pick_files, a, (jboolean)many);
+}

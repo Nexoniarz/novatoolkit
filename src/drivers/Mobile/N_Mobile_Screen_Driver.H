@@ -1,5 +1,5 @@
 //
-// The screen, the keyboard, the clipboard on Android.
+// The screen, the keyboard, the clipboard on Android and iOS.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -7,17 +7,17 @@
 // the file "COPYING" which should have been included with this file.
 //
 
-#ifndef N_ANDROID_SCREEN_DRIVER_H
-#define N_ANDROID_SCREEN_DRIVER_H
+#ifndef N_MOBILE_SCREEN_DRIVER_H
+#define N_MOBILE_SCREEN_DRIVER_H
 
 #include "../Unix/N_Unix_Screen_Driver.H"
-#include "n_android.h"
+#include "n_mobile.h"
 
-int n_android_z(const N_Window *w);               // the higher, the nearer
+int n_mobile_z(const N_Window *w);               // the higher, the nearer
 
-class N_Android_Screen_Driver : public N_Unix_Screen_Driver {
+class N_Mobile_Screen_Driver : public N_Unix_Screen_Driver {
   float base_, scale_;                            // pixels per NTK unit: as it should be, and with zoom
-  N_Android_Size size_;
+  N_Mobile_Size size_;
   bool dirty_, focus_waits_, active_, keyboard_again_, used_;
   int edits_;                                     // the last change by the keyboard on the screen
   static void focus_cb(void *);
@@ -26,10 +26,10 @@ class N_Android_Screen_Driver : public N_Unix_Screen_Driver {
   void tell_keyboard();
 public:
   static bool fill_screen;
-  N_Android_Screen_Driver();
-  static N_Android_Screen_Driver *driver();
+  N_Mobile_Screen_Driver();
+  static N_Mobile_Screen_Driver *driver();
   void dirty() { dirty_ = true; }
-  void new_size(const N_Android_Size &);
+  void new_size(const N_Mobile_Size &);
   void refit();                                   // the scale, so that all windows fit; then the windows
   void refit_later();
   void choose_focus();                            // the top window gets the keyboard
@@ -65,9 +65,9 @@ public:
 
   // from the view, in NTK's thread
   void touch(int action, float x, float y, double seconds);
-  void mouse(int action, float x, float y, int button, int meta, double seconds);
+  void mouse(int action, float x, float y, int button, int state, double seconds);
   void wheel(float x, float y, float dx, float dy);
-  void key(bool down, int code, int letter, int meta);
+  void key(bool down, int keysym, int letter, int state);
   void text(const char *utf8);
   void edited(int serial) { edits_ = serial; }
   void remove(int before, int after);

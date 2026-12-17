@@ -13,8 +13,9 @@
 // the file "COPYING" which should have been included with this file.
 //
 
-#include "N_Android_Window_Driver.H"
-#include "N_Android_Screen_Driver.H"
+#include "../Mobile/N_Mobile_Window_Driver.H"
+#include "N_Android_Graphics_Driver.H"
+#include "../Mobile/N_Mobile_Screen_Driver.H"
 #include <NTK/N_Gl_Window.H>
 #include <NTK/Ntk.H>
 #include <NTK/gl.h>
@@ -65,9 +66,9 @@ public:
     eglDestroySurface(display(), surface);
     surface = EGL_NO_SURFACE;
   }
-  static n_android_canvas *canvas(N_Gl_Window *w) { return (n_android_canvas *)n_xid(w); }
+  static n_canvas *canvas(N_Gl_Window *w) { return (n_canvas *)n_xid(w); }
   bool fit(N_Gl_Window *w, int mode) {            // the surface is as large as the window's picture
-    n_android_canvas *c = canvas(w);
+    n_canvas *c = canvas(w);
     if (!c) return false;
     if (surface != EGL_NO_SURFACE && pw == c->pw && ph == c->ph) return true;
     drop();
@@ -76,7 +77,7 @@ public:
     return surface != EGL_NO_SURFACE;
   }
   void show(N_Gl_Window *w, bool clear) {         // into the window's picture
-    n_android_canvas *c = canvas(w);
+    n_canvas *c = canvas(w);
     if (!c) return;
     GLint frame, pack, row, skip_rows, skip_pixels, align, buffer;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &frame);
@@ -218,7 +219,7 @@ void N_Gl_Window::swap_buffers() {
   if (pGlWindowDriver->shown) return;
   if (overlay == this) draw_overlay();
   pGlWindowDriver->show(this, (mode_ & NTK_ALPHA) && translucent());
-  N_Android_Screen_Driver::driver()->dirty();
+  N_Mobile_Screen_Driver::driver()->dirty();
 }
 
 // What NTK draws goes on top of it, with the usual functions.
@@ -237,7 +238,7 @@ void N_Gl_Window::draw() {
 }
 
 int N_Gl_Window::handle(int event) { return N_Window::handle(event); }
-float N_Gl_Window::pixels_per_unit() { return N_Android_Screen_Driver::driver()->scale(0); }
+float N_Gl_Window::pixels_per_unit() { return N_Mobile_Screen_Driver::driver()->scale(0); }
 
 void N_Gl_Window::swap_interval(int) {}
 int N_Gl_Window::swap_interval() const { return -1; }

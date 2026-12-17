@@ -7,10 +7,10 @@
 // the file "COPYING" which should have been included with this file.
 //
 
-// It asks in Android's thread: the answers need n_android_lock(). What it
+// It asks in Android's thread: the answers need n_mobile_lock(). What it
 // wants done is done in NTK's.
 //
-#include "N_Android_Screen_Driver.H"
+#include "../Mobile/N_Mobile_Screen_Driver.H"
 #include "n_android.h"
 #include "../../n_a11y.h"
 #include <NTK/N_Accessible.H>
@@ -46,8 +46,8 @@ static bool off() { const char *e = getenv("NTK_A11Y"); return e && !strcmp(e, "
 
 struct Lock {
   bool ok;
-  Lock() : ok(n_android_lock(500)) {}
-  ~Lock() { if (ok) n_android_unlock(); }
+  Lock() : ok(n_mobile_lock(500)) {}
+  ~Lock() { if (ok) n_mobile_unlock(); }
 };
 
 static void children(N_Widget *w, std::vector<int> &out) {    // w 0: the windows
@@ -108,7 +108,7 @@ static jboolean fill(JNIEnv *e, jclass, jint id, jobject node) {
     if (n_a11y_box(w, item, X, Y, W, H)) {
       int px, py;
       double s = Ntk::screen_scale(0);
-      N_Android_Screen_Driver::pixels(n_a11y_window_of(w), px, py);
+      N_Mobile_Screen_Driver::pixels(n_a11y_window_of(w), px, py);
       n[3] = px + (int)(X * s);
       n[4] = py + (int)(Y * s);
       n[5] = px + (int)((X + W) * s);
@@ -159,7 +159,7 @@ static jint at(JNIEnv *, jclass, jfloat x, jfloat y) {
   N_Window *win = 0;
   for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w))
     if (!w->parent() && w->visible() && !w->tooltip_window() && X >= w->x() && Y >= w->y() && X < w->x() + w->w() && Y < w->y() + w->h() &&
-        (!win || n_android_z(w) > n_android_z(win))) win = w;
+        (!win || n_mobile_z(w) > n_mobile_z(win))) win = w;
   if (!win) return -1;
   N_Widget *w = n_a11y_at(win, X - win->x(), Y - win->y(), item);
   return id_of(w, item);
@@ -175,7 +175,7 @@ static jboolean act(JNIEnv *e, jclass, jint id, jint what, jfloat value, jstring
     unsigned st = item >= 0 ? N_Accessible::item_state(w, item) : N_Accessible::state(w);
     if (!(st & N_A11Y_ENABLED)) return false;
   }
-  n_android_post([=] {
+  n_mobile_post([=] {
     N_Widget *w;
     int item;
     if (!find(id, w, item)) return;
@@ -203,7 +203,7 @@ static void check_cb(void *) {                    // after every round of events
 }
 
 static void listening(JNIEnv *, jclass, jboolean on) {
-  n_android_post([=] {
+  n_mobile_post([=] {
     if (off() || listens == (bool)on) return;
     listens = on;
     if (on) Ntk::add_check(check_cb); else Ntk::remove_check(check_cb);

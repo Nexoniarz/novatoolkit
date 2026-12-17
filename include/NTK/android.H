@@ -12,12 +12,12 @@
 #endif
 
 // What a window or an offscreen is drawn on
-typedef struct n_android_canvas *Window;
+typedef struct n_canvas *Window;
 
 /** Whether windows with a title bar that can be resized fill the screen, as
   apps do on a phone (the default). Without it they keep the size the app
   gave them. */
-extern NTK_EXPORT void n_android_fill_screen(bool on);
+extern NTK_EXPORT void n_mobile_fill_screen(bool on);
 
 struct _JNIEnv;
 /** The JNIEnv of this thread. */

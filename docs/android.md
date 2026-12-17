@@ -52,7 +52,7 @@ debug key, which is fine for your own phone only.
 
 - **Windows** with a title bar that can be resized fill the screen. Dialogs are
   centred over the window behind them, and shrink if they can.
-  `n_android_fill_screen(false)` switches that off.
+  `n_mobile_fill_screen(false)` switches that off.
 - **An app that is too wide** for the phone is drawn smaller until it fits. It
   is better to let it get narrow: `N_Split_View`, `N_Flex`, `size_range()`.
 - **Touch:** a finger scrolls what can scroll; a long press opens the context

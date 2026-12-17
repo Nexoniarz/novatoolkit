@@ -7,29 +7,21 @@
 // the file "COPYING" which should have been included with this file.
 //
 
-#include "N_Android_Screen_Driver.H"
+#include "../Mobile/N_Mobile_Screen_Driver.H"
 #include "n_android.h"
-#include "../../n_icyus.h"
 #include <NTK/Ntk.H>
 #include <NTK/n_utf8.h>
 #include <NTK/platform.H>
 #include <android/log.h>
-#include <atomic>
-#include <chrono>
-#include <condition_variable>
-#include <deque>
-#include <mutex>
 #include <pthread.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/eventfd.h>
 #include <unistd.h>
 #include <vector>
 
 extern "C" int n_android_call_main(int argc, char **argv);
 void n_android_note(int id, const std::string &action);      // n_android_notify.cxx
-void n_android_picked(const std::vector<std::string> &files); // n_android_platform.cxx
 bool n_android_reader_natives(JNIEnv *e);                     // n_android_a11y.cxx
 
 N_Java n_java;
@@ -63,44 +55,6 @@ jobject n_android_view() {
   return view;
 }
 
-static std::mutex queue_mutex;
-static std::deque<std::function<void()> > queue;
-
-int n_android_queue() {
-  static int fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-  return fd;
-}
-
-void n_android_post(std::function<void()> f) {
-  { std::lock_guard<std::mutex> l(queue_mutex); queue.push_back(std::move(f)); }
-  uint64_t one = 1;
-  (void)!write(n_android_queue(), &one, sizeof(one));
-}
-
-void n_android_run_queue() {                      // what is called may come back here: a dialog
-  uint64_t n;
-  (void)!read(n_android_queue(), &n, sizeof(n));
-  for (;;) {
-    std::function<void()> f;
-    {
-      std::lock_guard<std::mutex> l(queue_mutex);
-      if (queue.empty()) return;
-      f = std::move(queue.front());
-      queue.pop_front();
-    }
-    f();
-  }
-}
-
-static std::timed_mutex big;                      // NTK's thread has it, except while it waits
-bool n_android_lock(int ms) { return big.try_lock_for(std::chrono::milliseconds(ms)); }
-void n_android_unlock() { big.unlock(); }
-void n_android_wait(const std::function<void()> &wait) {
-  big.unlock();
-  wait();
-  big.lock();
-}
-
 // ------------------------------------------------------------------ text
 
 jstring n_jstring(JNIEnv *e, const char *s, int n) {          // JNI's own UTF-8 is another one
@@ -125,43 +79,7 @@ std::string n_string(JNIEnv *e, jstring s) {
   return out;
 }
 
-// ------------------------------------------------------------------ size
-
-static std::mutex size_mutex;
-static std::condition_variable size_known;
-static N_Android_Size size;
-static bool has_size = false;
-
-bool n_android_size(N_Android_Size &s, double seconds) {
-  std::unique_lock<std::mutex> l(size_mutex);
-  if (!size_known.wait_for(l, std::chrono::duration<double>(seconds), [] { return has_size; })) return false;
-  s = size;
-  return true;
-}
-
-// ------------------------------------------------------------------ the system's look
-
-static struct { bool known, dark, contrast, still; float text; int accent; } look;
-static bool follow = false;
-
-static void apply_look() {
-  if (!follow || !look.known) return;
-  n_icyus_system_dark(look.dark);
-  n_icyus_system_accent(look.accent);
-  n_icyus_system_contrast(look.contrast);
-  n_icyus_system_reduced_motion(look.still);
-  n_icyus_system_text(look.text);
-}
-void n_icyus_portal_start() {
-  const char *off = getenv("NTK_ICYUS_FOLLOW_SYSTEM");
-  if (follow || (off && !strcmp(off, "0"))) return;
-  follow = true;
-  apply_look();
-}
-
 // ------------------------------------------------------------------ main()
-
-static std::vector<std::string> args;
 
 static void *log_thread(void *fd) {               // stdout and stderr: adb logcat -s ntk
   FILE *f = fdopen((int)(long)fd, "r");
@@ -174,19 +92,9 @@ static void *log_thread(void *fd) {               // stdout and stderr: adb logc
   return 0;
 }
 
-static void *main_thread(void *) {
-  JNIEnv *e = n_jni();
-  big.lock();
-  std::vector<char *> v;
-  for (size_t i = 0; i < args.size(); i++) v.push_back(&args[i][0]);
-  v.push_back(0);
-  int code = n_android_call_main((int)args.size(), &v[0]);
-  fflush(stdout);
-  fflush(stderr);
+static void finished(int code) {
   usleep(50000);                                  // the last words reach the log
-  e->CallStaticVoidMethod(n_java.activity, n_java.a_finished, (jint)code);
-  big.unlock();
-  return 0;
+  n_jni()->CallStaticVoidMethod(n_java.activity, n_java.a_finished, (jint)code);
 }
 
 static void start(JNIEnv *e, jclass, jstring files, jstring cache, jstring lib, jstring language, jobjectArray more) {
@@ -210,63 +118,116 @@ static void start(JNIEnv *e, jclass, jstring files, jstring cache, jstring lib, 
     setvbuf(stderr, 0, _IONBF, 0);
     pthread_create(&t, 0, log_thread, (void *)(long)fds[0]);
   }
-  args.push_back(n_string(e, lib));
+  std::vector<std::string> args(1, n_string(e, lib));
   for (jsize i = 0; i < e->GetArrayLength(more); i++) args.push_back(n_string(e, (jstring)e->GetObjectArrayElement(more, i)));
-  pthread_attr_t a;
-  pthread_attr_init(&a);
-  pthread_attr_setstacksize(&a, 8 << 20);         // as main() has elsewhere
-  pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-  pthread_create(&t, &a, main_thread, 0);
+  n_mobile_main(n_android_call_main, args, finished);
 }
 
 // ------------------------------------------------------------------ what Java tells us (in its thread)
 
-static N_Android_Screen_Driver *screen() { return N_Android_Screen_Driver::driver(); }
+static N_Mobile_Screen_Driver *screen() { return N_Mobile_Screen_Driver::driver(); }
 
 static void settings(JNIEnv *, jclass, jboolean dark, jfloat text, jint accent, jboolean contrast, jboolean still) {
-  n_android_post([=] {
-    look.known = true;
-    look.dark = dark; look.text = text; look.accent = accent; look.contrast = contrast; look.still = still;
-    apply_look();
-  });
+  N_Mobile_Look l = { dark != 0, contrast != 0, still != 0, text, accent };
+  n_mobile_look(l);
 }
-static void back(JNIEnv *, jclass) { n_android_post([] { screen()->back(); }); }
-static void active(JNIEnv *, jclass, jboolean on) { n_android_post([=] { screen()->active(on); }); }
+static void back(JNIEnv *, jclass) { n_mobile_post([] { screen()->back(); }); }
+static void active(JNIEnv *, jclass, jboolean on) { n_mobile_post([=] { screen()->active(on); }); }
 static void files(JNIEnv *e, jclass, jobjectArray a) {
   std::vector<std::string> v;
   for (jsize i = 0; a && i < e->GetArrayLength(a); i++) v.push_back(n_string(e, (jstring)e->GetObjectArrayElement(a, i)));
-  n_android_post([=] { n_android_picked(v); });
+  n_mobile_post([=] { n_mobile_picked(v); });
 }
 static void note(JNIEnv *e, jclass, jint id, jstring action) {
   std::string a = n_string(e, action);
-  n_android_post([=] { n_android_note(id, a); });
+  n_mobile_post([=] { n_android_note(id, a); });
 }
 
 static void new_size(JNIEnv *, jclass, jint w, jint h, jint l, jint t, jint r, jint b, jint ime, jfloat density) {
-  N_Android_Size s = { w, h, l, t, r, b, ime, density };
-  { std::lock_guard<std::mutex> g(size_mutex); size = s; has_size = true; }
-  size_known.notify_all();
-  n_android_post([=] { screen()->new_size(s); });
+  N_Mobile_Size s = { w, h, l, t, r, b, ime, density };
+  n_mobile_new_size(s);
 }
-static void redraw(JNIEnv *, jclass) { n_android_post([] { screen()->dirty(); }); }
+static void redraw(JNIEnv *, jclass) { n_mobile_post([] { screen()->dirty(); }); }
 
-static std::atomic<int> moves(0);                 // a slow app doesn't have to go through all of them
-static void touch(JNIEnv *, jclass, jint action, jfloat x, jfloat y, jlong ms) {
-  if (action == 1) moves++;
-  n_android_post([=] { if (action != 1 || --moves < 3) screen()->touch(action, x, y, ms / 1000.); });
+static int state_of(int meta) {
+  return (meta & 1 ? NTK_SHIFT : 0) | (meta & 2 ? NTK_ALT : 0) | (meta & 0x1000 ? NTK_CTRL : 0) | (meta & 0x10000 ? NTK_META : 0) |
+         (meta & 0x100000 ? NTK_CAPS_LOCK : 0) | (meta & 0x200000 ? NTK_NUM_LOCK : 0);
 }
+
+static int key_of(int code, int letter) {
+  if (code >= 29 && code <= 54) return 'a' + code - 29;
+  if (code >= 7 && code <= 16) return '0' + code - 7;
+  if (code >= 131 && code <= 142) return NTK_F + 1 + code - 131;
+  if (code >= 144 && code <= 153) return NTK_KP + '0' + code - 144;
+  switch (code) {
+    case 66: case 23: return NTK_Enter;
+    case 67: return NTK_BackSpace;
+    case 112: return NTK_Delete;
+    case 61: return NTK_Tab;
+    case 62: return ' ';
+    case 19: return NTK_Up;
+    case 20: return NTK_Down;
+    case 21: return NTK_Left;
+    case 22: return NTK_Right;
+    case 111: return NTK_Escape;
+    case 122: return NTK_Home;
+    case 123: return NTK_End;
+    case 124: return NTK_Insert;
+    case 92: return NTK_Page_Up;
+    case 93: return NTK_Page_Down;
+    case 59: return NTK_Shift_L;
+    case 60: return NTK_Shift_R;
+    case 57: return NTK_Alt_L;
+    case 58: return NTK_Alt_R;
+    case 113: return NTK_Control_L;
+    case 114: return NTK_Control_R;
+    case 117: return NTK_Meta_L;
+    case 118: return NTK_Meta_R;
+    case 115: return NTK_Caps_Lock;
+    case 116: return NTK_Scroll_Lock;
+    case 143: return NTK_Num_Lock;
+    case 121: return NTK_Pause;
+    case 120: return NTK_Print;
+    case 82: return NTK_Menu;
+    case 55: return ',';
+    case 56: return '.';
+    case 68: return '`';
+    case 69: return '-';
+    case 70: return '=';
+    case 71: return '[';
+    case 72: return ']';
+    case 73: return '\\';
+    case 74: return ';';
+    case 75: return '\'';
+    case 76: return '/';
+    case 154: return NTK_KP + '/';
+    case 155: return NTK_KP + '*';
+    case 156: return NTK_KP + '-';
+    case 157: return NTK_KP + '+';
+    case 158: return NTK_KP + '.';
+    case 159: return NTK_KP + ',';
+    case 160: return NTK_KP_Enter;
+  }
+  return letter;
+}
+
+static void touch(JNIEnv *, jclass, jint action, jfloat x, jfloat y, jlong ms) { n_mobile_touch(action, x, y, ms / 1000.); }
 static void mouse(JNIEnv *, jclass, jint action, jfloat x, jfloat y, jint, jint button, jint meta, jlong ms) {
-  if (action == 0) moves++;
-  n_android_post([=] { if (action != 0 || --moves < 3) screen()->mouse(action, x, y, button, meta, ms / 1000.); });
+  n_mobile_mouse(action, x, y, button, state_of(meta), ms / 1000.);
 }
-static void wheel(JNIEnv *, jclass, jfloat x, jfloat y, jfloat dx, jfloat dy) { n_android_post([=] { screen()->wheel(x, y, dx, dy); }); }
-static void key(JNIEnv *, jclass, jboolean down, jint code, jint letter, jint meta) { n_android_post([=] { screen()->key(down, code, letter, meta); }); }
+static void wheel(JNIEnv *, jclass, jfloat x, jfloat y, jfloat dx, jfloat dy) { n_mobile_post([=] { screen()->wheel(x, y, dx, dy); }); }
+static void key(JNIEnv *, jclass, jboolean down, jint code, jint letter, jint meta) {
+  int state = state_of(meta);
+  if (state & NTK_ALT && meta & 0x20 && letter > 127) state &= ~NTK_ALT;       // AltGr made that letter
+  int k = key_of(code, letter);
+  if (k) n_mobile_post([=] { screen()->key(down, k, letter, state); });
+}
 static void text(JNIEnv *e, jclass, jstring s) {
   std::string t = n_string(e, s);
-  n_android_post([=] { screen()->text(t.c_str()); });
+  n_mobile_post([=] { screen()->text(t.c_str()); });
 }
-static void edited(JNIEnv *, jclass, jint serial) { n_android_post([=] { screen()->edited(serial); }); }
-static void remove_text(JNIEnv *, jclass, jint before, jint after) { n_android_post([=] { screen()->remove(before, after); }); }
+static void edited(JNIEnv *, jclass, jint serial) { n_mobile_post([=] { screen()->edited(serial); }); }
+static void remove_text(JNIEnv *, jclass, jint before, jint after) { n_mobile_post([=] { screen()->remove(before, after); }); }
 
 // ------------------------------------------------------------------ finding each other
 

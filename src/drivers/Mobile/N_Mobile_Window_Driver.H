@@ -1,5 +1,5 @@
 //
-// Windows on Android: each has a canvas; the screen driver shows them all
+// Windows on Android and iOS: each has a canvas; the screen driver shows them all
 // in the app's one view.
 //
 // Copyright 2026 by the NovaToolkit authors.
@@ -8,14 +8,14 @@
 // the file "COPYING" which should have been included with this file.
 //
 
-#ifndef N_ANDROID_WINDOW_DRIVER_H
-#define N_ANDROID_WINDOW_DRIVER_H
+#ifndef N_MOBILE_WINDOW_DRIVER_H
+#define N_MOBILE_WINDOW_DRIVER_H
 
 #include "../../N_Window_Driver.H"
-#include "N_Android_Graphics_Driver.H"
+struct n_canvas;
 
-class N_Android_Window_Driver : public N_Window_Driver {
-  friend class N_Android_Screen_Driver;
+class N_Mobile_Window_Driver : public N_Window_Driver {
+  friend class N_Mobile_Screen_Driver;
   bool popup_;                                    // a menu, a tooltip: doesn't get the keyboard
   bool fills_;                                    // the work area
   bool laying_out_;
@@ -24,14 +24,14 @@ class N_Android_Window_Driver : public N_Window_Driver {
   int shadow_;
   const N_Image *shape_;
   static int top_z;
-  n_android_canvas *canvas() const;
+  n_canvas *canvas() const;
   void new_canvas();
   void place();                                   // where a top-level window goes
   bool wants_to_fill() const;
   void cut_shape();
 public:
-  N_Android_Window_Driver(N_Window *w);
-  static N_Android_Window_Driver *driver(const N_Window *w) { return (N_Android_Window_Driver *)N_Window_Driver::driver(w); }
+  N_Mobile_Window_Driver(N_Window *w);
+  static N_Mobile_Window_Driver *driver(const N_Window *w) { return (N_Mobile_Window_Driver *)N_Window_Driver::driver(w); }
   void smallest(int &w, int &h) const;            // what it needs of the screen; 0: nothing
   int z() const { return z_; }
   void to_top();

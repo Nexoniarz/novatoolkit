@@ -30,13 +30,13 @@ extern unsigned n_cmap[256];                      // n_color.cxx
 
 // ------------------------------------------------------------------ canvases
 
-n_android_canvas *n_android_canvas::create(int pw, int ph, float scale, bool opaque) {
+n_canvas *n_canvas::create(int pw, int ph, float scale, bool opaque) {
   N_Local l;
   if (pw < 1) pw = 1;
   if (ph < 1) ph = 1;
   jobject c = l.e->NewObject(n_java.canvas, n_java.canvas_new, pw, ph);
   if (!c) return 0;
-  n_android_canvas *v = new n_android_canvas;
+  n_canvas *v = new n_canvas;
   v->canvas = l.e->NewGlobalRef(c);
   v->bitmap = l.e->NewGlobalRef(l.e->GetObjectField(c, n_java.canvas_bitmap));
   v->pw = pw;
@@ -50,7 +50,7 @@ n_android_canvas *n_android_canvas::create(int pw, int ph, float scale, bool opa
   return v;
 }
 
-void n_android_canvas::destroy(n_android_canvas *v) {
+void n_canvas::destroy(n_canvas *v) {
   if (!v) return;
   ((N_Android_Graphics_Driver &)N_Graphics_Driver::default_driver()).forget(v);
   JNIEnv *e = n_jni();
@@ -59,14 +59,14 @@ void n_android_canvas::destroy(n_android_canvas *v) {
   delete v;
 }
 
-unsigned char *n_android_canvas::lock(int &stride) {
+unsigned char *n_canvas::lock(int &stride) {
   AndroidBitmapInfo i;
   void *p = 0;
   if (AndroidBitmap_getInfo(n_jni(), bitmap, &i) < 0 || AndroidBitmap_lockPixels(n_jni(), bitmap, &p) < 0) return 0;
   stride = (int)i.stride;
   return (unsigned char *)p;
 }
-void n_android_canvas::unlock() { AndroidBitmap_unlockPixels(n_jni(), bitmap); }
+void n_canvas::unlock() { AndroidBitmap_unlockPixels(n_jni(), bitmap); }
 
 // ------------------------------------------------------------------ the driver
 
@@ -74,7 +74,7 @@ N_Android_Graphics_Driver::N_Android_Graphics_Driver()
 : cv_(0), ox_(0), oy_(0), clip_done_(false), alpha_(1), smooth_(true), line_style_(0), line_width_(0),
   pen_done_(false), cap_(2), join_(0) {}
 
-void N_Android_Graphics_Driver::canvas(n_android_canvas *c) {
+void N_Android_Graphics_Driver::canvas(n_canvas *c) {
   cv_ = c;
   clips_.clear();
   origins_.clear();
@@ -600,7 +600,7 @@ void N_Android_Graphics_Driver::draw_image(const uchar *buf, int X, int Y, int W
 void N_Android_Graphics_Driver::draw_image_mono(const uchar *buf, int X, int Y, int W, int H, int D, int L) { draw_image(buf, X, Y, W, H, D, L); }
 
 void N_Android_Graphics_Driver::copy_offscreen(int x, int y, int w, int h, N_Offscreen off, int srcx, int srcy) {
-  n_android_canvas *from = (n_android_canvas *)off;
+  n_canvas *from = (n_canvas *)off;
   if (!from || !ready()) return;
   if (srcx < 0) { w += srcx; x -= srcx; srcx = 0; }
   if (srcy < 0) { h += srcy; y -= srcy; srcy = 0; }
