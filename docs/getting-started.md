@@ -27,6 +27,7 @@ packages for:
 | Windows | Visual Studio 2019+ or MinGW. Nothing else. |
 | macOS | Xcode command line tools. Nothing else. |
 | Android | See [android.md](android.md) |
+| iOS | See [ios.md](ios.md) |
 
 Then `./ntk build` works the same way, or with plain CMake:
 
