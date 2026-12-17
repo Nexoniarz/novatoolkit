@@ -270,6 +270,7 @@ if(IOS)
     drivers/Quartz/N_Quartz_Graphics_Driver_arci.cxx
     drivers/Quartz/N_Quartz_Graphics_Driver_line_style.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
+    drivers/Quartz/n_apple_keys.cxx
     drivers/Quartz/n_mona_sans.cxx
     drivers/UIKit/N_UIKit_Graphics_Driver.cxx
     N_Native_File_Chooser_NTK.cxx
@@ -454,6 +455,7 @@ elseif(APPLE)
     drivers/Quartz/N_Quartz_Graphics_Driver_line_style.cxx
     drivers/Quartz/N_Quartz_Copy_Surface_Driver.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
+    drivers/Quartz/n_apple_keys.cxx
     drivers/Quartz/n_mona_sans.cxx
     drivers/Cocoa/N_Cocoa_Window_Driver.cxx
     drivers/Cocoa/N_Cocoa_Screen_Driver.cxx

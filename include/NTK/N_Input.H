@@ -219,7 +219,7 @@
   */
 class NTK_EXPORT N_Input : public N_Input_ {
   friend class N_Screen_Driver;
-  friend class N_Cocoa_Screen_Driver; // Not ideal, but probably no other platform will use it
+  friend int n_apple_input_key(int key, unsigned mods, N_Input *input); // macOS and iOS
   int shift_position(int p);
   int shift_up_down_position(int p);
   void handle_mouse(int keepmark=0);

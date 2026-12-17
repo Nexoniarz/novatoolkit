@@ -2097,7 +2097,6 @@ INCLUDE_FILE_PATTERNS  =
 # This tag requires that the tag ENABLE_PREPROCESSING is set to YES.
 
 PREDEFINED             = NTK_DOXYGEN \
-                         NTK_ABI_VERSION=99999 \
                          NTK_HAVE_CAIRO \
                          HAVE_GL \
                          HAVE_GL_OVERLAY \

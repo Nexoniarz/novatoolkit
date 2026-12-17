@@ -53,6 +53,9 @@ public:
   void grab(N_Window *) NTK_OVERRIDE;
   void flush() NTK_OVERRIDE;
   int get_mouse(int &x, int &y) NTK_OVERRIDE;
+#ifdef NTK_USE_UIKIT
+  int input_widget_handle_key(int key, unsigned mods, unsigned shift, N_Input *input) NTK_OVERRIDE;
+#endif
   int event_key(int k) NTK_OVERRIDE { return get_key(k); }
   int get_key(int) NTK_OVERRIDE;
   int compose(int &del) NTK_OVERRIDE;

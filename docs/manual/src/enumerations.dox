@@ -15,25 +15,18 @@ this is often useful to know when programming.
 
 \section enumerations_versions Version Numbers
 
-The NTK version number is stored in a number of compile-time constants:
+NTK's versions are dates: year, month, and which release of that month it is, for
+instance 26.12.01. A repair of that release has a fourth part: 26.12.01.01.
 
-  - NTK_MAJOR_VERSION - The major release number, currently  1
-  - NTK_MINOR_VERSION - The minor release number, currently  4
-  - NTK_PATCH_VERSION - The patch release number, currently  1
-  - NTK_VERSION - \b [Deprecated] A combined floating-point version number for
-      the major, minor, and patch release numbers, currently 1.0400
-  - NTK_API_VERSION - A combined integer version number for the major, minor,
-      and patch release numbers, currently 10400 (use this instead of
-      NTK_VERSION, if possible)
-  - NTK_ABI_VERSION - A combined integer version number for the application
-      binary interface (ABI) major, minor, and patch release numbers,
-      currently 10400 (default)
+  - NTK_MAJOR_VERSION - The year
+  - NTK_MINOR_VERSION - The month
+  - NTK_RELEASE_VERSION - Which release of the month
+  - NTK_PATCH_VERSION - Which repair of the release, 0 for none
+  - NTK_API_VERSION - All of them in one integer, 26120100 for 26.12.01
+  - NTK_ABI_VERSION - The same without the patch part
+  - NTK_VERSION - \b [Deprecated] A floating-point number, 26.1201 for 26.12.01
 
-  \note The ABI version (NTK_ABI_VERSION) is usually constant throughout one
-        major/minor release version, for instance 10300 if NTK_API_VERSION is 10304.
-        Hence the ABI is constant if only the patch version is changed.
-        You can change this with configure or CMake though if you want the
-        latest enhancements (called "ABI features", see CHANGES).
+Ntk::version_string() has it as text.
 
 \section enumerations_events Events
 

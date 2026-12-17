@@ -9,6 +9,9 @@
 
 #include "../../n_field.h"
 #include "N_Mobile_Screen_Driver.H"
+#ifdef NTK_USE_UIKIT
+#  include "../Quartz/n_apple_keys.h"
+#endif
 #include "N_Mobile_Window_Driver.H"
 #include "n_canvas.h"
 #include "../Unix/N_Unix_System_Driver.H"
@@ -39,7 +42,15 @@ N_Mobile_Screen_Driver::N_Mobile_Screen_Driver()
   N_Mobile_Size none = { 800, 600, 0, 0, 0, 0, 0, 1 };
   size_ = none;
   num_screens = 1;
+#ifdef NTK_USE_UIKIT
+  n_apple_keys(this);
+#endif
 }
+#ifdef NTK_USE_UIKIT
+int N_Mobile_Screen_Driver::input_widget_handle_key(int key, unsigned mods, unsigned, N_Input *input) {
+  return n_apple_input_key(key, mods, input);
+}
+#endif
 N_Mobile_Screen_Driver *N_Mobile_Screen_Driver::driver() { return (N_Mobile_Screen_Driver *)Ntk::screen_driver(); }
 
 static void queue_cb(int, void *) { n_mobile_run_queue(); }

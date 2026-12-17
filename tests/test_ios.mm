@@ -22,6 +22,7 @@
 id n_ios_a11y_object(N_Widget *w, int item);      // n_uikit_a11y.mm
 NSArray *n_ios_a11y_all();
 void n_ios_a11y_test(bool on);
+void n_mobile_touch(int action, float x, float y, double seconds);       // n_mobile.cxx
 
 static std::string plain(NSString *t) { return t ? [t UTF8String] : ""; }
 
@@ -50,6 +51,9 @@ TEST(ios_keyboard_writes) {
   N_Multiline_Input more(10, 50, 220, 90);
   w.end();
   show(&w);
+  n_mobile_touch(0, 1, 1, 1);                     // before the first touch no keyboard comes
+  n_mobile_touch(3, 1, 1, 1.1);
+  Ntk::wait(0.1);
   in.take_focus();
   static bool typing;                             // a lambda can't have a __block one
   typing = false;
