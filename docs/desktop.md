@@ -97,7 +97,7 @@ files may hold your own settings.
 | Screen readers | [UI Automation](accessibility.md) |
 | Font | NTK Sans if the app brings it: put `NTKSans-Regular.ttf`, `NTKSans-Bold.ttf` and `OFL-NTKSans.txt` from `third_party/fonts/ntk-sans` beside the program or into `fonts\` there. It is Mona Sans, made fit for Windows' way to draw letters. Else the system font |
 
-All of it is tested in Wine only, not yet on a real Windows.
+The tests run in Wine and on a real Windows.
 
 ## macOS
 

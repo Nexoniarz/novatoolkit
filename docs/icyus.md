@@ -13,7 +13,7 @@ and reduced motion** come from the system, and change in a running app the
 moment you change them in the system settings. On Linux and BSD this is read
 through the freedesktop portal (GNOME, KDE and most others; also inside
 Flatpak). On Windows
-it reads the system's settings. macOS: not yet.
+and macOS it reads the system's settings.
 
 What the app chooses wins over the desktop:
 
@@ -185,7 +185,7 @@ Icyus uses **Mona Sans**. On Linux and BSD NTK loads it for your app only
 (nothing is installed on the system). It is looked for in, in order:
 `$NTK_ICYUS_FONT`, NTK's install folder (`share/ntk/fonts`), and the NTK
 source tree. On Windows apps bring it along as `NTKSans-Regular.ttf` and `NTKSans-Bold.ttf` ([how](desktop.md#windows));
-on macOS the system font is used for now.
+on macOS they bring `MonaSans.ttf`.
 
 ## Updating Icyus
 

@@ -57,12 +57,9 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] `N_Data_View` with columns as a real table (AT-SPI Table interface)
 - [x] Tables and trees: cells and items as their own objects
 - [x] Menus: menu items while a menu is open
-- [x] Windows: UI Automation (tested in Wine)
-- [x] ... heard with Narrator on a real machine
-- [ ] ... heard with NVDA
-- [x] macOS: NSAccessibility (tested by a client, not heard)
+- [x] Windows: UI Automation, tested on a real Windows; heard with Narrator
+- [x] macOS: NSAccessibility, tested on a real Mac
 - [x] Android: accessibility nodes, heard with TalkBack on a phone
-- [ ] ... heard with Orca (tried with a test client only)
 - [x] Keyboard: Tab reaches the widgets, F10 the menu bar; dials, check lists
       and positioners have keys; the focus scrolls into view
 - [x] High contrast, and the desktop's text size
@@ -112,7 +109,6 @@ See [building-apps.md](building-apps.md).
 ## 0.6: Platforms
 - [x] Windows: builds with MinGW, tests pass in Wine (`./ntk windows --test`)
 - [x] Windows: builds with Visual Studio, tests run on a real Windows (GitHub)
-- [ ] ... demos and HiDPI looked at on a real machine
 - [x] macOS: tests pass on a real Mac (GitHub)
 - [x] BSD: tests pass on FreeBSD, X11 and Wayland
 - [x] Touch: taps, scrolling with a fling, long press

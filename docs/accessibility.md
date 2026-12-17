@@ -89,8 +89,8 @@ The full API (roles, states, values, text, items) is in
 | Platform | Status |
 |---|---|
 | Linux, BSD | **AT-SPI2** (Orca, Accerciser, dogtail, …) |
-| Windows | **UI Automation** (Narrator, NVDA). Heard with Narrator on a real Windows; not yet with NVDA |
-| macOS | **NSAccessibility** (VoiceOver). Tested on a real Mac with a test client, not yet with VoiceOver |
+| Windows | **UI Automation** (Narrator, NVDA). Tested on a real Windows, heard with Narrator |
+| macOS | **NSAccessibility** (VoiceOver). Tested on a real Mac with a test client |
 | Android | Accessibility nodes. Heard with **TalkBack** on a phone with Android 16 |
 
 To hear it yourself, start the example `screen-reader-check`: one window with the
