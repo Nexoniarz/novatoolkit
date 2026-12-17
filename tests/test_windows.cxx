@@ -99,7 +99,39 @@ TEST(windows_see_through) {
     BitBlt(dc, 0, 0, 300, 200, from, at.x, at.y, SRCCOPY);
     ReleaseDC(0, from);
     GdiFlush();
-    if (!near_to(bits[20 * 300 + 20], 228, 128, 128)) say("background on the screen", bits[20 * 300 + 20]);
+    if (!near_to(bits[20 * 300 + 20], 228, 128, 128)) {
+      say("background on the screen", bits[20 * 300 + 20]);
+      // DIAGNOSTICS
+      auto look = [&](const char *what, DWORD how = SRCCOPY) {
+        double until = 0.5; while (until > 0) until = Ntk::wait(until) ? until - 0.05 : 0;
+        Sleep(400); Ntk::check();
+        HDC d = GetDC(0); BitBlt(dc, 0, 0, 300, 200, d, at.x, at.y, how); ReleaseDC(0, d); GdiFlush();
+        say(what, bits[20 * 300 + 20]);
+      };
+      HDC w = GetDC(n_xid(&win)); BitBlt(dc, 0, 0, 300, 200, w, 0, 0, SRCCOPY); ReleaseDC(n_xid(&win), w); GdiFlush();
+      say("alpha in the window", bits[20 * 300 + 20]);
+      RECT r1, r2; GetWindowRect(n_xid(&win), &r1); GetWindowRect(n_xid(&behind), &r2);
+      char t[200]; snprintf(t, sizeof(t), "win %ld %ld %ld %ld behind %ld %ld %ld %ld styles %lx %lx", r1.left, r1.top, r1.right, r1.bottom,
+        r2.left, r2.top, r2.right, r2.bottom, (long)GetWindowLongW(n_xid(&win), GWL_STYLE), (long)GetWindowLongW(n_xid(&win), GWL_EXSTYLE));
+      check_failed(__FILE__, __LINE__, t);
+      look("again");
+      look("captureblt", SRCCOPY | CAPTUREBLT);
+      HMODULE m = LoadLibraryA("dwmapi.dll");
+      HRESULT (WINAPI *extend)(HWND, const int *); *(void **)&extend = (void *)GetProcAddress(m, "DwmExtendFrameIntoClientArea");
+      HRESULT (WINAPI *on)(BOOL *); *(void **)&on = (void *)GetProcAddress(m, "DwmIsCompositionEnabled");
+      BOOL is = 0; on(&is); say("composition", is);
+      HRESULT (WINAPI *blur)(HWND, const void *); *(void **)&blur = (void *)GetProcAddress(m, "DwmEnableBlurBehindWindow");
+      struct { DWORD flags; BOOL enable; HRGN region; BOOL maximized; } bb = { 3, TRUE, CreateRectRgn(0, 0, -1, -1), FALSE };
+      say("blur answers", (DWORD)blur(n_xid(&win), &bb)); win.redraw(); look("blur again");
+      const int none[4] = { 0, 0, 0, 0 }, all[4] = { -1, -1, -1, -1 };
+      bb.flags = 1; say("without region", (DWORD)blur(n_xid(&win), &bb)); win.redraw(); look("without region");
+      say("extend answers", (DWORD)extend(n_xid(&win), all)); win.redraw(); look("frame everywhere");
+      extend(n_xid(&win), none);
+      SetWindowLongW(n_xid(&win), GWL_EXSTYLE, GetWindowLongW(n_xid(&win), GWL_EXSTYLE) | WS_EX_LAYERED);
+      SetLayeredWindowAttributes(n_xid(&win), 0, 255, LWA_ALPHA); win.redraw(); look("layered");
+      extend(n_xid(&win), all); win.redraw(); look("layered, frame everywhere");
+      win.hide(); look("behind alone");
+    }
     if (!near_to(bits[70 * 300 + 120], 0, 0, 200)) say("solid on the screen", bits[70 * 300 + 120]);
     if (!near_to(bits[70 * 300 + 220], 0, 200, 0)) say("child on the screen", bits[70 * 300 + 220]);
   }
