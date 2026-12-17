@@ -96,11 +96,7 @@ N_GDI_Graphics_Driver::N_GDI_Graphics_Driver() {
   long_point = NULL;
   depth = -1;
   origins = NULL;
-#if NTK_ABI_VERSION >= 10403     // Issue #1214
   // empty
-#else
-  is_solid_ = true;
-#endif
   style_ = NTK_SOLID;
 }
 

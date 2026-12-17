@@ -1,7 +1,22 @@
 # Changelog
 
-## 0.2: Modern look
+Versions are dates: year, month, and which release of that month. A fourth part
+means that it only repairs that release: 26.12.01.01.
 
+## 26.12.01
+
+NTK's first version. It has all of the [roadmap](docs/roadmap.md) up to *Later*.
+
+- **iOS:** a new backend for iPhones and iPads: touch, the system's keyboard with
+  suggestions, dark mode, VoiceOver, files, clipboard, notifications. The same
+  code as on the desktop; `ntk_ios_app()` in CMake makes the app. See
+  [docs/ios.md](docs/ios.md).
+- **Versions are dates.** `Ntk::version_string()` is new. `NTK_API_VERSION` is
+  26120100 for 26.12.01, `NTK_RELEASE_VERSION` is new, and the CMake option
+  `NTK_ABI_VERSION` is gone: what it switched on is always on.
+- **Fixed:** on Wayland, a window that closed while an input method was writing in
+  it could crash the app.
+- **Fixed:** `ntk-config --ldstaticflags` forgot `-lXext`.
 - **Header bar:** `N_Header_Bar` is a title bar with the app's own controls.
   The desktop moves, resizes and maximizes the window as usual, on X11,
   Wayland and Windows. `N_Window::user_move()` and `user_resize()` do it for
@@ -152,7 +167,7 @@
 - New example: `icyus-widgets`.
 - Verified on X11 and Wayland.
 
-## 0.1: Foundation (unreleased)
+### The beginning
 
 **NTK is created as a hard fork of FLTK 1.4.5.**
 

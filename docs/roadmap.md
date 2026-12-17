@@ -1,8 +1,9 @@
 # Roadmap
 
-Each milestone ends in a working NTK. Nothing is left half-built between them.
+All of this is in **26.12.01**, NTK's first version; the list under
+[Later](#later) isn't. How versions are named: [decisions](decisions.md#versions-are-dates).
 
-## 0.1: Foundation ✅
+## Foundation ✅
 - [x] Hard fork of FLTK 1.4.5, every name changed to NTK
 - [x] New source layout
 - [x] CMake-only build, Nix dev shell, `./ntk` command
@@ -10,7 +11,7 @@ Each milestone ends in a working NTK. Nothing is left half-built between them.
 - [x] First NTK fix: Wayland crash with weston-style compositors
 - [x] Documentation
 
-## 0.2: Modern look (Icyus) ✅
+## Modern look (Icyus) ✅
 NTK's look is [Icyus](https://github.com/Nexoniarz/Icyus), our design system.
 See [icyus.md](icyus.md).
 - [x] New default scheme **"icyus"**: flat surfaces with a thin rim, pill
@@ -48,7 +49,7 @@ See [icyus.md](icyus.md).
 - [x] Looked at in scale 1.5 (X11) and 2 (Wayland)
 - [x] Wayland's fractional-scale protocol: sharp at 1.25 and the like
 
-## 0.3: Accessibility ✅
+## Accessibility ✅
 NTK apps should be usable with a screen reader, keyboard only, and high contrast.
 - [x] Accessibility model in the core: every widget reports a role, name,
       value, state, text and actions (`N_Accessible`)
@@ -65,7 +66,7 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] High contrast, and the desktop's text size
 - [x] Accessibility checklist for new widgets (docs/accessibility.md)
 
-## 0.4: Modern widgets ✅
+## Modern widgets ✅
 - [x] `N_Switch`, `N_Toast`, `N_Nav` (sidebar), `N_Search_Input`
 - [x] `N_Card`, `N_Chip`, `N_Badge`, `N_Avatar`
 - [x] Indeterminate progress
@@ -101,13 +102,13 @@ See [building-apps.md](building-apps.md).
 - [x] Rich text: wrapped text in table cells
 - [x] Rich text: scrolling by pixels
 
-## 0.5: Desktop integration ✅
+## Desktop integration ✅
 - [x] xdg-desktop-portal: file chooser, color scheme, accent color, contrast, reduced motion
 - [x] Theme bridge: `ntk-theme` writes NTK's colours for GTK and Qt apps
 - [x] Input methods on X11 (tried with Fcitx) and Wayland (tested in sway):
       Chinese, Japanese, Korean, emoji
 
-## 0.6: Platforms
+## Platforms ✅
 - [x] Windows: builds with MinGW, tests pass in Wine (`./ntk windows --test`)
 - [x] Windows: builds with Visual Studio, tests run on a real Windows (GitHub)
 - [x] macOS: tests pass on a real Mac (GitHub)
@@ -116,7 +117,8 @@ See [building-apps.md](building-apps.md).
 - [x] Android: new backend, `./ntk android` (tests pass in the emulator)
 - [x] ... on a real phone (Galaxy S22, Android 16: all tests pass)
 - [x] ... OpenGL ES 3, with widgets on top
-- [ ] iOS: new backend, long-term
+- [x] iOS: new backend, tests pass in the iPhone simulator (GitHub)
+- [x] Versions are dates: 26.12.01
 
 ## Later
 - More C++ modernization of the API where it helps (std::string, RAII),

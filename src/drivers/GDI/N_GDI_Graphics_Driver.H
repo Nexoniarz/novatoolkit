@@ -60,11 +60,7 @@ protected:
   uchar *mask_bitmap_;
   uchar **mask_bitmap() NTK_OVERRIDE {return &mask_bitmap_;}
   POINT *long_point;
-#if NTK_ABI_VERSION >= 10403     // Issue #1214
   // empty
-#else
-  bool is_solid_;
-#endif
   int style_;
 public:
   N_GDI_Graphics_Driver();

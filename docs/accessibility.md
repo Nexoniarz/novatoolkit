@@ -92,6 +92,7 @@ The full API (roles, states, values, text, items) is in
 | Windows | **UI Automation** (Narrator, NVDA). Tested on a real Windows, heard with Narrator |
 | macOS | **NSAccessibility** (VoiceOver). Tested on a real Mac with a test client |
 | Android | Accessibility nodes. Heard with **TalkBack** on a phone with Android 16 |
+| iOS | **UIAccessibility** (VoiceOver). Tested in the simulator with a test client |
 
 To hear it yourself, start the example `screen-reader-check`: one window with the
 usual widgets, and a box that says what the screen reader should read. It runs

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs NTK's tests in an iPhone simulator, and photographs an example there.
 # On a Mac with Xcode: scripts/test-ios.sh BUILD [EXAMPLE]
-build=$1 example=${2:-icyus-gallery}
+build=$1 example=${2:-app-library}
 mkdir -p photographs
 phone=$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F]{8}-[0-9A-F-]{27}')
 [ -n "$phone" ] || { echo "no iPhone simulator"; exit 1; }

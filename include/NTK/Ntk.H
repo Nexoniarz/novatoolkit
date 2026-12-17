@@ -346,6 +346,7 @@ public:
   // API version number
   static double version();
   static int api_version();
+  static const char *version_string();
 
   // ABI version number
   static int abi_version();
@@ -361,8 +362,8 @@ public:
     0 (false) otherwise.
 
     Argument \p val can be used to query a particular library ABI version.
-    Use for instance 10303 to query if the runtime library is compatible
-    with NTK ABI version 1.3.3. This is rarely useful.
+    Use for instance 26120100 to query if the runtime library is compatible
+    with NTK 26.12.01. This is rarely useful.
 
     The default \p val argument is NTK_ABI_VERSION, which checks the version
     defined at configure time (i.e. in the header files at program

@@ -9,7 +9,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>org.ntk.fluid</string>
 	<key>CFBundleVersion</key>
-	<string>1.4.5</string>
+	<string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>NSHumanReadableCopyright</key>
@@ -25,9 +25,9 @@
 	<key>CFBundleIconFile</key>
 	<string>fluid.icns</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.4.5</string>
+	<string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}</string>
 	<key>CFBundleGetInfoString</key>
-	<string>1.4.5, Copyright 1998-2026 by Bill Spitzak and others</string>
+	<string>${MACOSX_BUNDLE_SHORT_VERSION_STRING}, Copyright 1998-2026 by Bill Spitzak and others</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

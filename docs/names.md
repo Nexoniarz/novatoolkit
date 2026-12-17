@@ -40,5 +40,5 @@ The exact rules NTK itself was converted with are in `scripts/import-fltk.py`
 (`CONTENT_RULES`). FLUID opens `.fl` design files with either `FL_` or `NTK_`
 names.
 
-From 0.1 on, NTK and FLTK develop separately: new NTK features have no
+Since the fork, NTK and FLTK develop separately: new NTK features have no
 FLTK equivalent, and FLTK changes are not merged automatically.

@@ -32,7 +32,8 @@ Every bug that is fixed gets a test that failed before.
 
 GitHub runs them on every push to `main` (`.github/workflows/tests.yml`): Linux, and
 Windows in Wine. Started by hand (Actions, Tests, Run workflow), it also builds and
-tests on a real Windows, on macOS and on FreeBSD; `systems` says which. A Mac
+tests on a real Windows, on macOS, in an iPhone simulator and on FreeBSD; `systems`
+says which. A Mac
 costs ten times the minutes of Linux:
 
 ```sh

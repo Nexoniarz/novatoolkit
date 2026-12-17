@@ -2231,7 +2231,7 @@ int main(int argc,char **argv) {
     return 1;
   }
   if (show_version) {
-    printf("fluid v%d.%d.%d\n", NTK_MAJOR_VERSION, NTK_MINOR_VERSION, NTK_PATCH_VERSION);
+    printf("fluid %s\n", Ntk::version_string());
     ::exit(0);
   }
 

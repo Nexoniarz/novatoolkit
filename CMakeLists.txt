@@ -36,7 +36,25 @@ cmake_minimum_required(VERSION 3.15.0 FATAL_ERROR)
 # define the NTK project and version
 #######################################################################
 
-project(NTK VERSION 1.4.5)
+# YY.MM.VV, and .PP only if it isn't 0. It is written in Enumerations.H only.
+set(_version)
+foreach(_part MAJOR MINOR RELEASE PATCH)
+  file(STRINGS include/NTK/Enumerations.H _line REGEX "^#define NTK_${_part}_VERSION +[0-9]+")
+  string(REGEX REPLACE "^.* ([0-9]+).*$" "\\1" _number "${_line}")
+  if(_number LESS 10)
+    set(_number "0${_number}")
+  endif()
+  if(NOT (_part STREQUAL "PATCH" AND _number EQUAL 0))
+    list(APPEND _version ${_number})
+  endif()
+endforeach()
+string(REPLACE ";" "." _version "${_version}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS include/NTK/Enumerations.H)
+
+if(POLICY CMP0096)                               # keep the zeros: 26.12.01
+  cmake_policy(SET CMP0096 NEW)
+endif()
+project(NTK VERSION ${_version})
 
 #######################################################################
 # include macro and function definitions for general usage

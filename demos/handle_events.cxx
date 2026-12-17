@@ -45,11 +45,7 @@ public:
     ex = Ntk::event_x();
     ey = Ntk::event_y();
     int screen_num = N_Window::screen_num();
-#if defined(NTK_API_VERSION) && NTK_API_VERSION >= 10400
     int scale = int(Ntk::screen_scale(screen_num) * 100. + 0.5);
-#else
-    int scale = 100;
-#endif
     eventname = n_eventnames[ev];
     fprintf(stderr,
             "[%3d, win(%d,%d,%d,%d), screen %d, scale %3d%%] %-18.18s at (%4d, %4d)",

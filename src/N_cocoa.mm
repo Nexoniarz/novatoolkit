@@ -4265,8 +4265,7 @@ static PrintWithTitlebarItem *print_with_titlebar_item = NULL;
     NSDictionary *options;
     options = [NSDictionary dictionaryWithObjectsAndKeys:
                [[[NSAttributedString alloc]
-                initWithString:[NSString stringWithFormat:@" GUI with NTK %d.%d",
-                NTK_MAJOR_VERSION, NTK_MINOR_VERSION ]] autorelease], @"Credits",
+                initWithString:[NSString stringWithFormat:@" GUI with NTK %s", Ntk::version_string()]] autorelease], @"Credits",
                              nil];
     [NSApp orderFrontStandardAboutPanelWithOptions:options];
 }

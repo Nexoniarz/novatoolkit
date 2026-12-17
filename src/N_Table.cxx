@@ -1273,11 +1273,7 @@ int N_Table::is_selected(int r, int c) {
   \param[in] row_bot   Returns the bottom row of selection area
   \param[in] col_right Returns the right column of selection area
 */
-#if NTK_ABI_VERSION >= 10405 // Issue #1305
 void N_Table::get_selection(int& row_top, int& col_left, int& row_bot, int& col_right) const {
-#else
-void N_Table::get_selection(int& row_top, int& col_left, int& row_bot, int& col_right) {
-#endif
   if (select_col > current_col) {
     col_left  = current_col;
     col_right = select_col;

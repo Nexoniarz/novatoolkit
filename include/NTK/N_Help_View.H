@@ -225,11 +225,7 @@ class NTK_EXPORT N_Help_View : public N_Group {        // Help viewer widget
                 atargets_;              ///< Allocated targets
   N_Help_Target *targets_;             ///< Targets
 
-#if NTK_ABI_VERSION >= 10401
   char          directory_[2 * NTK_PATH_MAX + 15]; ///< Directory for current file
-#else
-  char          directory_[NTK_PATH_MAX]; ///< Directory for current file
-#endif
 
   char          filename_[NTK_PATH_MAX]; ///< Current filename
   int           topline_,               ///< Top line in document

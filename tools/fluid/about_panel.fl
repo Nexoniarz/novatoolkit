@@ -49,7 +49,7 @@ Interface Designer
 Version x.x.x}
       xywh {135 10 205 75} color 12 selection_color 47 labelfont 1 labelsize 18 align 21
       code0 {char about[80]; // uses less than 60}
-      code1 {snprintf(about,sizeof(about),"NTK User\\nInterface Designer\\nVersion %d.%d.%d",NTK_MAJOR_VERSION,NTK_MINOR_VERSION,NTK_PATCH_VERSION);}
+      code1 {snprintf(about,sizeof(about),"NTK User\\nInterface Designer\\nVersion %s",Ntk::version_string());}
       code2 {o->copy_label(about);}
     }
     N_Box {} {

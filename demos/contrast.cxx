@@ -477,8 +477,8 @@ int main(int argc, char **argv) {
   term->textfgcolor(NTK_BLACK);
   term->textsize(13);
 
-  term->printf("NTK %d.%d.%d n_contrast() test program with different contrast algorithms, version %s\n",
-               NTK_MAJOR_VERSION, NTK_MINOR_VERSION, NTK_PATCH_VERSION, version);
+  term->printf("NTK %s n_contrast() test program with different contrast algorithms, version %s\n",
+               Ntk::version_string(), version);
   term->printf(" - Select a foreground (text) color with the gray or red/green/blue sliders (displayed inside each field).\n");
   term->printf(" - Select an arbitrary background color for field #255 with the color chooser.\n");
   term->printf(" - Select a colored field (by clicking on it) to display its attributes.\n");

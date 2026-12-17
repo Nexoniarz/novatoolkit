@@ -58,11 +58,7 @@ void N_GDI_Graphics_Driver::line_style_unscaled(int style, int width, char* dash
   DeleteObject(oldpen);
   DeleteObject(n_current_xmap->pen);
   n_current_xmap->pen = newpen;
-#if NTK_ABI_VERSION >= 10403     // Issue #1214
   // empty
-#else
-  is_solid_ = ((style & 0xff) == NTK_SOLID && (!dashes || !*dashes));
-#endif
   style_ = style;
 }
 

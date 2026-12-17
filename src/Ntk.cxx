@@ -31,6 +31,7 @@
 #include <NTK/n_draw.H>
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include "flstring.h"
 #include "n_icyus.h"
@@ -123,6 +124,19 @@ N_System_Driver *Ntk::system_driver()
 */
 double Ntk::version() {
   return NTK_VERSION;
+}
+
+/**
+  NTK's version as people write it: "26.12.01", or "26.12.01.01" if it is a patch
+  of that one. It is the library's, which may be newer than the headers were.
+*/
+const char *Ntk::version_string() {
+  static char s[16];
+  if (!*s) {
+    int n = snprintf(s, sizeof(s), "%02d.%02d.%02d", NTK_MAJOR_VERSION, NTK_MINOR_VERSION, NTK_RELEASE_VERSION);
+    if (NTK_PATCH_VERSION) snprintf(s + n, sizeof(s) - n, ".%02d", NTK_PATCH_VERSION);
+  }
+  return s;
 }
 
 /**

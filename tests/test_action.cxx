@@ -140,3 +140,12 @@ TEST(palette_finds_and_runs) {
   CHECK(!N_Command_Palette::window());
   CHECK_EQ(n, 1);
 }
+
+TEST(version_is_a_date) {
+  CHECK_EQ(Ntk::api_version(), NTK_API_VERSION);
+  CHECK(Ntk::abi_check());
+  char s[16];
+  snprintf(s, sizeof(s), "%02d.%02d.%02d", NTK_MAJOR_VERSION, NTK_MINOR_VERSION, NTK_RELEASE_VERSION);
+  CHECK_EQ(std::string(Ntk::version_string()).substr(0, 8), s);
+  CHECK_EQ(strlen(Ntk::version_string()), NTK_PATCH_VERSION ? 11u : 8u);       // the patch part only if there is one
+}

@@ -21,165 +21,63 @@
 #ifndef N_Enumerations_H
 #define N_Enumerations_H
 
-/*
- ******************************************************************************
- * NTK_ABI_VERSION is defined by configure or CMake since NTK 1.3.4.
- * It is written to NTK/n_config.h and #included here.
- ******************************************************************************
- * For more informations on NTK_ABI_VERSION see README.abi-version.txt.
- ******************************************************************************
- */
-
 #include <NTK/n_config.h>
 
 #  include "N_Export.H"
 #  include "n_types.h"
 #  include <NTK/platform_types.h> // for NTK_COMMAND and NTK_CONTROL
 
-// Keep the following comment in sync with the values below for searching
-// Current NTK version: 1.4.5
-
 /** \name Version Numbers
 
-    NTK defines some constants to help the programmer to
-    find out, for which NTK version a program is compiled.
+    NTK's versions are dates: year, month, and which release of that month it
+    is, with two digits each. The first one of December 2026 is 26.12.01. Only a
+    version that just repairs another one has a fourth part: 26.12.01.01.
 
-    The following constants are defined:
+    These constants say for which version a program is compiled. They are the
+    only place where it is written: CMake reads them here.
  */
 /**@{*/
 
+/** The year, without the century. */
+#define NTK_MAJOR_VERSION        26
+
+/** The month. */
+#define NTK_MINOR_VERSION        12
+
+/** Which release of that month, from 1. */
+#define NTK_RELEASE_VERSION      1
+
+/** Which repair of that release, or 0 for the release itself. Programs needn't
+    be compiled again for it. */
+#define NTK_PATCH_VERSION        0
+
 /**
-   The major release version of this NTK library.
-   \see NTK_VERSION
+    The version as an \em int, with two digits for each part: 26.12.01 is
+    26120100 and 26.12.01.01 is 26120101. A later version is always a larger
+    number.
+
+    \see Ntk::api_version(), Ntk::version_string()
  */
-#define NTK_MAJOR_VERSION        1
+#define NTK_API_VERSION (NTK_MAJOR_VERSION*1000000 + NTK_MINOR_VERSION*10000 + NTK_RELEASE_VERSION*100 + NTK_PATCH_VERSION)
 
 /**
-   The minor release version for this library.
+    The version without its patch part, as an \em int: 26120100 for 26.12.01 and
+    for 26.12.01.01. Programs and a shared library fit if theirs is the same.
 
-   NTK remains mostly source-code compatible between minor version changes.
+    \see Ntk::abi_version(), Ntk::abi_check()
  */
-#define NTK_MINOR_VERSION        4
+#define NTK_ABI_VERSION (NTK_API_VERSION - NTK_PATCH_VERSION)
 
 /**
-   The patch version for this library.
+    The version as a \em double, without its patch part: 26.1201 for 26.12.01.
 
-   NTK remains binary compatible between patches.
+    \deprecated It is here for programs written for FLTK. Use NTK_API_VERSION.
 
-   Version: 1.4.5 (see NTK_PATCH_VERSION below!)
- */
-#define NTK_PATCH_VERSION        5
-
-/**
-    The NTK version number as a \em double.
-
-    NTK_VERSION is a \em double that describes the major, minor, and patch
-    version numbers.
-
-    Version 1.2.3 is actually stored as 1.0203 to allow for more than 9
-    minor and patch releases.
-
-    \deprecated This \p double version number is retained for compatibility
-    with existing program code. New code should use \em int NTK_API_VERSION
-    instead. NTK_VERSION is deprecated because comparisons of floating point
-    values may fail due to rounding errors. However, there are currently no
-    plans to remove this deprecated constant.
-
-    NTK_VERSION is equivalent to <em>(double)NTK_API_VERSION / 10000</em>.
-
-    \see Ntk::version() (deprecated as well)
-    \see NTK_API_VERSION
-    \see Ntk::api_version()
+    \see Ntk::version()
  */
 #define NTK_VERSION      ( (double)NTK_MAJOR_VERSION + \
                           (double)NTK_MINOR_VERSION * 0.01 + \
-                          (double)NTK_PATCH_VERSION * 0.0001 )
-
-/**
-    The NTK API version number as an \em int.
-
-    NTK_API_VERSION is an \em int that describes the major, minor, and patch
-    version numbers.
-
-    Version 1.2.3 is actually stored as 10203 to allow for more than 9
-    minor and patch releases.
-
-    The NTK_MAJOR_VERSION, NTK_MINOR_VERSION, and NTK_PATCH_VERSION constants
-    give the integral values for the major, minor, and patch releases
-    respectively.
-
-    \note NTK_API_VERSION is intended to replace the deprecated
-    \em double NTK_VERSION.
-
-    \see Ntk::api_version()
- */
-#define NTK_API_VERSION (NTK_MAJOR_VERSION*10000 + NTK_MINOR_VERSION*100 + NTK_PATCH_VERSION)
-
-/**
-    The NTK ABI (Application Binary Interface) version number as an \em int.
-
-    NTK_ABI_VERSION is an \em int that describes the major, minor, and patch
-    ABI version numbers in the same format as NTK_API_VERSION.
-
-    The ABI version number \p NTK_ABI_VERSION is usually the same as the
-    API version \p NTK_API_VERSION with the last two digits set to '00'.
-
-    NTK retains the ABI (Application Binary Interface) during patch
-    releases of the same major and minor versions. Examples:
-
-    \verbatim
-      NTK Version  NTK_API_VERSION  NTK_ABI_VERSION  NTK_VERSION (deprecated)
-        1.3.0          10300           10300           1.0300
-        1.3.4          10304           10300           1.0304
-    \endverbatim
-
-    Version 1.2.3 is actually stored as 10203 to allow for more than 9
-    minor and patch releases.
-
-    The NTK_MAJOR_VERSION, NTK_MINOR_VERSION, and NTK_PATCH_VERSION constants
-    give the integral values for the major, minor, and patch releases
-    respectively.
-
-    To enable new ABI-breaking features in patch releases you can configure
-    NTK to use a higher NTK_ABI_VERSION.
-
-    \see README.abi-version.txt
- */
-#ifndef NTK_ABI_VERSION
-#define NTK_ABI_VERSION (NTK_MAJOR_VERSION*10000 + NTK_MINOR_VERSION*100)
-#endif
-
-/*
-  Check if NTK_ABI_VERSION is out of allowed range; redefine if necessary.
-
-  This is done to prevent users from defining an illegal ABI version.
-
-  Rule: NTK_MAJOR_VERSION * 10000 + NTK_MINOR_VERSION * 100
-          <= NTK_ABI_VERSION <= NTK_API_VERSION + 1.
-
-  Since NTK 1.4.2+ (Git commits after release 1.4.2) NTK_ABI_VERSION is
-  allowed to be one higher than NTK_API_VERSION so ABI changes in Git
-  targeted at the *next* release (e.g. 1.4.3) can be used.
-
-  Example: Commits after release NTK 1.4.2 (before release 1.4.3):
-
-    10400 <= NTK_ABI_VERSION <= 10403
-
-  Note: configure + CMake can be used to define NTK_ABI_VERSION, but they
-  do not check validity. This is done here.
-*/
-
-#if NTK_ABI_VERSION < NTK_MAJOR_VERSION*10000 + NTK_MINOR_VERSION*100
-
-# undef NTK_ABI_VERSION
-# define NTK_ABI_VERSION (NTK_MAJOR_VERSION*10000 + NTK_MINOR_VERSION*100)
-
-#elif NTK_ABI_VERSION > NTK_API_VERSION + 1
-
-# undef NTK_ABI_VERSION
-# define NTK_ABI_VERSION NTK_API_VERSION + 1
-
-#endif
+                          (double)NTK_RELEASE_VERSION * 0.0001 )
 
 /**@}*/  // group: Version Numbers
 

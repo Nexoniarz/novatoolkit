@@ -73,13 +73,6 @@ set(NTK_ARCHFLAGS ""
 add_definitions(${NTK_ARCHFLAGS})
 
 #######################################################################
-set(NTK_ABI_VERSION ""
-  CACHE STRING
-  "NTK ABI Version NTK_ABI_VERSION: 1xxyy for 1.x.y (xx,yy with leading zero)"
-)
-set(NTK_ABI_VERSION ${NTK_ABI_VERSION})
-
-#######################################################################
 #  Select MSVC (Visual Studio) Runtime: DLL (/MDx) or static (/MTx)
 #  where x = 'd' for Debug builds, empty ('') for non-Debug builds.
 #  Note: this might be handled better by the 'MSVC_RUNTIME_LIBRARY'

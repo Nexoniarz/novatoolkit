@@ -57,11 +57,7 @@ typedef struct _PangoFontDescription PangoFontDescription;
 // See issue #1139: "NTK_REGION_STACK_SIZE could be increased"
 // and issue #1140: "Fix static array allocation".
 
-#if NTK_ABI_VERSION >= 10401
 # define NTK_REGION_STACK_SIZE 64
-#else
-# define NTK_REGION_STACK_SIZE 10
-#endif
 
 #define NTK_MATRIX_STACK_SIZE 32
 
@@ -435,9 +431,7 @@ public:
   inline int floor(int x) { return N_Scalable_Graphics_Driver::floor(x, scale()); }
 protected:
   int line_width_;
-#if NTK_ABI_VERSION >= 10403     // Issue #1214
   bool is_solid_;
-#endif
   virtual N_Region scale_clip(float f);
   void unscale_clip(N_Region r);
   void point(int x, int y) NTK_OVERRIDE;

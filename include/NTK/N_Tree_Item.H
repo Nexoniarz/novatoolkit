@@ -93,13 +93,8 @@ protected:
   void _Init(const N_Tree_Prefs &prefs, N_Tree *tree);
   void show_widgets();
   void hide_widgets();
-#if NTK_ABI_VERSION >= 10403
   virtual void draw_vertical_connector(int x, int y1, int y2, const N_Tree_Prefs &prefs);
   virtual void draw_horizontal_connector(int x1, int x2, int y, const N_Tree_Prefs &prefs);
-#else
-  void draw_vertical_connector(int x, int y1, int y2, const N_Tree_Prefs &prefs);
-  void draw_horizontal_connector(int x1, int x2, int y, const N_Tree_Prefs &prefs);
-#endif
   void recalc_tree();
   int calc_item_height(const N_Tree_Prefs &prefs) const;
   N_Color drawfgcolor() const;

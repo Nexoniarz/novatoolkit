@@ -177,7 +177,7 @@ N_Double_Window* make_about_panel() {
       o->labelsize(18);
       o->align(N_Align(NTK_ALIGN_TOP_LEFT|NTK_ALIGN_INSIDE));
       char about[80]; // uses less than 60
-      snprintf(about,sizeof(about),"NTK User\nInterface Designer\nVersion %d.%d.%d",NTK_MAJOR_VERSION,NTK_MINOR_VERSION,NTK_PATCH_VERSION);
+      snprintf(about,sizeof(about),"NTK User\nInterface Designer\nVersion %s",Ntk::version_string());
       o->copy_label(about);
     } // N_Box* o
     { // Label edited dynamically:

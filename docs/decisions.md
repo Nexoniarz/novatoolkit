@@ -54,7 +54,7 @@ own code, and generated files all go to `build/`.
 
 *2026-12-15*
 
-They are milestones 0.2 and 0.3 of the [roadmap](roadmap.md), before new
+They come first on the [roadmap](roadmap.md), before new
 widgets: a toolkit that looks dated or can't be used with a screen reader
 is not finished.
 
@@ -154,3 +154,24 @@ motion and type. NTK apps and Icyus web pages then look like one family.
   rules, and NTK gets the difference. Suggestions and autocorrect then work in
   every field.
 - **No Gradle.** A script calls the SDK's tools; an app needs nothing else.
+
+## iOS: Android's windows, macOS's drawing
+
+- **Shared with Android:** one view with NTK's windows in it, `main()` in its own
+  thread, a keyboard that edits a copy of the text. That code is in
+  `src/drivers/Mobile/`.
+- **Shared with macOS:** drawing with Quartz and Core Text, and the keys that
+  edit text.
+- **The program's entry is NTK's.** UIKit wants the first thread for itself, so
+  the linker starts `n_ios_start()`, which calls the app's `main()` in another
+  one. Apps stay the same on every system.
+- **No OpenGL.** Apple wants it gone, and Metal would be another API.
+
+## Versions are dates
+
+`YY.MM.VV`: year, month, and which release of that month, e.g. 26.12.01. One that
+only repairs it gets a fourth part, 26.12.01.01; nobody sees that part otherwise.
+
+- A date says how old a version is. "0.3" or "2.1" says nothing about that.
+- The number is in `include/NTK/Enumerations.H` only; CMake reads it there.
+- Shared libraries of the same `YY.MM.VV` fit each other.
