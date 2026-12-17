@@ -21,7 +21,7 @@ $h = $p.MainWindowHandle
 [U]::SetWindowPos($h, [IntPtr](-1), 40, 20, 0, 0, 1) | Out-Null
 [U]::SetForegroundWindow($h) | Out-Null
 Start-Sleep 1
-$o = 0, 0; [U]::ClientToScreen($h, $o) | Out-Null
+[int[]]$o = 0, 0; [U]::ClientToScreen($h, $o) | Out-Null
 function Take($name, $n = 1) {
   $all = @()
   for ($i = 0; $i -lt $n; $i++) {

@@ -1034,7 +1034,9 @@ void n_a11y_bridge_forget(N_Widget *w) {
 void n_a11y_bridge_changed(N_Widget *w) {
   if (!w || !n_a11y_bridge_active()) return;
   Provider *p = provider(w);
-  if (N_Accessible::role(w) == N_ROLE_NOTIFICATION) {        // a toast: said at once
+  if (N_Accessible::role(w) == N_ROLE_NOTIFICATION) {        // a toast: said at once, by the window it is in
+    p->Release();
+    p = provider(w->top_window());
     if (uia.Notify) {
       BSTR text = SysAllocString(wide(N_Accessible::name(w) ? N_Accessible::name(w) : "").c_str()), id = SysAllocString(L"NTK.toast");
       uia.Notify(p, 4 /* other */, 1 /* important, the most recent */, text, id);
