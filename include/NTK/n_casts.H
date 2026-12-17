@@ -22,7 +22,7 @@
 
 inline char n_char(void *v)             { return (char)(n_intptr_t)v; }
 inline int  n_int(void *v)              { return (int)(n_intptr_t)v; }
-inline long n_long(void *v)             { return (long)(n_intptr_t)v; }
+inline long n_to_long(void *v)             { return (long)(n_intptr_t)v; }
 
 inline unsigned char n_uchar(void *v)   { return (unsigned char)(n_uintptr_t)v; }
 inline unsigned int  n_uint(void *v)    { return (unsigned int)(n_uintptr_t)v; }

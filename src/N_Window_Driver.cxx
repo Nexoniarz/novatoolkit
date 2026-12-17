@@ -186,6 +186,18 @@ void N_Window_Driver::redraw_overlay() {
   Ntk::damage(NTK_DAMAGE_CHILD);
 }
 
+extern void (*n_glass_prepare)(N_Window *); // in Ntk.cxx
+extern void (*n_toast_prepare)(N_Window *);
+
+// Systems also draw a window outside Ntk::flush(), when it is resized or
+// uncovered. Without this, glass would blur its own last picture then.
+void N_Window_Driver::prepare_flush()
+{
+  if (!pWindow->damage()) return;
+  if (n_glass_prepare) n_glass_prepare(pWindow);
+  if (n_toast_prepare) n_toast_prepare(pWindow);
+}
+
 void N_Window_Driver::flush()
 {
   pWindow->flush();

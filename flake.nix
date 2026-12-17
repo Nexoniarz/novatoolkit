@@ -16,8 +16,11 @@
           # libdecor, cairo, pango, fontconfig, OpenGL, image libraries, ...
           inputsFrom = [ pkgs.fltk_1_4 ];
           # dbus: following the desktop (dark mode, accent) through the portal
-          # xvfb-run, weston: displays without a screen, for ./ntk test
-          packages = with pkgs; [ cmake ninja ccache pkg-config python3 git gdb dbus xvfb-run weston ];
+          # xvfb-run, weston, sway: displays without a screen, for ./ntk test
+          # (this sway treats a warning about a newer libinput as an error)
+          packages = let sway = pkgs.sway-unwrapped.overrideAttrs (old: {
+            mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwerror=false" ];
+          }); in with pkgs; [ cmake ninja ccache pkg-config python3 git gdb dbus xvfb-run weston ] ++ [ sway ];
 
           shellHook = ''
             export CCACHE_BASEDIR="$PWD"

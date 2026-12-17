@@ -390,7 +390,7 @@ public:
     *out = SysAllocString(text_of(w).c_str());
     return S_OK;
   }
-  HRESULT STDMETHODCALLTYPE get_IsReadOnly(WINBOOL *out) override {       // IRangeValueProvider's, too
+  HRESULT STDMETHODCALLTYPE get_IsReadOnly(BOOL *out) override {       // IRangeValueProvider's, too
     if (!ok()) return GONE;
     if (N_Accessible::has_text(w)) *out = !(N_Accessible::state(w) & N_A11Y_EDITABLE);
     else *out = role() == N_ROLE_PROGRESS_BAR;
@@ -413,8 +413,8 @@ public:
 
   // ISelectionProvider
   HRESULT STDMETHODCALLTYPE GetSelection(SAFEARRAY **out) override;
-  HRESULT STDMETHODCALLTYPE get_CanSelectMultiple(WINBOOL *out) override { *out = FALSE; return S_OK; }
-  HRESULT STDMETHODCALLTYPE get_IsSelectionRequired(WINBOOL *out) override {
+  HRESULT STDMETHODCALLTYPE get_CanSelectMultiple(BOOL *out) override { *out = FALSE; return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_IsSelectionRequired(BOOL *out) override {
     if (!ok()) return GONE;
     *out = role() == N_ROLE_TAB_LIST;
     return S_OK;
@@ -441,7 +441,7 @@ public:
     if (item >= 0) return N_Accessible::item_selected(w, item);
     return (N_Accessible::state(w) & (N_A11Y_SELECTED | N_A11Y_CHECKED)) != 0;
   }
-  HRESULT STDMETHODCALLTYPE get_IsSelected(WINBOOL *out) override { if (!ok()) return GONE; *out = selected(); return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_IsSelected(BOOL *out) override { if (!ok()) return GONE; *out = selected(); return S_OK; }
   HRESULT STDMETHODCALLTYPE get_SelectionContainer(IRawElementProviderSimple **out) override;
 
   // IExpandCollapseProvider: tree items, menus in menus
@@ -538,7 +538,7 @@ public:
   int &end(TextPatternRangeEndpoint e) { return e == TextPatternRangeEndpoint_Start ? a : b; }
 
   HRESULT STDMETHODCALLTYPE Clone(ITextRangeProvider **out) override { *out = new Range(of, a, b); return S_OK; }
-  HRESULT STDMETHODCALLTYPE Compare(ITextRangeProvider *r, WINBOOL *out) override {
+  HRESULT STDMETHODCALLTYPE Compare(ITextRangeProvider *r, BOOL *out) override {
     Range *o = static_cast<Range *>(r);         // only ours are given back to us
     *out = o && o->of == of && o->a == a && o->b == b;
     return S_OK;
@@ -556,8 +556,8 @@ public:
     b = next_start(s, a, u);
     return S_OK;
   }
-  HRESULT STDMETHODCALLTYPE FindAttribute(TEXTATTRIBUTEID, VARIANT, WINBOOL, ITextRangeProvider **out) override { *out = 0; return S_OK; }
-  HRESULT STDMETHODCALLTYPE FindText(BSTR text, WINBOOL backward, WINBOOL ignore_case, ITextRangeProvider **out) override {
+  HRESULT STDMETHODCALLTYPE FindAttribute(TEXTATTRIBUTEID, VARIANT, BOOL, ITextRangeProvider **out) override { *out = 0; return S_OK; }
+  HRESULT STDMETHODCALLTYPE FindText(BSTR text, BOOL backward, BOOL ignore_case, ITextRangeProvider **out) override {
     *out = 0;
     std::wstring s, t(text ? text : L"");
     if (!get(s)) return GONE;
@@ -660,7 +660,7 @@ public:
   }
   HRESULT STDMETHODCALLTYPE AddToSelection() override { return NOT_NOW; }
   HRESULT STDMETHODCALLTYPE RemoveFromSelection() override { return NOT_NOW; }
-  HRESULT STDMETHODCALLTYPE ScrollIntoView(WINBOOL) override {
+  HRESULT STDMETHODCALLTYPE ScrollIntoView(BOOL) override {
     std::wstring s;
     if (!get(s)) return GONE;
     if (N_Text_Display *d = dynamic_cast<N_Text_Display *>(of->w))

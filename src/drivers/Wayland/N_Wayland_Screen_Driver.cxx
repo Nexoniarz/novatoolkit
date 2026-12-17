@@ -1141,6 +1141,7 @@ static void output_done(void *data, struct wl_output *wl_output)
         N_Wayland_Graphics_Driver::buffer_release(win);
       }
       W->redraw();
+      N_Window_Driver::driver(W)->prepare_flush();
       N_Window_Driver::driver(W)->flush();
     }
     xp = xp->next;

@@ -41,6 +41,7 @@ class N_Widget;
 
 class NTK_EXPORT N_Task {
   std::shared_ptr<std::atomic<bool> > cancel_;
+  template <class Expression, class T> struct If_Valid { typedef T type; };
 public:
   /** A task that isn't there; run() returns real ones. */
   N_Task() {}
@@ -53,7 +54,7 @@ public:
   /** The same for work that returns something: \p done gets it. */
   template <class Work, class Done>
   static auto run(Work work, Done done, N_Widget *owner = 0)
-      -> decltype(done(work()), N_Task()) {
+      -> typename If_Valid<decltype(done(work())), N_Task>::type {
     typedef typename std::decay<decltype(work())>::type Result;
     std::shared_ptr<std::unique_ptr<Result> > r = std::make_shared<std::unique_ptr<Result> >();
     return run(std::function<void()>([r, work]() mutable { r->reset(new Result(work())); }),

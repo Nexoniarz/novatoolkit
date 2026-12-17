@@ -104,39 +104,52 @@ def test_on_x11(exe: Path, args: list[str]) -> int:
     return subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x900x24", str(exe), *args], env=env).returncode
 
 
-def test_on_wayland(exe: Path, args: list[str]) -> int:
-    if not shutil.which("weston"):
-        fail("weston is missing (it is in the Nix dev shell)")
+def test_on_wayland(exe: Path, args: list[str], server: list[str], socket: str, extra_env: dict[str, str]) -> int:
+    if not shutil.which(server[0]):
+        fail(f"{server[0]} is missing (it is in the Nix dev shell)")
     with tempfile.TemporaryDirectory(prefix="ntk-test-") as run_dir:     # its own: no clash with the desktop
-        env = {**os.environ, "XDG_RUNTIME_DIR": run_dir, "WAYLAND_DISPLAY": "ntk-test", "NTK_BACKEND": "wayland"}
+        env = {**os.environ, "XDG_RUNTIME_DIR": run_dir, "WAYLAND_DISPLAY": socket, "NTK_BACKEND": "wayland"}
         env.pop("DISPLAY", None)
         server_env = {k: v for k, v in env.items() if k != "WAYLAND_DISPLAY"}
-        weston = subprocess.Popen(["weston", "--backend=headless", "--renderer=pixman", "--socket=ntk-test",
-                                   "--width=1280", "--height=900", "--idle-time=0"],
-                                  env=server_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        conf = Path(run_dir) / "conf"                # for sway: windows keep the size they ask for
+        conf.write_text('for_window [title=".*"] floating enable\n')
+        process = subprocess.Popen([a.replace("CONF", str(conf)) for a in server], env={**server_env, **extra_env},
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            for _ in range(100):
-                if (Path(run_dir) / "ntk-test").exists():
+            for _ in range(200):
+                if (Path(run_dir) / socket).exists():
                     break
                 time.sleep(0.05)
             else:
-                fail("weston didn't start")
+                fail(f"{server[0]} didn't start")
             return subprocess.run([str(exe), *args], env=env).returncode
         finally:
-            weston.terminate()
-            weston.wait()
+            process.terminate()
+            process.wait()
+
+
+def test_on_weston(exe: Path, args: list[str]) -> int:
+    return test_on_wayland(exe, args, ["weston", "--backend=headless", "--renderer=pixman", "--socket=ntk-test",
+                                       "--width=1280", "--height=900", "--idle-time=0"], "ntk-test", {})
+
+
+def test_on_sway(exe: Path, args: list[str]) -> int:
+    return test_on_wayland(exe, args, ["sway", "-c", "CONF"], "wayland-1",
+                           {"WLR_BACKENDS": "headless", "WLR_RENDERER": "pixman", "WLR_LIBINPUT_NO_DEVICES": "1"})
 
 
 def cmd_test(args: list[str]) -> None:
-    """Run the automated tests, without a screen: ./ntk test [--x11|--wayland] [name...]"""
+    """Run the automated tests, without a screen: ./ntk test [--x11|--wayland|--sway] [name...]"""
     cmd_build([])
     exe = BIN / "ntk-tests"
     names = [a for a in args if not a.startswith("--")]
     # the tests must not depend on this desktop's settings
     os.environ.update(NTK_ICYUS_FOLLOW_SYSTEM="0", NTK_A11Y="0", NTK_REDUCED_MOTION="1")
     bad = []
-    for flag, what, run_tests in (("--x11", "X11", test_on_x11), ("--wayland", "Wayland", test_on_wayland)):
-        if flag in args or not {"--x11", "--wayland"} & set(args):
+    # two Wayland desktops: they send the same events in a different order
+    for flag, what, run_tests in (("--x11", "X11", test_on_x11), ("--wayland", "Wayland (weston)", test_on_weston),
+                                  ("--sway", "Wayland (sway)", test_on_sway)):
+        if flag in args or not {"--x11", "--wayland", "--sway"} & set(args):
             say(f"testing on {what}")
             if run_tests(exe, names):
                 bad.append(what)

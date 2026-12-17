@@ -710,11 +710,15 @@ static void surface_enter(void *data, struct wl_surface *wl_surface,
     return;
   // Detect when the parent window of an active menu window enters a screen. If so, we are
   // moving a window with active menus to a new screen. We want to close all menus.
-  if (Ntk::modal() && Ntk::modal()->menu_window() &&
+  // The first screen a new window is on doesn't count: sway tells it only after
+  // the window is drawn, when a menu may be open already.
+  if (window->had_output && Ntk::modal() && Ntk::modal()->menu_window() &&
       N_Window_Driver::menu_parent() == window->n_win) {
     Ntk::e_x_root = 1000000;
     Ntk::modal()->handle(NTK_PUSH); // simulate a distant click to close menus
   }
+
+  window->had_output = true;
 
   N_Wayland_Window_Driver *win_driver = N_Wayland_Window_Driver::driver(window->n_win);
   float pre_scale = Ntk::screen_scale(win_driver->screen_num()) * win_driver->wld_scale();
@@ -1000,6 +1004,7 @@ static void handle_configure(struct libdecor_frame *frame,
    }
   libdecor_state_free(state);
 
+  driver->prepare_flush();
   driver->flush();
   if (N_Wayland_Screen_Driver::compositor != N_Wayland_Screen_Driver::WESTON || !is_1st_run) {
     window->n_win->clear_damage();
@@ -1088,6 +1093,7 @@ static void xdg_surface_configure(void *data, struct xdg_surface *xdg_surface, u
   }
   window->configured_width = window->n_win->w();
   window->configured_height = window->n_win->h();
+  N_Window_Driver::driver(window->n_win)->prepare_flush();
   N_Window_Driver::driver(window->n_win)->flush();
   window->n_win->clear_damage();
 }

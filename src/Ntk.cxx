@@ -826,8 +826,7 @@ void Ntk::flush() {
       if (N_Window_Driver::driver(wi)->wait_for_expose_value) {damage_ = 1; continue;}
       if (!wi->visible_r()) continue;
       if (wi->damage()) {
-        if (n_glass_prepare) n_glass_prepare(wi);
-        if (n_toast_prepare) n_toast_prepare(wi);
+        N_Window_Driver::driver(wi)->prepare_flush();
         N_Window_Driver::driver(wi)->flush();
         wi->clear_damage();
       }

@@ -144,6 +144,7 @@ public:
            (!pWindow->parent() && (pWindow->menu_window() || pWindow->tooltip_window()));
   }
   virtual void flush(); // the default implementation may be enough
+  void prepare_flush(); // call it before flush(): glass and toasts look at what is under them
   virtual void flush_double();
   virtual void flush_overlay();
   /** Usable for platform-specific code executed before the platform-independent part of N_Window::draw() */

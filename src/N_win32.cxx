@@ -21,18 +21,18 @@
 // in.  Search other files for "_WIN32" or filenames ending in _win32.cxx
 // for other system-specific code.
 
-/* We require Windows 2000 features (e.g. VK definitions) */
-# if !defined(WINVER) || (WINVER < 0x0500)
+/* We require Windows 7 (shadows under popups came with XP) */
+# if !defined(WINVER) || (WINVER < 0x0601)
 #  ifdef WINVER
 #   undef WINVER
 #  endif
-#  define WINVER 0x0500
+#  define WINVER 0x0601
 # endif
-# if !defined(_WIN32_WINNT) || (_WIN32_WINNT < 0x0500)
+# if !defined(_WIN32_WINNT) || (_WIN32_WINNT < 0x0601)
 #  ifdef _WIN32_WINNT
 #   undef _WIN32_WINNT
 #  endif
-#  define _WIN32_WINNT 0x0500
+#  define _WIN32_WINNT 0x0601
 # endif
 
 // recent versions of MinGW warn: "Please include winsock2.h before windows.h"
@@ -1458,6 +1458,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         // Very annoying!
         n_GetDC(hWnd); // Make sure we have a DC for this window...
         n_save_pen();
+        N_Window_Driver::driver(window)->prepare_flush();
         N_Window_Driver::driver(window)->flush();
         n_restore_pen();
         window->clear_damage();
