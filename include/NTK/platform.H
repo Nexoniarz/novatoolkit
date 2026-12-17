@@ -35,6 +35,8 @@ class N_Window;
 
 #  ifdef _WIN32
 #    include "win32.H"
+#  elif defined(__ANDROID__)
+#    include "android.H"
 #  elif defined(NTK_USE_WAYLAND)
 #    include "wayland.H"
 #  elif defined(NTK_USE_X11)

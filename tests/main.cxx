@@ -115,7 +115,7 @@ bool wait_until(std::function<bool()> done, double seconds) {
 // The last words of a crash: Windows' shells only say "127"
 static const char *running = "(none)";
 static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
-  if (e->ExceptionRecord->ExceptionCode >= 0xC0000000) {
+  if (e->ExceptionRecord->ExceptionCode >> 28 == 0xC) {        // not C++ exceptions
     printf("  CRASH %s: %08lx\n", running, (unsigned long)e->ExceptionRecord->ExceptionCode);
     fflush(stdout);
   }
@@ -126,6 +126,9 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
 int main(int argc, char **argv) {
 #ifdef _WIN32
   AddVectoredExceptionHandler(1, crashed);
+#endif
+#ifdef __ANDROID__
+  n_android_fill_screen(false);                   // the tests want the sizes they ask for
 #endif
   setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0
   Ntk::scheme("icyus");

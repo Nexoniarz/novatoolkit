@@ -5,7 +5,12 @@
 # Copyright 2026 by the NovaToolkit authors.
 #
 
-add_executable(ntk-tests
+if(ANDROID)
+  add_library(ntk-tests SHARED)
+else()
+  add_executable(ntk-tests)
+endif()
+target_sources(ntk-tests PRIVATE
   main.cxx
   test_accessible.cxx
   test_bidi.cxx
@@ -23,6 +28,7 @@ add_executable(ntk-tests
   test_task.cxx
   test_touch.cxx
   test_action.cxx
+  test_android.cxx
   test_uia.cxx
   test_undo.cxx
   test_widgets.cxx

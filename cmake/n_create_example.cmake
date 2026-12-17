@@ -102,6 +102,8 @@ function(n_create_example NAME SOURCES LIBRARIES)
 
   if(MAC_BUNDLE)
     add_executable        (${TARGET_NAME} MACOSX_BUNDLE ${srcs} ${ICON_PATH})
+  elseif(ANDROID)
+    add_library           (${TARGET_NAME} SHARED ${srcs})      # Java loads it: see docs/android.md
   else()
     add_executable        (${TARGET_NAME} WIN32 ${srcs})
   endif(MAC_BUNDLE)

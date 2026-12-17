@@ -250,7 +250,30 @@ endif(NTK_USE_X11 AND NOT NTK_OPTION_PRINT_SUPPORT)
 
 set(DRIVER_FILES)
 
-if(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)
+if(ANDROID)
+
+  set(DRIVER_FILES
+    drivers/Posix/N_Posix_System_Driver.cxx
+    drivers/Posix/N_Posix_Printer_Driver.cxx
+    drivers/Unix/N_Unix_System_Driver.cxx
+    drivers/Unix/N_Unix_Screen_Driver.cxx
+    drivers/Android/N_Android_Graphics_Driver.cxx
+    drivers/Android/N_Android_Screen_Driver.cxx
+    drivers/Android/N_Android_Window_Driver.cxx
+    drivers/Android/n_android_a11y.cxx
+    drivers/Android/n_android_jni.cxx
+    drivers/Android/n_android_notify.cxx
+    drivers/Android/n_android_platform.cxx
+    N_Native_File_Chooser_NTK.cxx
+  )
+  set(DRIVER_HEADER_FILES
+    drivers/Android/n_android.h
+    drivers/Android/N_Android_Graphics_Driver.H
+    drivers/Android/N_Android_Screen_Driver.H
+    drivers/Android/N_Android_Window_Driver.H
+  )
+
+elseif(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)
 
   # X11 (including APPLE with X11)
 
@@ -445,7 +468,7 @@ else()
     drivers/GDI/N_GDI_Image_Surface_Driver.H
   )
 
-endif(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)
+endif()
 
 source_group("Header Files" FILES ${HEADER_FILES})
 source_group("Driver Source Files" FILES ${DRIVER_FILES})
@@ -634,6 +657,10 @@ if(NTK_BACKEND_WAYLAND)
   endif(NOT USE_SYSTEM_LIBDECOR)
 endif(NTK_BACKEND_WAYLAND)
 
+if(ANDROID)
+  list(APPEND CFILES scandir_posix.c drivers/Android/n_android_main.c)
+endif()
+
 if(WIN32)
   list(APPEND CFILES
     scandir_win32.c
@@ -736,6 +763,10 @@ if(NTK_USE_X11)
   list(APPEND OPTIONAL_LIBS ${X11_LIBRARIES})
   list(APPEND OPTIONAL_INCLUDES ${X11_INCLUDE_DIR})
 endif(NTK_USE_X11)
+
+if(ANDROID)
+  list(APPEND OPTIONAL_LIBS log jnigraphics)
+endif()
 
 if(WIN32)
   list(APPEND OPTIONAL_LIBS comctl32 ws2_32 oleaut32)

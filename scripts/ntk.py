@@ -206,6 +206,143 @@ def cmd_windows(args: list[str]) -> None:
         fail("tests failed in Wine")
 
 
+def android_tools():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ntk_android", ROOT / "scripts" / "ntk-android.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def android_build(tools, abi: str) -> Path:
+    out = BUILD / "android" / abi
+    if not (BIN / "fluid").exists():
+        cmd_build([])                               # fluid for this computer writes code during the build
+    run(["cmake", "-S", str(ROOT), "-B", str(out), "-G", "Ninja",
+         f"-DCMAKE_TOOLCHAIN_FILE={tools.ndk()}/build/cmake/android.toolchain.cmake",
+         f"-DANDROID_ABI={abi}", f"-DANDROID_PLATFORM={tools.MIN_SDK}", "-DANDROID_STL=c++_static",
+         "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+         "-DCMAKE_BUILD_TYPE=RelWithDebInfo", f"-DNTK_FLUID_HOST={BIN / 'fluid'}",
+         "-DNTK_BUILD_EXAMPLES=ON", "-DNTK_BUILD_UNIT_TESTS=ON"], stdout=subprocess.DEVNULL)
+    run(["cmake", "--build", str(out), "--parallel", os.environ.get("JOBS", str(os.cpu_count() or 4))])
+    return out
+
+
+def android_emulator(tools) -> tuple[str, subprocess.Popen]:
+    """One of our own, without a window; its files are in build/android/avd."""
+    sdk = tools.sdk()
+    images = sorted((sdk / "system-images").glob("*/*/x86_64"))
+    if not images or not (sdk / "emulator/emulator").exists():
+        fail("no device, and the Android SDK has no emulator or no system image for x86_64")
+    home = BUILD / "android" / "avd"
+    avd = home / "ntk.avd"
+    avd.mkdir(parents=True, exist_ok=True)
+    (home / "ntk.ini").write_text(f"avd.ini.encoding=UTF-8\npath={avd}\ntarget={images[-1].parent.parent.name}\n")
+    (avd / "config.ini").write_text("\n".join([
+        "AvdId=ntk", "PlayStore.enabled=false", "abi.type=x86_64", "hw.cpu.arch=x86_64", "hw.cpu.ncore=4", "hw.ramSize=3072",
+        "hw.lcd.width=1280", "hw.lcd.height=900", "hw.lcd.density=160", "hw.keyboard=yes", "hw.gpu.enabled=yes",
+        "hw.gpu.mode=swiftshader", "disk.dataPartition.size=2G", "hw.initialOrientation=landscape",
+        f"image.sysdir.1={images[-1].relative_to(sdk)}/", "tag.id=default", ""]))
+    cmd = [str(sdk / "emulator/emulator"), "-avd", "ntk", "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot", "-no-metrics", "-gpu", "swiftshader",
+           "-port", "5580"]
+    if shutil.which("steam-run"):                   # NixOS: the libraries it expects
+        cmd.insert(0, "steam-run")
+    log = open(BUILD / "android" / "emulator.log", "w")
+    process = subprocess.Popen(cmd, env={**os.environ, "ANDROID_AVD_HOME": str(home), "ANDROID_HOME": str(sdk), "ANDROID_SDK_ROOT": str(sdk)},
+                               stdout=log, stderr=log, start_new_session=True)
+    return "emulator-5580", process
+
+
+def cmd_android(args: list[str]) -> None:
+    """Build an app for Android: ./ntk android <name> [--install|--run] [--device ID]   (--test: run the tests there)"""
+    tools = android_tools()
+    adb = str(tools.sdk() / "platform-tools" / "adb")
+    test = "--test" in args
+    device = args[args.index("--device") + 1] if "--device" in args else None
+    names = [a for i, a in enumerate(args) if not a.startswith("--") and (not i or args[i - 1] != "--device")]
+    name = "ntk-tests" if test else names[0] if names else fail("which program? ./ntk run lists them")
+
+    def out(*cmd: str) -> str:
+        return subprocess.run([adb, "-s", device or "", *cmd], capture_output=True, text=True).stdout
+
+    emulator = None
+    if test or "--install" in args or "--run" in args:
+        listed = subprocess.run([adb, "devices"], capture_output=True, text=True).stdout.splitlines()[1:]
+        ready = [l.split()[0] for l in listed if l.endswith("\tdevice")]
+        if not device and len(ready) > 1:
+            fail(f"more than one device, choose with --device: {' '.join(ready)}")
+        if not device and ready:
+            device = ready[0]
+        if not device:
+            if not test:
+                fail("no device. Plug one in, with USB debugging on (Settings > Developer options)")
+            say("no device: starting an emulator")
+            device, emulator = android_emulator(tools)
+    try:
+        if emulator:
+            for _ in range(300):
+                if emulator.poll() is not None:
+                    fail(f"the emulator stopped, see {BUILD / 'android' / 'emulator.log'}")
+                if out("shell", "getprop", "sys.boot_completed").strip() == "1":
+                    break
+                time.sleep(1)
+            else:
+                fail("the emulator didn't start")
+        abis = [out("shell", "getprop", "ro.product.cpu.abi").strip()] if device else ["arm64-v8a", "x86_64"]
+        libs = []
+        for abi in abis:
+            say(f"building for {abi}")
+            d = android_build(tools, abi)
+            so = next(iter(sorted(d.rglob(f"lib{name}.so"))), None)
+            if not so:
+                fail(f"no program '{name}' for Android")
+            libs += ["--lib", f"{abi}={so}"]
+        app = "org.novatoolkit." + "".join(c if c.isalnum() else "_" for c in name)
+        apk = BUILD / "android" / f"{name}.apk"
+        tools.main([*libs, "--id", app, "--name", name, "-o", str(apk)])
+        say(f"made {apk.relative_to(ROOT)}")
+        if not device:
+            return
+        run([adb, "-s", device, "install", "-r", "-g", str(apk)], stdout=subprocess.DEVNULL)
+        if not test:
+            if "--run" in args:
+                run([adb, "-s", device, "shell", "am", "start", "-S", "-n", f"{app}/org.novatoolkit.ntk.NtkActivity"], stdout=subprocess.DEVNULL)
+            return
+        out("logcat", "-c")
+        extra = ["--es", "env", "'NTK_ICYUS_FOLLOW_SYSTEM=0 NTK_REDUCED_MOTION=1 NTK_A11Y=0'"]
+        if names:
+            extra += ["--es", "args", "'" + " ".join(names) + "'"]
+        log = subprocess.Popen([adb, "-s", device, "logcat", "-v", "raw", "-s", "ntk:V", "AndroidRuntime:E", "DEBUG:F", "libc:F"],
+                               stdout=subprocess.PIPE, text=True, errors="replace")
+        import threading
+        watch = threading.Timer(900, log.kill)      # a test that hangs
+        watch.start()
+        out("shell", "am", "start", "-S", "-n", f"{app}/org.novatoolkit.ntk.NtkActivity", *extra)
+        result = None
+        for line in log.stdout:
+            print(line, end="", flush=True)
+            if " tests, " in line and line.rstrip().endswith("failed"):
+                result = line.split(" tests, ")[1].split()[0]
+                break
+            if "backtrace:" in line or "FATAL EXCEPTION" in line:
+                time.sleep(2)
+                result = "crash"
+                for rest in out("logcat", "-d", "-v", "raw", "-s", "DEBUG:F", "AndroidRuntime:E").splitlines()[-60:]:
+                    print(rest)
+                break
+        watch.cancel()
+        log.kill()
+        if result != "0":
+            fail("tests failed on Android")
+    finally:
+        if emulator and "--keep" not in args:
+            out("emu", "kill")
+            try:
+                emulator.wait(20)
+            except subprocess.TimeoutExpired:
+                emulator.terminate()
+
+
 def cmd_fluid(args: list[str]) -> None:
     """Open FLUID, NTK's visual UI designer."""
     cmd_run(["fluid", *args])
@@ -245,6 +382,7 @@ COMMANDS = {
     "run": cmd_run,
     "test": cmd_test,
     "windows": cmd_windows,
+    "android": cmd_android,
     "fluid": cmd_fluid,
     "theme": cmd_theme,
     "port": cmd_port,

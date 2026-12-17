@@ -1470,7 +1470,7 @@ void N_PostScript_Graphics_Driver::ps_untranslate(void)
   fprintf(output, "GR GR\n");
 }
 
-#if defined(NTK_USE_X11) || defined(NTK_USE_WAYLAND)
+#if defined(NTK_USE_X11) || defined(NTK_USE_WAYLAND) || defined(__ANDROID__)
 
 N_Paged_Device *N_PDF_File_Surface::new_platform_pdf_surface_(const char ***pfname) {
   *pfname = NULL;
