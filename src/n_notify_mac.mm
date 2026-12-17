@@ -1,5 +1,5 @@
 //
-// N_Notify on macOS.
+// N_Notify on macOS and iOS.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -11,7 +11,12 @@
 //
 
 #include <config.h>
-#import <Cocoa/Cocoa.h>
+#include <NTK/n_config.h>
+#ifdef NTK_USE_UIKIT
+#  import <UIKit/UIKit.h>
+#else
+#  import <Cocoa/Cocoa.h>
+#endif
 #import <UserNotifications/UserNotifications.h>
 #include <NTK/N_Notify.H>
 #include <NTK/N_Window.H>
@@ -71,6 +76,9 @@ static UNUserNotificationCenter *center() {
   return c;
 }
 
+#ifdef NTK_USE_UIKIT
+static bool by_script(const char *, const char *) { return false; }
+#else
 static bool by_script(const char *title, const char *body) {
   @try {
     NSTask *t = [[[NSTask alloc] init] autorelease];
@@ -82,6 +90,7 @@ static bool by_script(const char *title, const char *body) {
     return true;
   } @catch (NSException *) { return false; }
 }
+#endif
 
 unsigned N_Notify::replace(unsigned id, const char *title, const char *body, const char *buttons,
                            Callback *cb, void *data, N_Notify_Urgency urgency) {

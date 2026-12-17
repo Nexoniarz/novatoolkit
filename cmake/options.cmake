@@ -105,14 +105,16 @@ endif(WIN32 AND NOT MINGW AND NOT MSYS)
 
 #######################################################################
 
-if(APPLE)
+if(IOS)
+  set(NTK_BACKEND_X11 OFF CACHE BOOL "" FORCE)
+elseif(APPLE)
   option(NTK_BACKEND_X11 "use X11" OFF)
   if(CMAKE_OSX_SYSROOT)
     list(APPEND NTK_CFLAGS "-isysroot ${CMAKE_OSX_SYSROOT}")
   endif(CMAKE_OSX_SYSROOT)
 elseif(UNIX AND NOT ANDROID)
   option(NTK_BACKEND_X11 "use X11" ON)
-endif(APPLE)
+endif()
 
 #######################################################################
 #  Bundled Library Options
@@ -447,7 +449,7 @@ option(NTK_OPTION_PRINT_SUPPORT      "allow print support"        ON)
 option(NTK_OPTION_FILESYSTEM_SUPPORT "allow file system support"  ON)
 
 option(NTK_BUILD_FORMS        "Build forms compatibility library" ON)
-if(ANDROID)                       # the tools are for the desktop
+if(ANDROID OR IOS)                # the tools are for the desktop
   set(NTK_BUILD_FLUID OFF CACHE BOOL "" FORCE)
   set(NTK_BUILD_NTK_OPTIONS OFF CACHE BOOL "" FORCE)
 endif()
@@ -456,6 +458,9 @@ option(NTK_BUILD_FLUID        "Build FLUID"                       ON)
 option(NTK_BUILD_NTK_OPTIONS "Build ntk-options"                ON)
 option(NTK_BUILD_EXAMPLES     "Build example programs"            OFF)
 
+if(IOS)                                          # the demos are older programs for the desktop
+  set(NTK_BUILD_TEST OFF CACHE BOOL "" FORCE)
+endif()
 if(NTK_IS_TOPLEVEL)
   option(NTK_BUILD_TEST       "Build test/demo programs"          ON)
 else()
@@ -628,6 +633,10 @@ endif(NTK_OPTION_SVG)
 
 set(HAVE_GL LIB_GL OR LIB_MesaGL)
 set(NTK_USE_GL FALSE)
+if(IOS)                                          # its OpenGL ES is on its way out
+  set(NTK_BUILD_GL OFF CACHE BOOL "" FORCE)
+  set(HAVE_GL FALSE)
+endif()
 
 if(HAVE_GL)
   option(NTK_BUILD_GL "use OpenGL and build ntk_gl library" ON)

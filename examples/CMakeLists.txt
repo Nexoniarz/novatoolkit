@@ -178,7 +178,7 @@ if(OPENGL_FOUND)
   endif()
   set(_glew_lib GLEW::glew)
   set(_glew_static FALSE)
-  if(APPLE AND NOT NTK_BACKEND_X11) # macOS Quartz
+  if(APPLE AND NOT IOS AND NOT NTK_BACKEND_X11) # macOS Quartz
     set(_glew_lib)
     set(GLEW_FOUND TRUE)
   else()

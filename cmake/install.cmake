@@ -75,6 +75,8 @@ install(FILES
 
 install(FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/cmake/NTK-Functions.cmake
+  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios.cmake
+  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios-Info.plist.in
   DESTINATION ${NTK_CONFIG_PATH}
 )
 
@@ -84,6 +86,9 @@ install(FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/OFL-MonaSans.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
 )
+if(IOS)                                          # next to ntk-ios.cmake, which puts it into apps
+  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf DESTINATION ${NTK_CONFIG_PATH}/fonts)
+endif()
 if(WIN32)
   install(FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/NTKSans-Regular.ttf

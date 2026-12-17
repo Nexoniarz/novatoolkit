@@ -312,7 +312,7 @@ bool N_Notify::available() { return listen(); }
 
 #elif defined(__ANDROID__) || (defined(__APPLE__) && !defined(NTK_USE_X11))
 
-// drivers/Android/n_android_notify.cxx, n_notify_mac.mm, drivers/UIKit/n_notify_ios.mm
+// drivers/Android/n_android_notify.cxx, n_notify_mac.mm, also for iOS
 
 #else // no D-Bus
 

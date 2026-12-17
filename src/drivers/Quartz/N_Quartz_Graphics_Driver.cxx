@@ -16,8 +16,10 @@
 
 #include <config.h>
 #include "N_Quartz_Graphics_Driver.H"
-#include "../Darwin/N_Darwin_System_Driver.H"
-#include "../Cocoa/N_Cocoa_Screen_Driver.H"
+#ifndef NTK_USE_UIKIT
+#  include "../Darwin/N_Darwin_System_Driver.H"
+#  include "../Cocoa/N_Cocoa_Screen_Driver.H"
+#endif
 #include <NTK/platform.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Image_Surface.H>

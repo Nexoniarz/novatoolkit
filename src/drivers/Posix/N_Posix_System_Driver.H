@@ -53,7 +53,11 @@ public:
   }
   char *getenv(const char *v) NTK_OVERRIDE { return ::getenv(v); }
   int putenv(const char *var) NTK_OVERRIDE {return ::putenv(strdup(var));}
+#ifdef NTK_USE_UIKIT
+  int system(const char*) NTK_OVERRIDE {return -1;}         // iOS has no shell
+#else
   int system(const char* cmd) NTK_OVERRIDE {return ::system(cmd);}
+#endif
   int execvp(const char *file, char *const *argv) NTK_OVERRIDE {return ::execvp(file, argv);}
   int chmod(const char* f, int mode) NTK_OVERRIDE {return ::chmod(f, mode);}
   int access(const char* f, int mode) NTK_OVERRIDE { return ::access(f, mode);}

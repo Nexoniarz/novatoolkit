@@ -35,7 +35,12 @@ target_sources(ntk-tests PRIVATE
   test_widgets.cxx
   test_windows.cxx
 )
-if(APPLE AND NOT NTK_BACKEND_X11)
+if(IOS)
+  target_sources(ntk-tests PRIVATE test_ios.mm)
+  set_source_files_properties(test_ios.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+  include(../cmake/ntk-ios.cmake)
+  ntk_ios_app(ntk-tests)
+elseif(APPLE AND NOT NTK_BACKEND_X11)
   target_sources(ntk-tests PRIVATE test_mac.mm)
 endif()
 target_link_libraries(ntk-tests PRIVATE ntk::ntk)

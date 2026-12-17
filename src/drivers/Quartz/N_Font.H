@@ -24,7 +24,7 @@
 
 #include <config.h>
 #include "N_Quartz_Graphics_Driver.H"
-#include <ApplicationServices/ApplicationServices.h>
+#include "n_quartz.h"
 
 class N_Quartz_Font_Descriptor : public N_Font_Descriptor {
 public:

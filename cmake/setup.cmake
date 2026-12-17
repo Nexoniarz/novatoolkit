@@ -136,7 +136,11 @@ if(APPLE)
   set(HAVE_VSNPRINTF 1)
   set(HAVE_SCANDIR 1)
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-deprecated")
-  if(NTK_BACKEND_X11)
+  if(IOS)
+    set(NTK_USE_UIKIT 1)
+    set(NTK_COCOA_FRAMEWORKS "-framework UIKit" "-framework Foundation" "-framework CoreGraphics" "-framework CoreText"
+        "-framework QuartzCore" "-framework AudioToolbox" "-framework UserNotifications" "-framework UniformTypeIdentifiers")
+  elseif(NTK_BACKEND_X11)
     if(NOT(${CMAKE_SYSTEM_VERSION} VERSION_LESS 17.0.0)) # a.k.a. macOS version ≥ 10.13
       set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_LIBCPP_HAS_THREAD_API_PTHREAD")
     endif(NOT(${CMAKE_SYSTEM_VERSION} VERSION_LESS 17.0.0))

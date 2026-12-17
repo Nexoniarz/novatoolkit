@@ -19,6 +19,7 @@
 
 #include <NTK/N_Image_Surface.H>
 #include <NTK/platform.H>
+#include "n_quartz.h"
 
 class N_Quartz_Image_Surface_Driver : public N_Image_Surface_Driver {
 private:
@@ -28,7 +29,7 @@ private:
 #endif
   void end_current() NTK_OVERRIDE;
 public:
-  FLWindow *pre_window;
+  Window pre_window;
   N_Quartz_Image_Surface_Driver(int w, int h, int high_res, N_Offscreen off);
   ~N_Quartz_Image_Surface_Driver();
   void set_current() NTK_OVERRIDE;

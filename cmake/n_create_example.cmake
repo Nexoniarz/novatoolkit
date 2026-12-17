@@ -47,6 +47,8 @@
 #
 ################################################################################
 
+include(${CMAKE_CURRENT_LIST_DIR}/ntk-ios.cmake)
+
 function(n_create_example NAME SOURCES LIBRARIES)
 
   set(srcs)                    # source files
@@ -58,7 +60,7 @@ function(n_create_example NAME SOURCES LIBRARIES)
 
   # create macOS bundle? 0 = no, 1 = yes
 
-  if(APPLE AND NOT NTK_BACKEND_X11)
+  if(APPLE AND NOT IOS AND NOT NTK_BACKEND_X11)
     set(MAC_BUNDLE 1)
   else()
     set(MAC_BUNDLE 0)
@@ -109,6 +111,9 @@ function(n_create_example NAME SOURCES LIBRARIES)
   endif(MAC_BUNDLE)
 
   set_target_properties   (${TARGET_NAME} PROPERTIES OUTPUT_NAME ${NAME})
+  if(IOS)
+    ntk_ios_app(${TARGET_NAME})
+  endif()
   target_link_libraries   (${TARGET_NAME} PRIVATE ${LIBRARIES})
 
   # make sure we're "exporting" global symbols like 'n_disable_wayland',

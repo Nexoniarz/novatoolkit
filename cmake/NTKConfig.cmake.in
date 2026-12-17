@@ -37,6 +37,9 @@ set(NTK_CREATE_COMPATIBILITY_ALIASES TRUE)
 set(NTK_VERSION @NTK_VERSION@)
 
 include(${CMAKE_CURRENT_LIST_DIR}/NTK-Targets.cmake)
+if(IOS)
+  include(${CMAKE_CURRENT_LIST_DIR}/ntk-ios.cmake)           # ntk_ios_app()
+endif()
 
 set(NTK_INCLUDE_DIRS "@INCLUDE_DIRS@")
 set(NTK_LIBRARIES "@NTK_LIBRARIES@")

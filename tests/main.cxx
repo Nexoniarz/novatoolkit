@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
   AddVectoredExceptionHandler(1, crashed);
 #endif
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(NTK_USE_UIKIT)
   n_mobile_fill_screen(false);                   // the tests want the sizes they ask for
 #endif
   setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0

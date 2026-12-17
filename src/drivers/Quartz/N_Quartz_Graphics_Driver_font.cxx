@@ -605,6 +605,12 @@ void N_Quartz_Graphics_Driver::ADD_SUFFIX(text_extents, _CoreText)(const char *s
 }
 
 
+#ifdef NTK_USE_UIKIT
+#  define TEXT_COLORS kCGColorSpaceSRGB
+#else
+#  define TEXT_COLORS kCGColorSpaceGenericRGB
+#endif
+
 static CGColorRef flcolortocgcolor(N_Color i)
 {
   uchar r, g, b;
@@ -612,7 +618,7 @@ static CGColorRef flcolortocgcolor(N_Color i)
   CGFloat components[4] = {r/255.0f, g/255.0f, b/255.0f, 1.};
   static CGColorSpaceRef cspace = NULL;
   if (cspace == NULL) {
-    cspace = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB);
+    cspace = CGColorSpaceCreateWithName(TEXT_COLORS);
     }
   return CGColorCreate(cspace, components);
 }

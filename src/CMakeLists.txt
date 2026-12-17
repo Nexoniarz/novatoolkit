@@ -251,7 +251,44 @@ endif(NTK_USE_X11 AND NOT NTK_OPTION_PRINT_SUPPORT)
 
 set(DRIVER_FILES)
 
-if(ANDROID)
+if(IOS)
+
+  set(DRIVER_FILES
+    drivers/Posix/N_Posix_System_Driver.cxx
+    drivers/Posix/N_Posix_Printer_Driver.cxx
+    drivers/Unix/N_Unix_System_Driver.cxx
+    drivers/Unix/N_Unix_Screen_Driver.cxx
+    drivers/Mobile/N_Mobile_Screen_Driver.cxx
+    drivers/Mobile/N_Mobile_Window_Driver.cxx
+    drivers/Mobile/n_mobile.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_color.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_rect.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_font.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_vertex.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_image.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_arci.cxx
+    drivers/Quartz/N_Quartz_Graphics_Driver_line_style.cxx
+    drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
+    drivers/Quartz/n_mona_sans.cxx
+    drivers/UIKit/N_UIKit_Graphics_Driver.cxx
+    N_Native_File_Chooser_NTK.cxx
+  )
+  set(DRIVER_HEADER_FILES
+    drivers/Mobile/n_canvas.h
+    drivers/Mobile/n_mobile.h
+    drivers/Mobile/N_Mobile_Screen_Driver.H
+    drivers/Mobile/N_Mobile_Window_Driver.H
+    drivers/Quartz/N_Font.H
+    drivers/Quartz/n_mona_sans.h
+    drivers/Quartz/n_quartz.h
+    drivers/Quartz/N_Quartz_Graphics_Driver.H
+    drivers/Quartz/N_Quartz_Image_Surface_Driver.H
+    drivers/UIKit/n_uikit.h
+    drivers/UIKit/N_UIKit_Graphics_Driver.H
+  )
+
+elseif(ANDROID)
 
   set(DRIVER_FILES
     drivers/Posix/N_Posix_System_Driver.cxx
@@ -669,13 +706,26 @@ if(ANDROID)
   list(APPEND CFILES scandir_posix.c drivers/Android/n_android_main.c)
 endif()
 
+if(IOS)
+  list(APPEND CFILES drivers/UIKit/n_uikit_main.c)
+endif()
+
 if(WIN32)
   list(APPEND CFILES
     scandir_win32.c
   )
 endif(WIN32)
 
-if(APPLE AND NOT NTK_BACKEND_X11)
+if(IOS)
+  set(MMFILES
+    drivers/UIKit/n_uikit_a11y.mm
+    drivers/UIKit/n_uikit_app.mm
+    drivers/UIKit/n_uikit_platform.mm
+    n_notify_mac.mm
+  )
+  set_source_files_properties(drivers/UIKit/n_uikit_a11y.mm drivers/UIKit/n_uikit_app.mm drivers/UIKit/n_uikit_platform.mm
+    PROPERTIES COMPILE_FLAGS -fobjc-arc)
+elseif(APPLE AND NOT NTK_BACKEND_X11)
   set(MMFILES
     N_cocoa.mm
     drivers/Cocoa/N_Cocoa_Printer_Driver.mm
@@ -984,6 +1034,9 @@ list(REMOVE_DUPLICATES OPTIONAL_INCLUDES)
 
 n_add_library(ntk STATIC "${STATIC_FILES}")
 add_optional_libs(ntk)
+if(IOS)                                          # UIKit has the first thread: n_uikit_app.mm starts main()
+  target_link_options(ntk INTERFACE "LINKER:-e,_n_ios_start")
+endif()
 
 #######################################################################
 

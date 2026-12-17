@@ -18,8 +18,10 @@
 #include <NTK/n_draw.H>
 #include "N_Quartz_Image_Surface_Driver.H"
 #include "N_Quartz_Graphics_Driver.H"
-#include "../Cocoa/N_Cocoa_Window_Driver.H"
-#include <ApplicationServices/ApplicationServices.h>
+#ifndef NTK_USE_UIKIT
+#  include "../Cocoa/N_Cocoa_Window_Driver.H"
+#endif
+#include "n_quartz.h"
 
 
 N_Quartz_Image_Surface_Driver::N_Quartz_Image_Surface_Driver(int w, int h, int high_res, N_Offscreen off) : N_Image_Surface_Driver(w, h, high_res, off) {
@@ -30,9 +32,11 @@ N_Quartz_Image_Surface_Driver::N_Quartz_Image_Surface_Driver(int w, int h, int h
   float s = 1;
   if (high_res) {
     s = N_Graphics_Driver::default_driver().scale();
+#ifndef NTK_USE_UIKIT                             // there the scale says it all
     N_Window *cw = Ntk::first_window();
     N_Cocoa_Window_Driver *dr = cw ? N_Cocoa_Window_Driver::driver(cw) : NULL;
     if (dr && dr->mapped_to_retina()) s *= 2;
+#endif
     W *= s; H *= s;
   }
   CGColorSpaceRef lut = CGColorSpaceCreateDeviceRGB();

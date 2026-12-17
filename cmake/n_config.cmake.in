@@ -86,6 +86,16 @@
 
 
 /*
+ * NTK_USE_UIKIT
+ *
+ * Is it built for iOS?
+ *
+ */
+
+#cmakedefine NTK_USE_UIKIT 1
+
+
+/*
  * NTK_USE_STD
  *
  * May we use std::string and std::vector for the current build?

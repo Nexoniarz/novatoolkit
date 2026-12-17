@@ -25,7 +25,7 @@
 
 #include <NTK/platform.H>
 #include <NTK/N_Graphics_Driver.H>
-#include <ApplicationServices/ApplicationServices.h>
+#include "n_quartz.h"
 
 // condition for the ATSU API to be available at compile time
 #if (    (!defined(__LP64__) || !__LP64__) \

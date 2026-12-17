@@ -41,6 +41,8 @@ class N_Window;
 #    include "wayland.H"
 #  elif defined(NTK_USE_X11)
 #    include "x11.H"
+#  elif defined(NTK_USE_UIKIT)
+#    include "ios.H"
 #  elif defined(__APPLE__)
 #    include "mac.H"
 #  endif // _WIN32
