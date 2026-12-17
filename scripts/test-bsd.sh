@@ -25,4 +25,7 @@ WAYLAND_DISPLAY=wayland-1 NTK_BACKEND=wayland "$exe" "$@" || bad=1
 kill $server
 wait 2>/dev/null
 rm -rf "$XDG_RUNTIME_DIR"
+for c in *.core; do                              # where it crashed
+  [ -f "$c" ] && lldb -b -o 'bt 40' -c "$c" "$exe" 2>&1 | tail -60
+done
 exit $bad
