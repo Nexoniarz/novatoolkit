@@ -1304,6 +1304,8 @@ void n_a11y_bridge_forget(N_Widget *w) {
 void n_a11y_bridge_changed(N_Widget *w) {
   if (!active || !w) return;
   const char *n = safe(N_Accessible::name(w));
+  if (N_Accessible::role(w) == N_ROLE_NOTIFICATION)          // a toast: said at once
+    emit(w, EV_OBJ, "Announcement", "", 1 /* when it's quiet */, 0, DBUS_TYPE_STRING, &n);
   emit(w, EV_OBJ, "PropertyChange", "accessible-name", 0, 0, DBUS_TYPE_STRING, &n);
 }
 

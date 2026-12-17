@@ -1303,6 +1303,7 @@ bool N_WinAPI_Window_Driver::user_resize(int edges) {
 
 void n_icyus_windows_changed();                 // n_icyus_windows.cxx
 void n_icyus_windows_dress(N_Window *);
+void n_windows_cloak(HWND h, bool on);
 // in n_uia.cxx: screen readers
 extern bool n_uia_get_object(N_Window *win, WPARAM wp, LPARAM lp, LRESULT *result);
 extern void n_uia_window_gone(HWND hwnd);
@@ -2510,10 +2511,19 @@ void N_WinAPI_Window_Driver::makeWindow() {
     n_fix_focus();
   }
 
+  // A popup is seen when it is drawn, not before: else it flashes white.
+  bool popup_shown = showit && !w->parent() && (w->menu_window() || w->tooltip_window());
+  if (popup_shown) n_windows_cloak((HWND)x->xid, true);
+
   // If we've captured the mouse, we don't want to activate any
   // other windows from the code, or we lose the capture.
   ShowWindow((HWND)x->xid, !showit ? SW_SHOWMINNOACTIVE :
              (Ntk::grab() || (styleEx & WS_EX_TOOLWINDOW)) ? SW_SHOWNOACTIVATE : SW_SHOWNORMAL);
+  if (popup_shown) {
+    HWND h = (HWND)x->xid;
+    UpdateWindow(h);
+    n_windows_cloak(h, false);
+  }
 
   // Register all windows for potential drag'n'drop operations
   RegisterDragDrop((HWND)x->xid, flIDropTarget);

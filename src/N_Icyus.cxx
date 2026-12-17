@@ -231,6 +231,7 @@ bool N_Icyus::reduced_motion() { ensure_state(); return env_reduced || (follow &
 void n_icyus_system_dark(int dark) { ensure_state(); if (sys_dark != dark) { sys_dark = dark; changed(); } }
 void n_icyus_system_contrast(bool on) { ensure_state(); if (sys_contrast != on) { sys_contrast = on; changed(); } }
 void n_icyus_system_accent(int rgb) { ensure_state(); if (sys_accent != rgb) { sys_accent = rgb; changed(); } }
+void n_icyus_env_reduced_motion(bool on) { ensure_state(); env_reduced = on; }       // for the tests
 void n_icyus_system_reduced_motion(bool on) { ensure_state(); sys_reduced = on; }
 
 float n_text_scale = 1;                // the desktop's text size, part of the interface's scale

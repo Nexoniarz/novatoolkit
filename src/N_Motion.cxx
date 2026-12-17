@@ -14,6 +14,7 @@
 #include <NTK/N_Motion.H>
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Widget.H>
+#include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
 
 #include <math.h>
@@ -117,7 +118,11 @@ static void tick(void *) {
     Motion &m = table[i];
     if (!m.moving) continue;
     m.moving = step(m, dt);
-    m.w->redraw();
+    // without a box it can't draw over its last picture: its letters would get fatter
+    // with every frame. All that is behind it is drawn again, too.
+    if (!m.w->box() && !m.w->as_window() && m.w->window())
+      m.w->window()->damage(NTK_DAMAGE_ALL, m.w->x(), m.w->y(), m.w->w(), m.w->h());
+    else m.w->redraw();
     any = any || m.moving;
   }
   if (any) Ntk::repeat_timeout(FRAME, tick);

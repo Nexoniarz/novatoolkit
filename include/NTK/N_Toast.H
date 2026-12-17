@@ -20,7 +20,7 @@
 #ifndef N_Toast_H
 #define N_Toast_H
 
-#include "N_Window.H"
+#include "N_Double_Window.H"
 
 class N_RGB_Image;
 
@@ -29,7 +29,7 @@ enum N_Toast_Kind {
   N_TOAST_ERROR      ///< something went wrong
 };
 
-class NTK_EXPORT N_Toast : public N_Window {
+class NTK_EXPORT N_Toast : public N_Double_Window {
   char *message_, *action_;
   N_Callback *action_cb_;
   void *action_data_;

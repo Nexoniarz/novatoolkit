@@ -60,6 +60,17 @@ jobs:
             cmake --build build
             sh scripts/test-bsd.sh build/bin/ntk-tests
 
+  try:                                            # TEMPORARY
+    if: github.event_name == 'workflow_dispatch' && contains(inputs.systems, 'try')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - shell: bash
+        run: |
+          g++ tests/try_see_through.cpp -o try.exe -lgdi32 -luser32 -ldwmapi -lmsimg32 -luxtheme
+          ./try.exe
+
   windows:
     if: github.event_name == 'workflow_dispatch' && contains(inputs.systems, 'windows')
     runs-on: windows-latest
@@ -76,6 +87,17 @@ jobs:
         run: |
           exe=$(find build -name ntk-tests.exe | head -1)
           "$exe"
+      - name: Photographs
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem build -Recurse -Filter screen-reader-check.exe | Select-Object -First 1).FullName
+          scripts/look-windows.ps1 $exe photographs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-photographs
+          path: photographs
 
   macos:
     if: github.event_name == 'workflow_dispatch' && contains(inputs.systems, 'macos')

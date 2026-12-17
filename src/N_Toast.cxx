@@ -12,6 +12,7 @@
 
 #include <NTK/N_Toast.H>
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Accessible.H>
 #include <NTK/N_Motion.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Image_Surface.H>
@@ -28,7 +29,7 @@ static const int PAD = ICYUS_SPACE_4, HEIGHT = 48, MARGIN = ICYUS_SPACE_6, SHADO
 
 N_Toast::N_Toast(N_Window *owner, const char *msg, const char *action, N_Callback *cb, void *data,
                  N_Toast_Kind kind)
-: N_Window(0, 0, 10, 10), action_cb_(cb), action_data_(data), kind_(kind), owner_(owner),
+: N_Double_Window(0, 0, 10, 10), action_cb_(cb), action_data_(data), kind_(kind), owner_(owner),
   action_x_(0), over_action_(false), under_(0) {
   end();
   message_ = strdup(msg ? msg : "");
@@ -56,7 +57,7 @@ void N_Toast::layout_() {
   int maxw = owner_->w() - 2 * MARGIN;
   if (W > maxw) W = maxw;
   int H = HEIGHT + 2 * SHADOW;
-  N_Window::resize((owner_->w() - W) / 2, owner_->h() - H - MARGIN + SHADOW, W, H);
+  N_Double_Window::resize((owner_->w() - W) / 2, owner_->h() - H - MARGIN + SHADOW, W, H);
   action_x_ = action_ ? W - SHADOW - ICYUS_SPACE_2 - aw : W;
 }
 
@@ -149,7 +150,7 @@ int N_Toast::handle(int event) {
       }
       return 1;
   }
-  return N_Window::handle(event);
+  return N_Double_Window::handle(event);
 }
 
 void N_Toast::timeout_cb(void *t) {
@@ -168,10 +169,11 @@ N_Toast *N_Toast::show(N_Window *owner, const char *message, const char *action,
   current_ = t;
   n_toast_prepare = owner_draws;
   t->look_under_();
-  t->N_Window::show();
+  t->N_Double_Window::show();
   if (seconds > 0) Ntk::add_timeout(seconds, timeout_cb, t);
   N_Motion::set(t, 0, 0);       // start small, then grow
   t->redraw();
+  N_Accessible::changed(t);     // screen readers say it at once
   return t;
 }
 

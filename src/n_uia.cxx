@@ -48,7 +48,7 @@ enum {
 };
 enum {
   E_TextSelectionChanged = 20014, E_TextChanged = 20015, E_FocusChanged = 20005, E_ElementSelected = 20012,
-  E_StructureChanged = 20002
+  E_StructureChanged = 20002, E_MenuOpened = 20003, E_MenuClosed = 20007, E_LiveRegionChanged = 20024
 };
 enum {
   PR_ControlType = 30003, PR_LocalizedControlType = 30004, PR_Name = 30005, PR_HasKeyboardFocus = 30008,
@@ -79,6 +79,7 @@ static struct {
   HRESULT (WINAPI *RaiseChanged)(IRawElementProviderSimple *, int, VARIANT, VARIANT);
   BOOL (WINAPI *Listening)();
   HRESULT (WINAPI *NotSupported)(IUnknown **);
+  HRESULT (WINAPI *Notify)(IRawElementProviderSimple *, int kind, int processing, BSTR text, BSTR id);   // Windows 10
 } uia;
 
 static bool load() {
@@ -92,6 +93,7 @@ static bool load() {
       !GET(RaiseEvent, "UiaRaiseAutomationEvent") || !GET(RaiseChanged, "UiaRaiseAutomationPropertyChangedEvent") ||
       !GET(Listening, "UiaClientsAreListening")) return false;
   GET(NotSupported, "UiaGetReservedNotSupportedValue");     // may be missing
+  GET(Notify, "UiaRaiseNotificationEvent");
   #undef GET
   state = 1;
   return true;
@@ -946,7 +948,23 @@ static void changed(Provider *p, int property, VARIANT *now) {
 
 // After every round of events: tell what changed about the widget with the keyboard.
 static void check_cb(void *) {
-  if (!uia.Listening()) { last_focus = 0; return; }
+  static N_Widget *menu_was = 0;
+  if (!uia.Listening()) { last_focus = menu_was = 0; return; }
+  if (N_Widget *menu = n_menu_open()) {
+    if (!menu_was) {
+      Provider *m = provider(menu);
+      uia.RaiseEvent(m, E_MenuOpened);
+      m->Release();
+    }
+    menu_was = menu;
+  } else if (menu_was) {                          // it doesn't exist any more: the window it was in tells
+    menu_was = 0;
+    if (N_Window *win = Ntk::first_window()) {
+      Provider *m = provider(win->top_window());
+      uia.RaiseEvent(m, E_MenuClosed);
+      m->Release();
+    }
+  }
   Provider *p = focused();
   if (!p) { last_focus = 0; return; }
   N_Widget *f = p->w;
@@ -1016,6 +1034,16 @@ void n_a11y_bridge_forget(N_Widget *w) {
 void n_a11y_bridge_changed(N_Widget *w) {
   if (!w || !n_a11y_bridge_active()) return;
   Provider *p = provider(w);
+  if (N_Accessible::role(w) == N_ROLE_NOTIFICATION) {        // a toast: said at once
+    if (uia.Notify) {
+      BSTR text = SysAllocString(wide(N_Accessible::name(w) ? N_Accessible::name(w) : "").c_str()), id = SysAllocString(L"NTK.toast");
+      uia.Notify(p, 4 /* other */, 1 /* important, the most recent */, text, id);
+      SysFreeString(text);
+      SysFreeString(id);
+    } else uia.RaiseEvent(p, E_LiveRegionChanged);
+    p->Release();
+    return;
+  }
   VARIANT now;
   put(&now, N_Accessible::name(w));
   changed(p, PR_Name, &now);

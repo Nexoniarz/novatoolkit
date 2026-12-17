@@ -11,6 +11,9 @@
 #include <NTK/N_Button.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Toast.H>
+#include <string.h>
+#include <NTK/N_RGB_Image.H>
+#include <NTK/N_Motion.H>
 #include <NTK/n_draw.H>
 #include <math.h>
 
@@ -187,6 +190,28 @@ TEST(toast_stays_in_place_when_the_window_resizes) {
   CHECK_EQ(t->x(), (420 - w) / 2);
   CHECK_EQ(300 - t->y(), bottom);
   N_Toast::dismiss();
+}
+
+void n_icyus_env_reduced_motion(bool on);          // N_Icyus.cxx
+
+TEST(letters_stay_thin_while_a_switch_moves) {      // they were drawn over themselves
+  N_Double_Window win(200, 60);
+  N_Switch s(10, 10, 160, 32, "Sound");
+  win.end();
+  show(&win);
+  wait_until([&] { return !win.damage(); });
+  auto letters = [&] { win.make_current(); return n_capture_window(&win, 60, 10, 110, 32); };
+  N_RGB_Image *before = letters();
+  n_icyus_env_reduced_motion(false);
+  s.value(1);
+  wait_until([&] { return N_Motion::busy(); }, 1);
+  CHECK(N_Motion::busy());
+  wait_until([&] { return !N_Motion::busy() && !win.damage() && !s.damage(); });
+  n_icyus_env_reduced_motion(true);
+  N_RGB_Image *after = letters();
+  CHECK_EQ(memcmp(before->array, after->array, (size_t)before->data_w() * before->data_h() * 3), 0);
+  delete before;
+  delete after;
 }
 
 TEST(text_buffer_may_go_first) {                  // Windows ended the program here

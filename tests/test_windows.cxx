@@ -39,7 +39,7 @@ TEST(windows_dark_mode_and_accent) {
 }
 
 TEST(windows_font) {
-  CHECK(strstr(Ntk::get_font(NTK_HELVETICA), "Mona Sans"));
+  CHECK(strstr(Ntk::get_font(NTK_HELVETICA), "NTK Sans"));
 }
 
 // What the desktop gets, and what it makes of it.

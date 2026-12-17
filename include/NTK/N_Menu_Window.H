@@ -20,15 +20,13 @@
 #ifndef N_Menu_Window_H
 #define N_Menu_Window_H
 
-#include "N_Single_Window.H"
+#include "N_Double_Window.H"
 
 /**
-  The N_Menu_Window widget is a window type used for menus. By
-  default the window is drawn in the hardware overlay planes if they are
-  available so that the menu don't force the rest of the window to
-  redraw.
+  The N_Menu_Window widget is a window type used for menus, tooltips and
+  popovers. It is double buffered, so that it doesn't flicker.
 */
-class NTK_EXPORT N_Menu_Window : public N_Single_Window {
+class NTK_EXPORT N_Menu_Window : public N_Double_Window {
 public:
   ~N_Menu_Window();
   /** Creates a new N_Menu_Window widget using the given size, and label string. */

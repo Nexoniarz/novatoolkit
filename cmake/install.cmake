@@ -84,6 +84,14 @@ install(FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/OFL-MonaSans.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
 )
+if(WIN32)
+  install(FILES
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/NTKSans-Regular.ttf
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/NTKSans-Bold.ttf
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/OFL-NTKSans.txt
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
+  )
+endif()
 
 # Generate ntk-config
 

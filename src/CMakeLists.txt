@@ -792,8 +792,15 @@ if(HAVE_XRENDER)
 endif(HAVE_XRENDER)
 
 # Icyus scheme: where to find its font (Mona Sans), installed or in the source tree
+if(WIN32)                                        # GDI needs plain files: scripts/windows-font.py
+  set(ICYUS_FONT_INSTALLED NTKSans-Regular.ttf)
+  set(ICYUS_FONT_SOURCE ntk-sans/NTKSans-Regular.ttf)
+else()
+  set(ICYUS_FONT_INSTALLED MonaSans.ttf)
+  set(ICYUS_FONT_SOURCE mona-sans/MonaSans.ttf)
+endif()
 set_source_files_properties(N_Icyus.cxx PROPERTIES COMPILE_DEFINITIONS
-  "NTK_ICYUS_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/MonaSans.ttf\";NTK_ICYUS_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf\"")
+  "NTK_ICYUS_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/${ICYUS_FONT_INSTALLED}\";NTK_ICYUS_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/${ICYUS_FONT_SOURCE}\"")
 
 # Icyus scheme: follow the desktop through the freedesktop portal (D-Bus)
 if(NTK_USE_DBUS AND DBUS_FOUND)

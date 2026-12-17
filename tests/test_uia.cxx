@@ -17,6 +17,11 @@
 #include <NTK/N_Task.H>
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Tree.H>
+#include <NTK/N_Choice.H>
+#include <NTK/N_Menu_Item.H>
+#include <NTK/N_Toast.H>
+#include <atomic>
+#include <mutex>
 #include <stdio.h>
 #include <thread>
 
@@ -305,6 +310,78 @@ TEST(uia_client) {
     CHECK_EQ(names.substr(0, 12), "Main window:");
     CHECK(names.find("[Press me]") != std::string::npos);      // the title bar is one, too
   }
+  _putenv("NTK_A11Y=0");
+}
+
+// What pops up is said: a toast, and the items of a menu.
+struct Ears : IUIAutomationNotificationEventHandler, IUIAutomationFocusChangedEventHandler {
+  std::mutex m;
+  std::string heard;
+  void hear(const std::string &s) { std::lock_guard<std::mutex> l(m); heard += "[" + s + "]"; }
+  bool has(const char *s) { std::lock_guard<std::mutex> l(m); return heard.find(s) != std::string::npos; }
+  ULONG STDMETHODCALLTYPE AddRef() override { return 2; }                // lives as long as the test
+  ULONG STDMETHODCALLTYPE Release() override { return 1; }
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **out) override {
+    if (id == __uuidof(IUIAutomationFocusChangedEventHandler)) *out = static_cast<IUIAutomationFocusChangedEventHandler *>(this);
+    else if (id == __uuidof(IUIAutomationNotificationEventHandler) || id == __uuidof(IUnknown)) *out = static_cast<IUIAutomationNotificationEventHandler *>(this);
+    else { *out = 0; return E_NOINTERFACE; }
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE HandleNotificationEvent(IUIAutomationElement *, NotificationKind, NotificationProcessing, BSTR text, BSTR) override {
+    hear(str(text));
+    return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE HandleFocusChangedEvent(IUIAutomationElement *e) override {
+    BSTR name = 0;
+    if (e) e->get_CurrentName(&name);
+    hear(str(name));
+    return S_OK;
+  }
+};
+
+TEST(uia_says_popups) {
+  _putenv("NTK_A11Y=1");
+  N_Double_Window win(320, 300, "Main window");
+  N_Choice colour(10, 10, 200, 30);
+  colour.add("Red|Green|Blue");
+  colour.value(1);
+  win.end();
+  show(&win);
+  static Ears ears;
+  static std::atomic<int> state;                            // 1: listens, -1: can't, 2: stop, 3: stopped
+  HWND hwnd = n_xid(&win);
+  std::thread t([hwnd] {
+    CoInitializeEx(0, COINIT_MULTITHREADED);
+    IUIAutomation5 *c = 0;
+    IUIAutomationElement *e = 0;
+    CoCreateInstance(__uuidof(CUIAutomation8), 0, CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation5), (void **)&c);
+    if (c) c->ElementFromHandle(hwnd, &e);
+    bool ok = c && e && SUCCEEDED(c->AddNotificationEventHandler(e, TreeScope_Subtree, 0, &ears)) &&
+              SUCCEEDED(c->AddFocusChangedEventHandler(0, &ears));
+    state = ok ? 1 : -1;
+    while (ok && state != 2) Sleep(10);
+    if (ok) c->RemoveAllEventHandlers();
+    if (e) e->Release();
+    if (c) c->Release();
+    CoUninitialize();
+    state = 3;
+  });
+  wait_until([] { return state != 0; }, 20);
+  if (state == 1) {
+    wait_until([] { return false; }, 0.5);
+    N_Toast::show(&win, "Hello from NTK");
+    wait_until([] { return ears.has("[Hello from NTK]"); });
+    N_Toast::dismiss();
+    colour.take_focus();
+    Ntk::add_timeout(2, [](void *) { if (Ntk::grab()) key(Ntk::grab(), NTK_Escape, 0, "\033"); });
+    click(&colour);                               // returns when the menu is closed
+    wait_until([] { return ears.has("[Green]"); }, 2);
+    if (!ears.has("[Hello from NTK]") || !ears.has("[Green]")) check_failed(__FILE__, __LINE__, "heard: " + ears.heard);
+    state = 2;
+  } else printf("    (no UI Automation client here)\n");
+  wait_until([] { return state == 3; }, 20);
+  if (state != 3) { t.detach(); exit(1); }
+  t.join();
   _putenv("NTK_A11Y=0");
 }
 #endif

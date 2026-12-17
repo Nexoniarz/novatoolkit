@@ -15,7 +15,6 @@
 //
 
 // This is the window type used by N_Menu to make the pop-ups.
-// It draws in the overlay planes if possible.
 
 // Also here is the implementation of the mouse & keyboard grab,
 // which are used so that clicks outside the program's windows
@@ -31,13 +30,13 @@ N_Menu_Window::~N_Menu_Window() {
 
 
 N_Menu_Window::N_Menu_Window(int W, int H, const char *l)
-: N_Single_Window(W,H,l)
+: N_Double_Window(W,H,l)
 {
   image(0);
 }
 
 
 N_Menu_Window::N_Menu_Window(int X, int Y, int W, int H, const char *l)
-: N_Single_Window(X,Y,W,H,l) {
+: N_Double_Window(X,Y,W,H,l) {
   image(0);
 }
