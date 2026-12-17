@@ -21,6 +21,7 @@ add_executable(ntk-tests
   test_rich.cxx
   test_signal.cxx
   test_task.cxx
+  test_touch.cxx
   test_action.cxx
   test_uia.cxx
   test_undo.cxx

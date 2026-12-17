@@ -15,11 +15,11 @@
 //
 
 extern "C" {
-#include <string>
 #include <pthread.h>
 }
 
 #include <config.h>
+#include <string>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
 #include "N_Window_Driver.H"

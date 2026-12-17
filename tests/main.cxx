@@ -109,7 +109,7 @@ bool wait_until(std::function<bool()> done, double seconds) {
 }
 
 int main(int argc, char **argv) {
-  setvbuf(stdout, 0, _IOLBF, 0);
+  setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0
   Ntk::scheme("icyus");
   int ran = 0, bad = 0;
   for (Test *t = first; t; t = t->next) {

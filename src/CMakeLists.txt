@@ -174,6 +174,7 @@ set(CPPFILES
   N_Notify.cxx
   n_icon_theme.cxx
   n_atspi.cxx
+  n_touch.cxx
   n_a11y_objects.cxx
   n_uia.cxx
   N_Avatar.cxx
