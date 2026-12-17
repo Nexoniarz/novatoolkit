@@ -33,7 +33,7 @@ bool N_Android_Screen_Driver::fill_screen = true;
 void n_android_fill_screen(bool on) { N_Android_Screen_Driver::fill_screen = on; }
 
 N_Android_Screen_Driver::N_Android_Screen_Driver()
-: base_(1), scale_(1), dirty_(false), focus_waits_(false), active_(true), keyboard_again_(false), edits_(0) {
+: base_(1), scale_(1), dirty_(false), focus_waits_(false), active_(true), keyboard_again_(false), used_(false), edits_(0) {
   N_Android_Size none = { 800, 600, 0, 0, 0, 0, 0, 1 };
   size_ = none;
   num_screens = 1;
@@ -282,6 +282,7 @@ static int state_of(int meta) {
 }
 
 void N_Android_Screen_Driver::touch(int action, float x, float y, double t) {
+  used_ = true;
   int X = (int)::floor(x / scale_), Y = (int)::floor(y / scale_);
   switch (action) {
     case 0: n_touch_down(X, Y, t); break;
@@ -299,6 +300,7 @@ void N_Android_Screen_Driver::touch(int action, float x, float y, double t) {
   }
 }
 void N_Android_Screen_Driver::mouse(int action, float x, float y, int button, int meta, double t) {
+  used_ = true;
   n_pointer(action == 0 ? NTK_MOVE : action == 1 ? NTK_PUSH : NTK_RELEASE, (int)::floor(x / scale_), (int)::floor(y / scale_), button, state_of(meta), t);
 }
 void N_Android_Screen_Driver::wheel(float x, float y, float dx, float dy) {
@@ -438,7 +440,7 @@ void N_Android_Screen_Driver::tell_keyboard() {
   static std::string was;
   jobject view = n_android_view();
   if (!view) return;
-  N_Widget *f = active_ ? Ntk::focus() : 0;
+  N_Widget *f = active_ && used_ ? Ntk::focus() : 0;          // not just because the app has started
   int now = 0;
   std::string before, selected, after;
   if (N_Input_ *in = dynamic_cast<N_Input_ *>(f)) {

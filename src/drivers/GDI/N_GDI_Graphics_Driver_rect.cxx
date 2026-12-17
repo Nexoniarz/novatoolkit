@@ -76,10 +76,26 @@ void N_GDI_Graphics_Driver::rect_unscaled(int x, int y, int w, int h) {
   }
 }
 
+extern int n_gdi_backdrop;                        // N_WinAPI_Window_Driver.cxx
+extern HDC n_gdi_backdrop_dc;
+
 void N_GDI_Graphics_Driver::rectf_unscaled(int x, int y, int w, int h) {
   RECT rect;
   rect.left = x; rect.top = y;
   rect.right = (x + w); rect.bottom = (y + h);
+  // N_Window::background_opacity(): what is painted in the window's colour is
+  // background, whoever paints it (see N_WinAPI_Window_Driver::flush_see_through())
+  N_Window *win = n_gdi_backdrop >= 0 && gc_ == n_gdi_backdrop_dc ? N_Window::current() : 0;
+  if (win && ((Ntk::get_color(color()) ^ Ntk::get_color(win->color())) & ~0xffu) == 0) {
+    uchar c[3];
+    Ntk::get_color(win->color(), c[0], c[1], c[2]);
+    double o = win->background_opacity();
+    for (int i = 0; i < 3; i++) c[i] = uchar(c[i] * o + n_gdi_backdrop * (1 - o) + 0.5);
+    HBRUSH b = CreateSolidBrush(RGB(c[0], c[1], c[2]));
+    FillRect(gc_, &rect, b);
+    DeleteObject(b);
+    return;
+  }
   FillRect(gc_, &rect, n_brush());
 }
 

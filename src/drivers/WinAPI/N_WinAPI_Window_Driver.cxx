@@ -42,6 +42,7 @@ N_WinAPI_Window_Driver::N_WinAPI_Window_Driver(N_Window *win)
 {
   icon_ = new icon_data;
   shape_data_ = NULL;
+  see_through_ = NULL;
   memset(icon_, 0, sizeof(icon_data));
   cursor = NULL;
   screen_num_ = -1;
@@ -55,6 +56,7 @@ N_WinAPI_Window_Driver::~N_WinAPI_Window_Driver()
     delete shape_data_;
   }
   delete icon_;
+  drop_see_through();
 }
 
 
@@ -445,6 +447,7 @@ extern char n_i_own_selection[2];
 
 
 void N_WinAPI_Window_Driver::hide() {
+  drop_see_through();
   N_X* ip = N_X::flx(pWindow);
   // STR#3079: if there remains a window and a non-modal window, and the window is deleted,
   // the app remains running without any apparent window.
@@ -573,12 +576,152 @@ void N_WinAPI_Window_Driver::make_fullscreen(int X, int Y, int W, int H) {
 
 #endif // !defined(NTK_DOXYGEN) // FIXME - silence Doxygen warning
 
+// ------------------------------------------------------------------ see-through windows
+
+// GDI knows no alpha. So such a window is drawn twice, on black and on white:
+// where both are the same it is solid, and the difference tells how much of
+// what lies behind shows through. The desktop (DWM) does the rest.
+
+int n_gdi_backdrop = -1;                          // 0 or 255 while that happens
+HDC n_gdi_backdrop_dc = 0;
+
+struct N_WinAPI_Window_Driver::see_through_data {
+  int w, h;
+  HBITMAP map[2];
+  DWORD *bits[2];
+  see_through_data(int W, int H) : w(W), h(H) {
+    BITMAPINFO i;
+    memset(&i, 0, sizeof(i));
+    i.bmiHeader.biSize = sizeof(i.bmiHeader);
+    i.bmiHeader.biWidth = W;
+    i.bmiHeader.biHeight = -H;
+    i.bmiHeader.biPlanes = 1;
+    i.bmiHeader.biBitCount = 32;
+    for (int k = 0; k < 2; k++) {
+      bits[k] = 0;
+      map[k] = CreateDIBSection(0, &i, DIB_RGB_COLORS, (void **)&bits[k], 0, 0);
+    }
+  }
+  ~see_through_data() { for (int k = 0; k < 2; k++) if (map[k]) DeleteObject(map[k]); }
+};
+
+void N_WinAPI_Window_Driver::drop_see_through() { delete see_through_; see_through_ = 0; }
+
+static FARPROC dwm(const char *name) {
+  static HMODULE m = LoadLibraryW(L"dwmapi.dll");
+  return m ? GetProcAddress(m, name) : 0;
+}
+
+bool N_WinAPI_Window_Driver::translucent() {
+  static bool can = dwm("DwmEnableBlurBehindWindow") != 0;
+  return can && pWindow->background_opacity() < 1 && !pWindow->parent() && !pWindow->as_gl_window();
+}
+
+void N_WinAPI_Window_Driver::see_through(bool on) {
+  struct { DWORD flags; BOOL enable; HRGN region; BOOL maximized; } b = { 3, on, 0, FALSE };
+  HRESULT (WINAPI *enable)(HWND, const void *) = 0;
+  *(void **)&enable = (void *)dwm("DwmEnableBlurBehindWindow");
+  if (!enable) return;
+  b.region = CreateRectRgn(0, 0, -1, -1);         // nothing to blur, but use the alpha
+  enable(n_xid(pWindow), &b);
+  DeleteObject(b.region);
+  if (!on) drop_see_through();
+  opacity_changed();
+  blur_behind_changed();
+}
+
+void N_WinAPI_Window_Driver::translucency_changed() {
+  if (pWindow->parent() || !shown()) return;
+  see_through(translucent());
+  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) if (w->top_window() == pWindow) w->redraw();
+}
+
+// Windows 11 blurs behind a window if its frame covers all of it.
+void N_WinAPI_Window_Driver::blur_behind_changed() {
+  if (pWindow->parent() || !shown()) return;
+  HRESULT (WINAPI *extend)(HWND, const int *) = 0;
+  HRESULT (WINAPI *set)(HWND, DWORD, LPCVOID, DWORD) = 0;
+  *(void **)&extend = (void *)dwm("DwmExtendFrameIntoClientArea");
+  *(void **)&set = (void *)dwm("DwmSetWindowAttribute");
+  if (!extend || !set) return;
+  DWORD kind = pWindow->blur_behind() && translucent() ? 3 /* DWMSBT_TRANSIENTWINDOW */ : 1 /* none */;
+  bool ok = set(n_xid(pWindow), 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &kind, sizeof(kind)) >= 0;
+  int all = ok && kind == 3 ? -1 : 0;
+  const int margins[4] = { all, all, has_header_bar() && !all ? 1 : all, all };
+  extend(n_xid(pWindow), margins);
+}
+
+void N_WinAPI_Window_Driver::clear_to_transparent() {
+  if (n_gdi_backdrop < 0) return;
+  RECT r = { 0, 0, see_through_->w, see_through_->h };
+  FillRect(n_gdi_backdrop_dc, &r, (HBRUSH)GetStockObject(n_gdi_backdrop ? WHITE_BRUSH : BLACK_BRUSH));
+}
+
+void N_WinAPI_Window_Driver::flush() { if (!flush_see_through()) N_Window_Driver::flush(); }
+
+// False: this is a usual window.
+bool N_WinAPI_Window_Driver::flush_see_through() {
+  bool clear = translucent();
+  if (!clear && !(pWindow->parent() && !pWindow->as_gl_window() && driver(pWindow->top_window())->translucent())) return false;
+  if (!shown()) return true;
+  RECT r;
+  if (!GetClientRect(n_xid(pWindow), &r) || r.right < 1 || r.bottom < 1) return true;
+  pWindow->make_current();
+  N_X *i = N_X::flx(pWindow);
+  if (i->region) { n_graphics_driver->XDestroyRegion(i->region); i->region = 0; }
+  bool fresh = see_through_ && see_through_->w == r.right && see_through_->h == r.bottom;
+  if (!fresh) { drop_see_through(); see_through_ = new see_through_data(r.right, r.bottom); }
+  see_through_data &d = *see_through_;
+  if (!d.bits[0] || !d.bits[1]) { drop_see_through(); return false; }
+  HDC window_dc = n_gc;
+  if (!fresh || (pWindow->damage() & ~NTK_DAMAGE_EXPOSE)) {
+    for (int k = 0; k <= (clear ? 1 : 0); k++) {
+      HDC dc = n_makeDC(d.map[k]);
+      int saved = SaveDC(dc);
+      n_gc = dc;
+      n_graphics_driver->gc(dc);
+      n_graphics_driver->clip_region(0);
+      if (clear) { n_gdi_backdrop = k * 255; n_gdi_backdrop_dc = dc; }
+      pWindow->clear_damage(NTK_DAMAGE_ALL);      // all of it, both times
+      draw();
+      if (pWindow->as_overlay_window() && overlay() == pWindow) pWindow->as_overlay_window()->draw_overlay();
+      n_gdi_backdrop = -1;
+      n_gdi_backdrop_dc = 0;
+      RestoreDC(dc, saved);
+      DeleteDC(dc);
+    }
+    n_gc = window_dc;
+    n_graphics_driver->gc(window_dc);
+    n_graphics_driver->clip_region(0);
+    GdiFlush();
+    int fade = int(pWindow->top_window()->opacity() * 255 + 0.5);
+    for (int k = 0, n = d.w * d.h; k < n; k++) {
+      DWORD p = d.bits[0][k];
+      int a = clear ? 255 - int((d.bits[1][k] >> 8) & 255) + int((p >> 8) & 255) : 255;
+      a = a < 0 ? 0 : a > 255 ? 255 : a;
+      DWORD q = DWORD(a * fade / 255) << 24;
+      for (int c = 0; c < 24; c += 8) {           // ClearType colours the edges of letters
+        int v = (p >> c) & 255;
+        q |= DWORD((v > a ? a : v) * fade / 255) << c;
+      }
+      d.bits[0][k] = q;
+    }
+  }
+  HDC dc = CreateCompatibleDC(window_dc);
+  HGDIOBJ old = SelectObject(dc, d.map[0]);
+  BitBlt(window_dc, 0, 0, d.w, d.h, dc, 0, 0, SRCCOPY);
+  SelectObject(dc, old);
+  DeleteDC(dc);
+  return true;
+}
+
 // N_Window::opacity()
 void N_WinAPI_Window_Driver::opacity_changed() {
   if (pWindow->parent()) return;
   HWND h = n_xid(pWindow);
   LONG style = GetWindowLong(h, GWL_EXSTYLE);
-  if (pWindow->opacity() >= 1) { SetWindowLong(h, GWL_EXSTYLE, style & ~WS_EX_LAYERED); return; }
+  if (translucent()) pWindow->redraw();                      // it goes into each pixel
+  if (pWindow->opacity() >= 1 || translucent()) { SetWindowLong(h, GWL_EXSTYLE, style & ~WS_EX_LAYERED); return; }
   SetWindowLong(h, GWL_EXSTYLE, style | WS_EX_LAYERED);
   SetLayeredWindowAttributes(h, 0, (BYTE)(pWindow->opacity() * 255 + 0.5), LWA_ALPHA);
 }

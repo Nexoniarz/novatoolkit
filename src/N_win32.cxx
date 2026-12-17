@@ -2896,7 +2896,8 @@ int N_WinAPI_Window_Driver::set_cursor(const N_RGB_Image *image, int hotx, int h
 void N_WinAPI_Window_Driver::show() {
   if (!shown()) {
     makeWindow();
-    if (pWindow->opacity() < 1 && shown()) opacity_changed();
+    if (shown() && translucent()) see_through(true);
+    else if (pWindow->opacity() < 1 && shown()) opacity_changed();
   } else {
     // Once again, we would lose the capture if we activated the window.
     N_X *i = N_X::flx(pWindow);

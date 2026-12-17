@@ -50,6 +50,7 @@ set(SIMPLE_SOURCES
   nativefilechooser-simple
   nativefilechooser-simple-app
   progress-simple
+  screen-reader-check
   see-through
   shapedwindow
   simple-terminal

@@ -65,6 +65,7 @@ final class NtkReader extends AccessibilityNodeProvider {
     if ((st & EDITABLE) != 0 || n.texts[2] != null) {
       i.setText(n.texts[2]);
       i.setHintText(n.texts[0]);
+      if ((st & EDITABLE) == 0) i.setContentDescription(n.texts[0] + ", " + n.texts[2]);     // a hint is read in fields only
       i.setEditable((st & EDITABLE) != 0);
       i.setMultiLine((st & MULTI_LINE) != 0);
       i.setPassword(a[0] == PASSWORD);

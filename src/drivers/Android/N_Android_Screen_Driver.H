@@ -18,7 +18,7 @@ int n_android_z(const N_Window *w);               // the higher, the nearer
 class N_Android_Screen_Driver : public N_Unix_Screen_Driver {
   float base_, scale_;                            // pixels per NTK unit: as it should be, and with zoom
   N_Android_Size size_;
-  bool dirty_, focus_waits_, active_, keyboard_again_;
+  bool dirty_, focus_waits_, active_, keyboard_again_, used_;
   int edits_;                                     // the last change by the keyboard on the screen
   static void focus_cb(void *);
   static void refit_cb(void *);

@@ -2,6 +2,7 @@
 #ifdef _WIN32
 #include "test.h"
 #include <windows.h>
+#include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Header_Bar.H>
 #include <NTK/N_Icyus.H>
@@ -39,6 +40,66 @@ TEST(windows_dark_mode_and_accent) {
 
 TEST(windows_font) {
   CHECK(strstr(Ntk::get_font(NTK_HELVETICA), "Mona Sans"));
+}
+
+// What the desktop gets, and what it makes of it.
+TEST(windows_see_through) {
+  N_Window behind(100, 100, 300, 200);
+  behind.border(0);
+  behind.color(n_rgb_color(255, 255, 255));
+  behind.end();
+  N_Double_Window win(100, 100, 300, 200);
+  win.border(0);
+  win.color(n_rgb_color(200, 0, 0));
+  win.background_opacity(0.5);
+  N_Box solid(100, 50, 100, 100);
+  solid.box(NTK_FLAT_BOX);
+  solid.color(n_rgb_color(0, 0, 200));
+  N_Window child(200, 50, 50, 50);
+  child.color(n_rgb_color(0, 200, 0));
+  child.end();
+  win.end();
+  show(&behind);
+  show(&win);
+  win.show();
+  CHECK(win.translucent());
+  wait_until([&] { return !win.damage() && !child.damage(); });
+  Ntk::wait(0.3);
+  BITMAPINFO i;
+  memset(&i, 0, sizeof(i));
+  i.bmiHeader.biSize = sizeof(i.bmiHeader);
+  i.bmiHeader.biWidth = 300;
+  i.bmiHeader.biHeight = -200;
+  i.bmiHeader.biPlanes = 1;
+  i.bmiHeader.biBitCount = 32;
+  DWORD *bits = 0;
+  HDC dc = CreateCompatibleDC(0);
+  HBITMAP map = CreateDIBSection(0, &i, DIB_RGB_COLORS, (void **)&bits, 0, 0);
+  SelectObject(dc, map);
+  auto near_to = [](DWORD p, int r, int g, int b) {
+    return abs(int(p >> 16 & 255) - r) < 4 && abs(int(p >> 8 & 255) - g) < 4 && abs(int(p & 255) - b) < 4;
+  };
+  auto say = [&](const char *what, DWORD p) { char t[80]; snprintf(t, sizeof(t), "%s: %08lx", what, (unsigned long)p); check_failed(__FILE__, __LINE__, t); };
+  HDC from = GetDC(n_xid(&win));                              // what was given: premultiplied
+  BitBlt(dc, 0, 0, 300, 200, from, 0, 0, SRCCOPY);
+  ReleaseDC(n_xid(&win), from);
+  GdiFlush();
+  if (!near_to(bits[20 * 300 + 20], 100, 0, 0)) say("background", bits[20 * 300 + 20]);
+  if (!near_to(bits[70 * 300 + 120], 0, 0, 200)) say("solid", bits[70 * 300 + 120]);
+  bool wine = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != 0;
+  if (!wine) {                                                // there is a desktop that blends
+    from = GetDC(0);
+    POINT at = { 0, 0 };
+    ClientToScreen(n_xid(&win), &at);
+    BitBlt(dc, 0, 0, 300, 200, from, at.x, at.y, SRCCOPY);
+    ReleaseDC(0, from);
+    GdiFlush();
+    if (!near_to(bits[20 * 300 + 20], 228, 128, 128)) say("background on the screen", bits[20 * 300 + 20]);
+    if (!near_to(bits[70 * 300 + 120], 0, 0, 200)) say("solid on the screen", bits[70 * 300 + 120]);
+    if (!near_to(bits[70 * 300 + 220], 0, 200, 0)) say("child on the screen", bits[70 * 300 + 220]);
+  }
+  DeleteDC(dc);
+  DeleteObject(map);
 }
 
 static std::string answer;

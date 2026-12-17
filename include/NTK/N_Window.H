@@ -118,13 +118,14 @@ public:
   /** Makes the window's background see-through: the parts painted in the
     window's color(). Text, buttons and fields stay solid. 0 clear, 1 solid.
     Going from 1 to less (or back) on X11 hides the window and shows it again,
-    so better set it before show(). Linux/BSD; elsewhere the window stays solid.
+    so better set it before show(). On Windows such a window is drawn twice each
+    time, so use it for windows with little in them.
     \see translucent() */
   void background_opacity(double o);
   double background_opacity() const { return background_opacity_; }
 
   /** Asks the desktop to blur what lies behind a see-through window. Not all
-    can: KWin and compositors with ext-background-effect-v1 do. Without it
+    can: KWin and compositors with ext-background-effect-v1, macOS and Windows 11 do. Without it
     the background is just see-through: use an opacity of 0.8 or more so that
     text stays readable. To blur things inside a window see N_Glass. */
   void blur_behind(bool on);

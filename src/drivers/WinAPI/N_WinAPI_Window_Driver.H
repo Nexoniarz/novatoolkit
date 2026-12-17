@@ -62,6 +62,12 @@ class N_WinAPI_Window_Driver : public N_Window_Driver
 private:
   void shape_bitmap_(N_Image* b);
   void opacity_changed() NTK_OVERRIDE;
+  // see-through windows
+  struct see_through_data;
+  see_through_data *see_through_;
+  void see_through(bool on);
+  bool flush_see_through();
+  void drop_see_through();
   void shape_alpha_(N_Image* img, int offset) NTK_OVERRIDE;
 public:
   N_WinAPI_Window_Driver(N_Window*);
@@ -86,6 +92,11 @@ public:
   void size_range() NTK_OVERRIDE {
     // currently nothing to do
   }
+  bool translucent() NTK_OVERRIDE;
+  void translucency_changed() NTK_OVERRIDE;
+  void blur_behind_changed() NTK_OVERRIDE;
+  void clear_to_transparent() NTK_OVERRIDE;
+  void flush() NTK_OVERRIDE;
   void flush_double() NTK_OVERRIDE;
   void flush_overlay() NTK_OVERRIDE;
   void draw_begin() NTK_OVERRIDE;
