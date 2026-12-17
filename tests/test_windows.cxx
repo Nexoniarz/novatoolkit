@@ -88,6 +88,11 @@ TEST(windows_see_through) {
   if (!near_to(bits[70 * 300 + 120], 0, 0, 200)) say("solid", bits[70 * 300 + 120]);
   bool wine = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != 0;
   if (!wine) {                                                // there is a desktop that blends
+    // above whatever else is there, such as the console the tests run in
+    SetWindowPos(n_xid(&behind), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(n_xid(&win), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Ntk::wait(0.3);
+    Ntk::wait(0.3);
     from = GetDC(0);
     POINT at = { 0, 0 };
     ClientToScreen(n_xid(&win), &at);
