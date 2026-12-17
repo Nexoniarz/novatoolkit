@@ -29,7 +29,7 @@ See [icyus.md](icyus.md).
 - [x] Follow the desktop on Windows: dark mode, accent, contrast, animations,
       text size; dark title bars
 - [x] Mona Sans on Windows (apps bring the file along)
-- [ ] Both on macOS
+- [x] Both on macOS
 - [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
       selection, tooltips
 - [x] Icyus tabs
@@ -41,7 +41,8 @@ See [icyus.md](icyus.md).
       radios, nav, toasts; reduced motion respected
 - [x] Elevation shadows (cards, toasts); shadows drawn under neighbours
 - [x] Translucent windows, blur, glass panels (`N_Window::blur_behind()`, `N_Glass`)
-- [ ] Transparency on Windows (only whole windows now) and macOS
+- [x] Transparency on macOS and Android
+- [ ] Transparency inside windows on Windows (only whole windows now)
 - [x] Shadows for menus and tooltips
 - [x] Focus rings only after keyboard use (focus-visible)
 - [x] Looked at in scale 1.5 (X11) and 2 (Wayland)
@@ -59,7 +60,9 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Menus: menu items while a menu is open
 - [x] Windows: UI Automation (tested in Wine)
 - [ ] ... heard with Narrator and NVDA on a real machine
-- [ ] macOS: NSAccessibility
+- [x] macOS: NSAccessibility (tested by a client, not heard)
+- [x] Android: accessibility nodes (read by Android's own test tool, not heard
+      with TalkBack)
 - [ ] ... heard with Orca (tried with a test client only)
 - [x] Keyboard: Tab reaches the widgets, F10 the menu bar; dials, check lists
       and positioners have keys; the focus scrolls into view
@@ -73,7 +76,7 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Desktop notifications (`N_Notify`), Linux/BSD
 - [x] Icon themes (`N_Icon`), Linux/BSD
 - [x] Notifications on Windows (without buttons)
-- [ ] Notifications on macOS
+- [x] Notifications on macOS and Android
 - [x] Header bar: `N_Header_Bar`, a title bar with controls
 - [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`
 - [x] Adaptive layouts (window gets narrow → layout changes): `N_Split_View`
@@ -95,7 +98,7 @@ See [building-apps.md](building-apps.md).
 - [x] Right-to-left layout: containers, menus, data views, buttons, labels
 - [x] Right-to-left: cursor and selection in mixed text; tabs, menu bar,
       sliders, progress, search field
-- [ ] Mixed text on Windows and macOS (needs their text engines)
+- [x] Mixed text on Windows and macOS
 - [x] Rich text editing (`N_Rich_Editor`)
 - [x] Rich text: lines of different heights, pictures, tables, copying
       formats to and from other apps
@@ -109,10 +112,13 @@ See [building-apps.md](building-apps.md).
 
 ## 0.6: Platforms
 - [x] Windows: builds with MinGW, tests pass in Wine (`./ntk windows --test`)
-- [ ] Windows verified on a real machine (Visual Studio, demos, HiDPI)
-- [ ] macOS verified
-- [ ] BSD verified (X11 and Wayland)
-- [ ] Android: new backend, long-term
+- [x] Windows: builds with Visual Studio, tests run on a real Windows (GitHub)
+- [ ] ... demos and HiDPI looked at on a real machine
+- [x] macOS: tests pass on a real Mac (GitHub)
+- [x] BSD: tests pass on FreeBSD, X11 and Wayland
+- [x] Touch: taps, scrolling with a fling, long press
+- [x] Android: new backend, `./ntk android` (tests pass in the emulator)
+- [ ] ... on a real phone; OpenGL
 - [ ] iOS: new backend, long-term
 
 ## Later
@@ -123,6 +129,6 @@ See [building-apps.md](building-apps.md).
 - [x] Automated test suite (`./ntk test`, headless, X11 and Wayland)
 - [x] CI: GitHub Actions, Linux and Wine on every push; a real Windows and
       macOS by hand
-- [ ] ... its first run, and whatever macOS and Visual Studio find
+- [x] ... its first run, and what macOS and Visual Studio found
 - Python bindings
 - Releases and packages

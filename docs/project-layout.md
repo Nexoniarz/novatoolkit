@@ -61,9 +61,10 @@ platform implements a set of *driver* classes:
 | `Cairo/` | Drawing with Cairo (used on Wayland, and on X11 by default) |
 | `WinAPI/`, `GDI/` | Windows |
 | `Cocoa/`, `Quartz/`, `Darwin/` | macOS |
+| `Android/` | Android; its Java part is in `Android/java/` |
 | `Posix/`, `Unix/` | Shared code for Unix-like systems |
 | `OpenGL/` | OpenGL windows and drawing |
 | `PostScript/`, `SVG/` | Printing and vector output |
 
-A new platform (e.g. Android) means a new set of drivers, not changes all
+A new platform (e.g. iOS) means a new set of drivers, not changes all
 over the toolkit.

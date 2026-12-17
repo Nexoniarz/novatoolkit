@@ -140,3 +140,15 @@ motion and type. NTK apps and Icyus web pages then look like one family.
 - **Licences.** Icyus is Apache-2.0 and belongs to the NTK project owner, who
   chose to use it here. Mona Sans is SIL OFL 1.1 and ships unchanged with its
   licence in `third_party/fonts/mona-sans/`.
+
+## Android: one view, NTK's own windows in it
+
+- **One activity, one view.** Android has no small windows for an app to place,
+  but NTK needs them for menus, tooltips and dialogs. So every NTK window draws
+  on a bitmap and the view puts them together.
+- **`main()` has its own thread.** Programs call `Ntk::run()` and modal dialogs
+  wait in loops; Android's thread may never wait.
+- **The on-screen keyboard edits a copy** of the text, with Android's own
+  rules, and NTK gets the difference. Suggestions and autocorrect then work in
+  every field.
+- **No Gradle.** A script calls the SDK's tools; an app needs nothing else.

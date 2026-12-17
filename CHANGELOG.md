@@ -6,6 +6,17 @@
   The desktop moves, resizes and maximizes the window as usual, on X11,
   Wayland and Windows. `N_Window::user_move()` and `user_resize()` do it for
   other windows without a border. Example: `header-bar`.
+- **Android:** a new backend. Windows fill the screen, the keyboard on the
+  screen works with suggestions, files come from Android's picker, dark mode
+  and accent colour follow the system, screen readers can read the widgets.
+  `./ntk android <name> --run` builds an app without Gradle; see
+  [docs/android.md](docs/android.md).
+- **Touch:** a finger scrolls and flings, a long press opens the context menu
+  or selects text.
+- **macOS** follows the system's look, has Mona Sans, notifications, VoiceOver
+  support and see-through windows.
+- **Fixed:** a text buffer may be deleted before the editors that show it; that
+  crashed.
 - **Windows** follows the system's dark mode, accent colour, contrast, animation
   setting and text size; title bars are dark in dark mode; Mona Sans is
   used if the app brings it; `N_Notify` works.

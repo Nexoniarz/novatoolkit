@@ -21,18 +21,23 @@ Inside the dev shell (`nix develop`) you can use CMake directly:
 ## Automated tests
 
 ```sh
-./ntk test                    # everything, on X11 and then on Wayland
+./ntk test                    # everything, on X11 and on two Wayland desktops
 ./ntk test --x11 view task    # only X11, only tests with "view" or "task" in their name
 ```
 
-They need no screen: `./ntk test` starts a virtual X server and a headless
-Wayland compositor of its own. The tests are in `tests/`; `tests/test.h` has
+They need no screen: `./ntk test` starts a virtual X server, weston and sway
+of its own (`--x11`, `--wayland`, `--sway`: only that one). The tests are in `tests/`; `tests/test.h` has
 the checks and a pretend user (`click()`, `key()`, `type()`, `drag()`).
 Every bug that is fixed gets a test that failed before.
 
 GitHub runs them on every push to `main` (`.github/workflows/tests.yml`): Linux, and
 Windows in Wine. Started by hand (Actions, Tests, Run workflow), it also builds and
-tests on a real Windows and on macOS.
+tests on a real Windows, on macOS and on FreeBSD; `systems` says which. A Mac
+costs ten times the minutes of Linux:
+
+```sh
+gh workflow run Tests --ref my-branch -f systems="windows macos"
+```
 
 Tests don't see ugliness: look at a screenshot, too (below). The `unittests`
 demo is a separate, visual check of drawing.
@@ -42,6 +47,18 @@ demo is a separate, visual check of drawing.
 `./ntk windows` builds everything with MinGW into `build/windows/bin`;
 `./ntk windows --test` also runs the tests in Wine, in a temporary Wine folder.
 Wine is not Windows: try important changes on a real machine, too.
+
+## FreeBSD
+
+Build with CMake, then `scripts/test-bsd.sh build/bin/ntk-tests` runs the tests
+without a screen. GitHub does both in a virtual machine.
+
+## Android
+
+`./ntk android <name> --run` builds a demo and starts it on the phone that is
+plugged in; `./ntk android --test` runs the tests there, or in an emulator of
+its own if there is none (its files are in `build/android`). See
+[android.md](android.md).
 
 ## Testing on X11 and Wayland
 

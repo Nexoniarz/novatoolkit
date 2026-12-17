@@ -23,7 +23,7 @@
   });
   back->on([=] { split->show_content(false); });
   \endcode
-  Alt+Left and Escape go back to the sidebar, too.
+  Alt+Left (Cmd+[ on macOS) and Escape go back to the sidebar, too.
 */
 
 #ifndef N_Split_View_H

@@ -2,13 +2,13 @@
 
 **NTK is a small, fast, cross-platform C++ GUI toolkit.**
 It draws its own widgets, has almost no dependencies, and runs natively on
-**X11 and Wayland**, Windows and macOS.
+**X11 and Wayland**, Windows, macOS, BSD and Android.
 
 NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
 developed as its own toolkit: own names, own layout, own direction.
 
-> **Status: 0.2 in progress.** NTK builds and runs on X11 and Wayland, and
-> draws with its own look, [Icyus](docs/icyus.md).
+> **Status: 0.2 in progress.** NTK draws with its own look,
+> [Icyus](docs/icyus.md), and its tests run on all the systems below.
 > What is done and what isn't: the [roadmap](docs/roadmap.md).
 
 <p>
@@ -35,6 +35,20 @@ find_package(NTK REQUIRED CONFIG)
 target_link_libraries(myapp PRIVATE ntk::ntk)
 ```
 
+## Where it runs
+
+| | Drawing | Tested |
+|---|---|---|
+| **Linux**, X11 and Wayland | Cairo, Pango | `./ntk test`: X11, weston, sway |
+| **Windows** | GDI, GDI+ | Wine, and Windows on GitHub with Visual Studio |
+| **macOS** | Quartz, Core Text | a Mac on GitHub |
+| **FreeBSD**, X11 and Wayland | Cairo, Pango | a virtual machine, `scripts/test-bsd.sh` |
+| **Android** 8 and newer | Android's Canvas | the emulator, `./ntk android --test`; no OpenGL yet |
+| iOS | | not yet |
+
+The tests are automatic. Screen readers and phones haven't been tried by hand
+on every system; the [roadmap](docs/roadmap.md) says what is missing.
+
 ## Why NTK
 
 - **Small enough to own.** About 200k lines for the whole toolkit, so it can
@@ -43,8 +57,8 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
   generators, no runtime. Ships its own image libraries.
 - **Fast.** Starts instantly, small binaries, can link statically.
 - **X11 and Wayland, both first-class.**
-- **Accessible.** Screen readers (Orca; Narrator and NVDA on Windows) read every widget: role, name,
-  state, value, text. Nothing to add for most apps; see
+- **Accessible.** Screen readers (Orca, Narrator, NVDA, VoiceOver, TalkBack) can read every
+  widget: role, name, state, value, text. Nothing to add for most apps; see
   [accessibility](docs/accessibility.md).
 - **Looks current and fits the desktop.** Its look is [Icyus](docs/icyus.md):
   one accent colour, light and dark, springy motion. It follows the
@@ -67,6 +81,8 @@ With [Nix](https://nixos.org) (flakes enabled):
 ./ntk run app-notes    # another: trees, rich text, tables, dates
 ./ntk run see-through  # transparency and blur
 ./ntk test           # run the automated tests (X11 and Wayland, no screen needed)
+./ntk windows        # build the programs for Windows
+./ntk android app-notes --run   # build one for Android and start it on your phone
 ./ntk fluid          # open FLUID, the visual UI designer
 ```
 
@@ -80,7 +96,7 @@ novatoolkit/
 ├── ntk                 developer command: ./ntk help
 ├── include/NTK/        public headers (#include <NTK/N_Window.H>)
 ├── src/                the toolkit
-│   └── drivers/          platform backends: X11, Wayland, Windows, macOS, Cairo, …
+│   └── drivers/          platform backends: X11, Wayland, Windows, macOS, Android, Cairo, …
 ├── tools/
 │   ├── fluid/            FLUID, the visual UI designer
 │   ├── ntk-options/      system-wide NTK settings
@@ -103,6 +119,7 @@ More: [Project layout](docs/project-layout.md).
 | [Getting started](docs/getting-started.md) | Build NTK and write the first app |
 | [Building apps](docs/building-apps.md) | Data views, actions, command palette, background work, adaptive windows |
 | [Icyus](docs/icyus.md) | NTK's look: accent colour, dark mode, colour roles |
+| [Android](docs/android.md) | Build an app for phones and tablets |
 | [Names](docs/names.md) | How NTK names things, and the FLTK → NTK name map |
 | [Project layout](docs/project-layout.md) | What lives where |
 | [Working on NTK](docs/working-on-ntk.md) | Building, debugging, testing on X11 and Wayland |

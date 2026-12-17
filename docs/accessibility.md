@@ -89,8 +89,9 @@ The full API (roles, states, values, text, items) is in
 | Platform | Status |
 |---|---|
 | Linux, BSD | **AT-SPI2** (Orca, Accerciser, dogtail, …) |
-| Windows | **UI Automation** (Narrator, NVDA). Tested in Wine, not yet with a real screen reader |
-| macOS | NSAccessibility: planned |
+| Windows | **UI Automation** (Narrator, NVDA). Tested on a real Windows with a test client, not yet with a screen reader |
+| macOS | **NSAccessibility** (VoiceOver). Tested on a real Mac with a test client, not yet with VoiceOver |
+| Android | Accessibility nodes (TalkBack). Read by Android's `uiautomator`, not yet with TalkBack |
 
 On Linux NTK switches accessibility on by itself when assistive technology
 runs (also when it starts after the app), and costs nothing otherwise.

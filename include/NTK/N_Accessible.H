@@ -25,7 +25,8 @@
   On Linux and BSD NTK talks AT-SPI (Orca and friends). It switches on by
   itself when assistive technology is running; NTK_A11Y=1 forces it on,
   NTK_A11Y=0 off. On Windows it talks UI Automation (Narrator, NVDA) when
-  they ask. There is nothing for macOS yet.
+  they ask, on macOS NSAccessibility (VoiceOver), on Android its
+  accessibility nodes (TalkBack).
 */
 
 #ifndef N_Accessible_H
