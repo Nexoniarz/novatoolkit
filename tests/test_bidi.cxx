@@ -36,7 +36,7 @@ TEST(input_cursor_in_right_to_left_text) {
   CHECK_EQ(in.insert_position(), 2);                  // the next letter is at the left
   key(&win, NTK_Right);
   CHECK_EQ(in.insert_position(), 0);
-  key(&win, NTK_Left, NTK_CTRL);
+  key(&win, NTK_Left, BY_WORD);
   CHECK_EQ(in.insert_position(), 8);
   click_at(&win, 298, 20);                            // the text stands at the right side
   CHECK_EQ(in.insert_position(), 0);

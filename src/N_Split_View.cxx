@@ -78,6 +78,9 @@ int N_Split_View::handle(int event) {
   int r = N_Group::handle(event);
   if (r || (event != NTK_KEYBOARD && event != NTK_SHORTCUT) || !collapsed_ || !showing_content_) return r;
   bool back = Ntk::event_key() == NTK_Escape || (Ntk::event_key() == (n_rtl ? NTK_Right : NTK_Left) && Ntk::event_alt());
+#ifdef __APPLE__
+  if (Ntk::event_key() == '[' && Ntk::event_command()) back = true;      // Alt+Left goes by words there
+#endif
   if (!back) return r;
   show_content(false);
   return 1;

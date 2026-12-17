@@ -39,6 +39,7 @@ TEST(glass_blurs_what_is_under_it) {
   Look look;
   win.end();
   show(&win);
+  wait_until([&] { return under.draws > 0 && !win.damage(); });
   auto ok = [] { return seen[0] < 10 && seen[1] > 70 && seen[1] < 185 && seen[2] > 245; };
   if (!ok()) check_failed(__FILE__, __LINE__, std::to_string(seen[0]) + " " + std::to_string(seen[1]) + " " + std::to_string(seen[2]));
   int middle = seen[1], n = under.draws;

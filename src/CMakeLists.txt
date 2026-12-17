@@ -174,6 +174,7 @@ set(CPPFILES
   N_Notify.cxx
   n_icon_theme.cxx
   n_atspi.cxx
+  n_a11y_objects.cxx
   n_uia.cxx
   N_Avatar.cxx
   N_Badge.cxx
@@ -388,6 +389,7 @@ elseif(APPLE)
     drivers/Quartz/N_Quartz_Graphics_Driver_line_style.cxx
     drivers/Quartz/N_Quartz_Copy_Surface_Driver.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
+    drivers/Quartz/n_mona_sans.cxx
     drivers/Cocoa/N_Cocoa_Window_Driver.cxx
     drivers/Cocoa/N_Cocoa_Screen_Driver.cxx
     drivers/Posix/N_Posix_System_Driver.cxx
@@ -643,6 +645,9 @@ if(APPLE AND NOT NTK_BACKEND_X11)
     drivers/Cocoa/N_Cocoa_Printer_Driver.mm
     N_Native_File_Chooser_MAC.mm
     N_MacOS_Sys_Menu_Bar.mm
+    n_icyus_mac.mm
+    n_notify_mac.mm
+    n_nsaccessibility.mm
   )
 else()
   set(MMFILES)

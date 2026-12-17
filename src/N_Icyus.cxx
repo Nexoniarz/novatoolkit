@@ -491,6 +491,12 @@ bool n_icyus_has_rim(N_Color c) {
 
 #ifdef _WIN32
 const char *n_icyus_windows_font(const char **places, int n);   // n_icyus_windows.cxx
+#elif defined(__APPLE__) && !defined(NTK_USE_X11)
+#  define NTK_ICYUS_CORETEXT 1
+bool n_mona_sans_open(const char **places, int n);              // drivers/Quartz/n_mona_sans.cxx
+#elif defined(__ANDROID__)
+#  define NTK_ICYUS_ANDROID 1
+const char *n_icyus_android_font();                             // drivers/Android/n_android_platform.cxx
 #endif
 
 static const char *saved_fonts[4];
@@ -541,8 +547,16 @@ void n_icyus_load_font() {
     if (f) strlcpy(family, f, sizeof(family));
   }
   if (!loaded) return;
+#elif NTK_ICYUS_CORETEXT
+  const char *places[] = { n_getenv("NTK_ICYUS_FONT"), NTK_ICYUS_FONT_INSTALLED, NTK_ICYUS_FONT_SOURCE };
+  if (!n_mona_sans_open(places, 3)) return;
+  strlcpy(family, "Mona Sans", sizeof(family));
+#elif NTK_ICYUS_ANDROID
+  const char *f = n_icyus_android_font();
+  if (!f) return;
+  strlcpy(family, f, sizeof(family));
 #endif
-#if NTK_ICYUS_FONTCONFIG || defined(_WIN32)
+#if NTK_ICYUS_FONTCONFIG || defined(_WIN32) || NTK_ICYUS_CORETEXT || NTK_ICYUS_ANDROID
   static char names[4][160];
 #  ifndef _WIN32
   static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };

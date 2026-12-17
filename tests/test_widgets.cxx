@@ -43,7 +43,11 @@ TEST(split_view_adapts) {
   CHECK(!nav->visible() && page->visible());
   CHECK(Ntk::focus() == in);            // the keyboard follows
   CHECK_EQ(page->w(), 400);
+#ifdef __APPLE__
+  key(&win, '[', NTK_COMMAND);
+#else
   key(&win, NTK_Left, NTK_ALT);
+#endif
   CHECK(nav->visible() && !page->visible());
   s->show_content(true);
   s->resize(0, 0, 800, 400);

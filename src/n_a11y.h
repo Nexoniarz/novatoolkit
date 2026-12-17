@@ -25,6 +25,21 @@ int n_a11y_windows(N_Window **out, int max);               // the app's
 int n_a11y_children(N_Widget *w, N_Widget **out, int max); // w 0: the windows
 N_Widget *n_a11y_parent(N_Widget *w);                      // 0: w is a window
 
+// For the bridges on macOS, iOS and Android (n_a11y_objects.cxx). An object is a
+// widget, or an item of one: item -1 is the widget itself.
+N_Widget *n_a11y_focus(int &item);                                    // where the keyboard is; 0: nowhere
+N_Widget *n_a11y_at(N_Window *win, int x, int y, int &item);         // the object there
+bool n_a11y_box(N_Widget *w, int item, int &X, int &Y, int &W, int &H);  // in its window; false: not shown
+N_Window *n_a11y_window_of(N_Widget *w);
+bool n_a11y_set_text(N_Widget *w, const char *utf8);                  // as the user would
+bool n_a11y_selection(N_Widget *w, int &from, int &to);               // in bytes; false: has no text
+void n_a11y_press(N_Widget *w, int item);                             // from the event loop: it may open a dialog
+
+// What changed about the object with the keyboard since the last call
+enum { N_A11Y_NEW_FOCUS = 1, N_A11Y_NEW_STATE = 2, N_A11Y_NEW_VALUE = 4, N_A11Y_NEW_TEXT = 8, N_A11Y_NEW_CARET = 16 };
+int n_a11y_news(N_Widget *&w, int &item);
+void n_a11y_news_forget(N_Widget *w);
+
 // Open menus (N_Menu.cxx). Their windows are lists of menu items.
 struct N_Menu_Item;
 N_Window *n_menu_open();                         // the one the keyboard is in; 0: none is open

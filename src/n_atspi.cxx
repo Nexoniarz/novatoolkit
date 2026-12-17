@@ -1307,7 +1307,7 @@ void n_a11y_bridge_changed(N_Widget *w) {
   emit(w, EV_OBJ, "PropertyChange", "accessible-name", 0, 0, DBUS_TYPE_STRING, &n);
 }
 
-#elif !defined(_WIN32) // no D-Bus (Windows: n_uia.cxx)
+#elif !defined(_WIN32) && !defined(__ANDROID__) && !(defined(__APPLE__) && !defined(NTK_USE_X11)) // no D-Bus; those have their own
 
 void n_a11y_bridge_start() {}
 bool n_a11y_bridge_active() { return false; }

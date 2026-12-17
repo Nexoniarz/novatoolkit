@@ -148,7 +148,7 @@ void n_icyus_portal_start() {
   dbus_connection_flush(conn);
 }
 
-#elif !defined(_WIN32)   // Windows: n_icyus_windows.cxx
+#elif !defined(_WIN32) && !defined(__ANDROID__) && !(defined(__APPLE__) && !defined(NTK_USE_X11))   // those have their own
 
 void n_icyus_portal_start() {}   // built without D-Bus: the app's own choice only
 

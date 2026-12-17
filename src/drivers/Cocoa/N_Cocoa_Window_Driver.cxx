@@ -33,6 +33,7 @@ N_Cocoa_Window_Driver::N_Cocoa_Window_Driver(N_Window *win)
 {
   cursor = nil;
   window_flags_ = 0;
+  translucent_ = false;
   icon_image = NULL;
   screen_num_ = 0;
   shape_data_ = NULL;

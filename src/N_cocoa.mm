@@ -15,6 +15,7 @@
 //
 
 extern "C" {
+#include <string>
 #include <pthread.h>
 }
 
@@ -85,6 +86,12 @@ int n_mac_os_version = N_Darwin_System_Driver::calc_mac_os_version();         //
 void *n_capture = 0;                   // (NSWindow*) we need this to compensate for a missing(?) mouse capture
 FLWindow *n_window;
 
+void n_icyus_mac_dress(N_Window *);                        // n_icyus_mac.mm
+void n_icyus_mac_blur(NSWindow *, int radius);
+NSArray *n_mac_a11y_children(N_Window *);                  // n_nsaccessibility.mm
+id n_mac_a11y_focus(N_Window *);
+id n_mac_a11y_at(N_Window *, NSPoint);
+
 // forward declarations of variables in this file
 static int main_screen_height; // height of menubar-containing screen used to convert between Cocoa and NTK global screen coordinates
 // through_drawRect = YES means the drawRect: message was sent to the view,
@@ -114,6 +121,8 @@ static NSString *PICT_pasteboard_type = (n_mac_os_version >= 100600 ? @"com.appl
                                          NSPICTPboardType);
 static NSString *UTF8_pasteboard_type = (n_mac_os_version >= 100600 ? NSPasteboardTypeString :
                                          NSStringPboardType);
+static NSString *HTML_pasteboard_type = @"public.html";
+extern std::string n_clipboard_html, n_clipboard_html_next;       // Ntk.cxx
 static NSString *n_filenames_pboard_type =
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_13
   (n_mac_os_version >= 101300 ? NSPasteboardTypeFileURL : NSFilenamesPboardType);
@@ -2498,6 +2507,7 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
              CGBitmapContextGetHeight(aux_bitmap) * CGBitmapContextGetBytesPerRow(aux_bitmap));
     } else {
       CGImageRef img = CGBitmapContextCreateImage(aux_bitmap);
+      if (d->translucent()) CGContextSetBlendMode(destination, kCGBlendModeCopy);
       CGContextDrawImage(destination, [self frame], img);
       CGImageRelease(img);
     }
@@ -2507,6 +2517,15 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
   if (!through_Fl_X_flush) window->clear_damage();
   through_drawRect = NO;
   n_unlock_function();
+}
+
+// What is in the window, for VoiceOver
+- (BOOL)isAccessibilityElement { return NO; }
+- (NSArray *)accessibilityChildren { return n_mac_a11y_children([(FLWindow *)[self window] getFl_Window]); }
+- (id)accessibilityFocusedUIElement { return n_mac_a11y_focus([(FLWindow *)[self window] getFl_Window]); }
+- (id)accessibilityHitTest:(NSPoint)p {
+  id e = n_mac_a11y_at([(FLWindow *)[self window] getFl_Window], p);
+  return e ? e : [super accessibilityHitTest:p];
 }
 
 - (BOOL)acceptsFirstResponder
@@ -3205,9 +3224,17 @@ void N_Cocoa_Window_Driver::makeWindow()
     [cw setOpaque:NO]; // shaped windows must be non opaque
     [cw setBackgroundColor:[NSColor clearColor]]; // and with transparent background color
   }
+  translucent_ = wants_translucency() && !w->as_gl_window() && views_use_CA;
+  if (translucent_) {
+    [cw setOpaque:NO];
+    [cw setBackgroundColor:[NSColor clearColor]];
+  }
+  if (w->opacity() < 1) [cw setAlphaValue:w->opacity()];
   x->xid = (n_uintptr_t)cw;
   x->w = w;
   flx(x);
+  if (w->blur_behind()) blur_behind_changed();
+  n_icyus_mac_dress(w);
   wait_for_expose_value = 1;
   if (!w->parent()) {
     x->next = N_X::first;
@@ -3573,6 +3600,27 @@ void N_Cocoa_Window_Driver::label(const char *name, const char *mininame) {
 /*
  * make a window visible
  */
+void N_Cocoa_Window_Driver::opacity_changed() { [n_xid(pWindow) setAlphaValue:pWindow->opacity()]; }
+
+void N_Cocoa_Window_Driver::translucency_changed() {
+  if (pWindow->parent() || pWindow->as_gl_window() || !views_use_CA) return;
+  translucent_ = wants_translucency();
+  [n_xid(pWindow) setOpaque:!translucent_];
+  [n_xid(pWindow) setBackgroundColor:translucent_ ? [NSColor clearColor] : [NSColor windowBackgroundColor]];
+  pWindow->redraw();
+}
+
+void N_Cocoa_Window_Driver::blur_behind_changed() { n_icyus_mac_blur(n_xid(pWindow), pWindow->blur_behind() ? 24 : 0); }
+
+void N_Cocoa_Window_Driver::clear_to_transparent() {       // inside the clip
+  CGContextRef c = (CGContextRef)N_Graphics_Driver::default_driver().gc();
+  if (translucent_ && c) CGContextClearRect(c, CGRectMake(-1, -1, pWindow->w() + 2, pWindow->h() + 2));
+}
+
+void N_Cocoa_Window_Driver::popup_shadow(double, int) {    // the system makes it, from what is drawn
+  if (translucent_) [n_xid(pWindow) performSelector:@selector(invalidateShadow) withObject:nil afterDelay:0];
+}
+
 void N_Cocoa_Window_Driver::show() {
   N_X *top = NULL;
   if (parent()) top = N_X::flx(pWindow->top_window());
@@ -3855,8 +3903,11 @@ void N_Cocoa_Screen_Driver::copy(const char *stuff, int len, int clipboard, cons
     CFDataRef text = CFDataCreate(kCFAllocatorDefault, (UInt8*)n_selection_buffer[1], len);
     if (text==NULL) return; // there was a pb creating the object, abort.
     NSPasteboard *clip = [NSPasteboard generalPasteboard];
-    [clip declareTypes:[NSArray arrayWithObject:UTF8_pasteboard_type] owner:nil];
+    n_clipboard_html = n_clipboard_html_next;
+    bool html = !n_clipboard_html.empty();
+    [clip declareTypes:[NSArray arrayWithObjects:UTF8_pasteboard_type, html ? HTML_pasteboard_type : nil, nil] owner:nil];
     [clip setData:(NSData*)text forType:UTF8_pasteboard_type];
+    if (html) [clip setData:[NSData dataWithBytes:n_clipboard_html.data() length:n_clipboard_html.size()] forType:HTML_pasteboard_type];
     CFRelease(text);
   }
 }
@@ -3940,7 +3991,20 @@ static N_RGB_Image* get_image_from_clipboard(N_Widget *receiver)
 
 // Call this when a "paste" operation happens:
 void N_Cocoa_Screen_Driver::paste(N_Widget &receiver, int clipboard, const char *type) {
-  if (type == Ntk::clipboard_html) type = Ntk::clipboard_plain_text;   // not supported
+  if (type == Ntk::clipboard_html) {
+    NSData *data = clipboard && clipboard_contains(type) ? [[NSPasteboard generalPasteboard] dataForType:HTML_pasteboard_type] : nil;
+    if ([data length]) {
+      std::string html((const char *)[data bytes], [data length]);
+      Ntk::e_text = &html[0];
+      Ntk::e_length = (int)html.size();
+      Ntk::e_clipboard_type = Ntk::clipboard_html;
+      receiver.handle(NTK_PASTE);
+      Ntk::e_text = (char *)"";
+      Ntk::e_length = 0;
+      return;
+    }
+    type = Ntk::clipboard_plain_text;
+  }
   if (type[0] == 0) type = Ntk::clipboard_plain_text;
   if (clipboard) {
     Ntk::e_clipboard_type = "";
@@ -3976,6 +4040,8 @@ int N_Cocoa_Screen_Driver::clipboard_contains(const char *type) {
   else if (strcmp(type, Ntk::clipboard_image) == 0) {
     found = [[NSPasteboard generalPasteboard] availableTypeFromArray:[NSArray arrayWithObjects:TIFF_pasteboard_type, PDF_pasteboard_type, PICT_pasteboard_type, nil]];
     }
+  else if (strcmp(type, Ntk::clipboard_html) == 0)
+    found = [[NSPasteboard generalPasteboard] availableTypeFromArray:[NSArray arrayWithObject:HTML_pasteboard_type]];
   return found != nil;
 }
 

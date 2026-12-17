@@ -69,6 +69,7 @@
 
  */
 
+#include "n_mona_sans.h"
 #include "N_Quartz_Graphics_Driver.H"
 #include "N_Font.H"
 #include <math.h>
@@ -431,7 +432,8 @@ void N_Quartz_Graphics_Driver::ADD_SUFFIX(descriptor_init, _CoreText)(const char
                                                       N_Fontsize size, N_Quartz_Font_Descriptor *d)
 {
   CFStringRef str = CFStringCreateWithCString(NULL, name, kCFStringEncodingUTF8);
-  d->fontref = CTFontCreateWithName(str, size, NULL);
+  d->fontref = n_mona_sans(name, size);
+  if (!d->fontref) d->fontref = CTFontCreateWithName(str, size, NULL);
   CGGlyph glyph[2];
   const UniChar A[2]={'W','.'};
   CTFontGetGlyphsForCharacters(d->fontref, A, glyph, 2);

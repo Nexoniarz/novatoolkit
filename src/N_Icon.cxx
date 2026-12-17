@@ -24,6 +24,13 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#ifdef _MSC_VER
+#  define strtok_r strtok_s
+#  define strdup _strdup
+#  define S_ISREG(m) (((m) & _S_IFMT) == _S_IFREG)
+#  define S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
+#endif
+
 extern NTK_EXPORT const char *n_desktop_icon_theme();   // n_icon_theme.cxx (Linux/BSD)
 
 // ------------------------------------------------------------------ helpers

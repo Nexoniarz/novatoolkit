@@ -89,6 +89,7 @@ private:
   // stores 3 binary flags: whether window is mapped to retina display; whether resolution just changed;
   // whether window's view received the [FLView view_did_resize] message
   unsigned window_flags_;
+  bool translucent_;          // made to be seen through
 public:
   N_Cocoa_Window_Driver(N_Window*);
   ~N_Cocoa_Window_Driver();
@@ -111,6 +112,14 @@ public:
   void subRect(CGRect *r) { subRect_ = r; } // setter
   static void destroy(FLWindow*);
   CGImageRef CGImage_from_window_rect(int x, int y, int w, int h, bool capture_subwins = true);
+
+  // --- see-through windows
+  bool translucent() NTK_OVERRIDE { return translucent_; }
+  void opacity_changed() NTK_OVERRIDE;
+  void translucency_changed() NTK_OVERRIDE;
+  void blur_behind_changed() NTK_OVERRIDE;
+  void clear_to_transparent() NTK_OVERRIDE;
+  void popup_shadow(double radius, int level) NTK_OVERRIDE;
 
   // --- window data
   int decorated_w() NTK_OVERRIDE;

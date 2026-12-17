@@ -26,7 +26,8 @@
 
   Linux and BSD: org.freedesktop.Notifications (every desktop has it).
   Windows: the notification area; it has no buttons, so the callback gets
-  "default" only. macOS: send() returns 0 for now.
+  "default" only. macOS: an app bundle has buttons; a program outside of one can
+  only show the text. Android: asks the user for permission the first time.
 */
 
 #ifndef N_Notify_H

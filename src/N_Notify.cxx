@@ -310,7 +310,11 @@ unsigned N_Notify::replace(unsigned id, const char *title, const char *body, con
 void N_Notify::close(unsigned id) { gone(id); }
 bool N_Notify::available() { return listen(); }
 
-#else // not yet on this platform
+#elif defined(__ANDROID__) || (defined(__APPLE__) && !defined(NTK_USE_X11))
+
+// drivers/Android/n_android_notify.cxx, n_notify_mac.mm, drivers/UIKit/n_notify_ios.mm
+
+#else // no D-Bus
 
 unsigned N_Notify::replace(unsigned, const char *, const char *, const char *, Callback *, void *, N_Notify_Urgency) { return 0; }
 void N_Notify::close(unsigned) {}

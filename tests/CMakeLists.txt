@@ -27,6 +27,9 @@ add_executable(ntk-tests
   test_widgets.cxx
   test_windows.cxx
 )
+if(APPLE AND NOT NTK_BACKEND_X11)
+  target_sources(ntk-tests PRIVATE test_mac.mm)
+endif()
 target_link_libraries(ntk-tests PRIVATE ntk::ntk)
 set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 

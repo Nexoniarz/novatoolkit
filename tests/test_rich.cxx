@@ -105,10 +105,10 @@ TEST(rich_typing_and_undo) {
   int calls = 0;
   e->format_changed.connect([&] { calls++; });
   type(&win, "one ");
-  key(&win, 'b', NTK_CTRL, "\2");
+  key(&win, 'b', NTK_COMMAND, "\2");
   CHECK(e->has(R::BOLD));
   type(&win, "two");
-  key(&win, 'b', NTK_CTRL, "\2");
+  key(&win, 'b', NTK_COMMAND, "\2");
   type(&win, " x");
   CHECK_EQ(show_runs(*e), "0/0:one |1/0:two|0/0: x|");
   CHECK(calls > 5);
@@ -125,7 +125,7 @@ TEST(rich_typing_and_undo) {
   CHECK_EQ(show_runs(*e), "2/1:one |3/1:t|1/1:wo|0/1: x|");
   std::string end = show_runs(*e);
   int steps = 0;
-  while (e->can_undo() && steps < 100) { key(&win, 'z', NTK_CTRL, "\x1a"); steps++; }
+  while (e->can_undo() && steps < 100) { key(&win, 'z', NTK_COMMAND, "\x1a"); steps++; }
   CHECK_EQ(text(*e), "");
   CHECK(steps > 5);
   while (steps-- > 0) e->redo();
@@ -490,24 +490,24 @@ TEST(rich_clipboard) {
   e->take_focus();
   e->html("<p>a<b>bc</b>d</p><table><tr><td>1</td><td>2</td></tr></table><p>end</p>");
   e->buffer()->select(0, 4);
-  key(&win, 'c', NTK_CTRL, "\3");
+  key(&win, 'c', NTK_COMMAND, "\3");
   CHECK(Ntk::clipboard_contains(Ntk::clipboard_html));
   e->buffer()->unselect();
   e->insert_position(e->buffer()->length());
-  key(&win, 'v', NTK_CTRL, "\x16");
+  key(&win, 'v', NTK_COMMAND, "\x16");
   settle();
   CHECK_EQ(show_runs(*e), "0/0:a|1/0:bc|0/0:d\n|0/0:1\t2\n|0/0:enda|1/0:bc|0/0:d|");
   e->undo();
-  key(&win, 'v', NTK_CTRL | NTK_SHIFT, "\x16");    // without formats
+  key(&win, 'v', NTK_COMMAND | NTK_SHIFT, "\x16");    // without formats
   settle();
   CHECK_EQ(show_runs(*e), "0/0:a|1/0:bc|0/0:d\n|0/0:1\t2\n|0/0:endabcd|");
   e->undo();
   // a table into the middle of a line gets lines of its own
   e->buffer()->select(5, 9);
-  key(&win, 'c', NTK_CTRL, "\3");
+  key(&win, 'c', NTK_COMMAND, "\3");
   e->buffer()->unselect();
   e->insert_position(10);
-  key(&win, 'v', NTK_CTRL, "\x16");
+  key(&win, 'v', NTK_COMMAND, "\x16");
   settle();
   CHECK_EQ(text(*e), "abcd\n1\t2\ne\n1\t2\nnd");
   CHECK(!e->format_at(9).row && e->format_at(11).row && !e->format_at(15).row);
@@ -517,7 +517,7 @@ TEST(rich_clipboard) {
   CHECK(!Ntk::clipboard_contains(Ntk::clipboard_html));
   e->buffer()->unselect();
   e->insert_position(5);
-  key(&win, 'v', NTK_CTRL, "\x16");
+  key(&win, 'v', NTK_COMMAND, "\x16");
   settle();
   CHECK_EQ(text(*e), "abcd\nx y1\t2\ne\n1\t2\nnd");
 }

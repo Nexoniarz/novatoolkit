@@ -27,6 +27,8 @@
 
 
 #include "N_Quartz_Graphics_Driver.H"
+#include <NTK/Ntk.H>
+#include <NTK/N_Window.H>
 
 
 // --- line and polygon drawing with integer coordinates
@@ -58,6 +60,20 @@ void N_Quartz_Graphics_Driver::focus_rect(int x, int y, int w, int h)
 void N_Quartz_Graphics_Driver::rectf(int x, int y, int w, int h) {
   if (w<=0 || h<=0) return;
   CGRect rect = CGRectMake(x - 0.5, y - 0.5, w , h);
+  // N_Window::background_opacity(): what is painted in the window's colour is
+  // background, whoever paints it, and replaces what was there
+  N_Window *win = N_Window::current();
+  if (win && win->background_opacity() < 1 && win->translucent() && this == &N_Graphics_Driver::default_driver() &&
+      ((Ntk::get_color(color()) ^ Ntk::get_color(win->color())) & ~0xffu) == 0) {
+    uchar r, g, b;
+    Ntk::get_color(win->color(), r, g, b);
+    CGContextSaveGState(gc_);
+    CGContextSetBlendMode(gc_, kCGBlendModeCopy);
+    CGContextSetRGBFillColor(gc_, r / 255., g / 255., b / 255., win->background_opacity());
+    CGContextFillRect(gc_, rect);
+    CGContextRestoreGState(gc_);
+    return;
+  }
   CGContextFillRect(gc_, rect);
 }
 

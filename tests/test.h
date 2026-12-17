@@ -50,6 +50,11 @@ void click_at(N_Window *w, int x, int y, int button = 1, int state = 0, int clic
 void drag(N_Window *w, int x1, int y1, int x2, int y2);
 void click(N_Widget *w);                      // in its middle
 void key(N_Window *w, int keysym, int state = 0, const char *text = "");
+#ifdef __APPLE__
+#  define BY_WORD NTK_ALT                       // with an arrow key
+#else
+#  define BY_WORD NTK_CTRL
+#endif
 void type(N_Window *w, const char *text);     // plain letters
 bool wait_until(std::function<bool()> done, double seconds = 5);
 
