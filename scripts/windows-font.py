@@ -8,10 +8,7 @@ ragged letters. So it gets two plain files, Regular and Bold, with hints.
 The font's licence (OFL) keeps the name "Mona" for the original: changed files
 need another one. They are called "NTK Sans".
 
-    nix shell --inputs-from . nixpkgs#ttfautohint -c \\
-      nix shell --inputs-from . --impure --expr \\
-      '(import <nixpkgs> {}).python3.withPackages (p: [ p.fonttools ])' \\
-      -c python3 scripts/windows-font.py
+Needs ttfautohint and Python's fonttools (both are in nixpkgs).
 """
 import subprocess
 import tempfile
@@ -26,7 +23,7 @@ FAMILY = "NTK Sans"
 
 OUT.mkdir(exist_ok=True)
 for style, weight in (("Regular", 400), ("Bold", 700)):
-    font = instancer.instantiateVariableFont(TTFont(FONTS / "mona-sans" / "MonaSans.ttf"), {"wght": weight, "opsz": 20})
+    font = instancer.instantiateVariableFont(TTFont(FONTS / "mona-sans" / "MonaSans.ttf"), {"wght": weight, "opsz": 0})       # the letters the other systems show
     names = font["name"]
     copyright_, licence, url = (names.getDebugName(i) for i in (0, 13, 14))
     names.names = []
