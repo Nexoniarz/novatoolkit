@@ -928,6 +928,9 @@ if((X11_Xft_FOUND OR NOT USE_PANGOXFT) AND NTK_USE_PANGO)
     endif()
     if(NTK_BACKEND_X11)
       list(APPEND NTK_LDLIBS -lX11)
+      if(X11_Xext_FOUND)                         # static apps need it for windows with a shape
+        list(APPEND NTK_LDLIBS -lXext)
+      endif()
     endif()
 
     if(APPLE)

@@ -142,7 +142,7 @@ void n_mobile_pick_files(const std::vector<std::string> &endings, bool many) {
       static NtkPicker *told = [[NtkPicker alloc] init];
       UIViewController *on = (__bridge UIViewController *)n_ios_controller();
       while (on.presentedViewController) on = on.presentedViewController;
-      if (!on) { [told documentPickerWasCancelled:nil]; return; }
+      if (!on) { n_mobile_post([] { n_mobile_picked(std::vector<std::string>()); }); return; }
       UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
       p.allowsMultipleSelection = many;
       p.delegate = told;
