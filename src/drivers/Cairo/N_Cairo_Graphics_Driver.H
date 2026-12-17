@@ -79,7 +79,7 @@ public:
 
   float scale_x;
   float scale_y;
-  int wld_scale;
+  float wld_scale;
   float angle;
   int left_margin;
   int top_margin;

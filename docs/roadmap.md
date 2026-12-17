@@ -42,12 +42,11 @@ See [icyus.md](icyus.md).
 - [x] Elevation shadows (cards, toasts); shadows drawn under neighbours
 - [x] Translucent windows, blur, glass panels (`N_Window::blur_behind()`, `N_Glass`)
 - [x] Transparency on macOS and Android
-- [ ] Transparency inside windows on Windows (only whole windows now)
+- [x] Transparency inside windows on Windows
 - [x] Shadows for menus and tooltips
 - [x] Focus rings only after keyboard use (focus-visible)
 - [x] Looked at in scale 1.5 (X11) and 2 (Wayland)
-- [ ] Wayland's fractional-scale protocol (1.25 and the like are scaled by the
-      compositor now)
+- [x] Wayland's fractional-scale protocol: sharp at 1.25 and the like
 
 ## 0.3: Accessibility
 NTK apps should be usable with a screen reader, keyboard only, and high contrast.
@@ -61,8 +60,7 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Windows: UI Automation (tested in Wine)
 - [ ] ... heard with Narrator and NVDA on a real machine
 - [x] macOS: NSAccessibility (tested by a client, not heard)
-- [x] Android: accessibility nodes (read by Android's own test tool, not heard
-      with TalkBack)
+- [x] Android: accessibility nodes, heard with TalkBack on a phone
 - [ ] ... heard with Orca (tried with a test client only)
 - [x] Keyboard: Tab reaches the widgets, F10 the menu bar; dials, check lists
       and positioners have keys; the focus scrolls into view
@@ -118,7 +116,8 @@ See [building-apps.md](building-apps.md).
 - [x] BSD: tests pass on FreeBSD, X11 and Wayland
 - [x] Touch: taps, scrolling with a fling, long press
 - [x] Android: new backend, `./ntk android` (tests pass in the emulator)
-- [ ] ... on a real phone; OpenGL
+- [x] ... on a real phone (Galaxy S22, Android 16: all tests pass)
+- [ ] ... OpenGL
 - [ ] iOS: new backend, long-term
 
 ## Later

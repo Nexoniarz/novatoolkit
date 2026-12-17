@@ -44,6 +44,11 @@
 #include "ext-background-effect-client-protocol.h"
 #endif
 #include "ntk-kde-blur-client-protocol.h"
+#if HAVE_FRACTIONAL_SCALE
+#  include "fractional-scale-v1-client-protocol.h"
+#  include "viewporter-client-protocol.h"
+#  include "xdg-output-unstable-v1-client-protocol.h"
+#endif
 #include <assert.h>
 #include <sys/mman.h>
 #include <poll.h>
@@ -1122,18 +1127,59 @@ static void output_mode(void *data, struct wl_output *wl_output, uint32_t flags,
 }
 
 
+// wl_output only tells whole scales: 2 for 1.25. The size in the desktop's units tells the true one.
+static void find_fraction(N_Wayland_Screen_Driver::output *output) {
+  // the longer sides: the screen may be turned
+  int pixels = n_max(output->width, output->height);
+  int units = n_max(output->logical_width, output->logical_height);
+  if (pixels > 0 && units > 0) output->fraction = int(120. * pixels / units + 0.5) / 120.f;
+}
+
+
+#if HAVE_FRACTIONAL_SCALE
+static void xdg_output_position(void *, struct zxdg_output_v1 *, int32_t, int32_t) {}
+static void xdg_output_size(void *data, struct zxdg_output_v1 *, int32_t w, int32_t h) {
+  N_Wayland_Screen_Driver::output *output = (N_Wayland_Screen_Driver::output*)data;
+  output->logical_width = w;
+  output->logical_height = h;
+  find_fraction(output);
+}
+static void xdg_output_done(void *, struct zxdg_output_v1 *) {}
+static void xdg_output_name(void *, struct zxdg_output_v1 *, const char *) {}
+
+static const struct zxdg_output_v1_listener xdg_output_listener = {
+  xdg_output_position, xdg_output_size, xdg_output_done, xdg_output_name, xdg_output_name
+};
+
+static void ask_true_size(N_Wayland_Screen_Driver *d, N_Wayland_Screen_Driver::output *output) {
+  if (!d->xdg_output_manager || output->xdg_output || !output->wl_output) return;
+  output->xdg_output = zxdg_output_manager_v1_get_xdg_output(d->xdg_output_manager, output->wl_output);
+  zxdg_output_v1_add_listener(output->xdg_output, &xdg_output_listener, output);
+}
+#endif
+
+
+static void forget_true_size(N_Wayland_Screen_Driver::output *output) {
+#if HAVE_FRACTIONAL_SCALE
+  if (output->xdg_output) zxdg_output_v1_destroy(output->xdg_output);
+  output->xdg_output = NULL;
+#endif
+}
+
+
 static void output_done(void *data, struct wl_output *wl_output)
 {
   // Runs at startup and when desktop scale factor is changed
   N_Wayland_Screen_Driver::output *output = (N_Wayland_Screen_Driver::output*)data;
 //fprintf(stderr, "output_done output=%p\n",output);
+  find_fraction(output);
   N_X *xp = N_X::first;
   while (xp) { // all mapped windows
     struct wld_window *win = (struct wld_window*)xp->xid;
     N_Window *W = win->n_win;
     if (win->buffer || W->as_gl_window()) {
       if (W->as_gl_window()) {
-        wl_surface_set_buffer_scale(win->wl_surface, output->wld_scale);
+        N_Wayland_Window_Driver::driver(W)->set_surface_scale();
         N_Window_Driver::driver(W)->is_a_rescale(true);
         W->resize(W->x(), W->y(), W->w(), W->h());
         N_Window_Driver::driver(W)->is_a_rescale(false);
@@ -1147,8 +1193,6 @@ static void output_done(void *data, struct wl_output *wl_output)
     xp = xp->next;
   }
   output->done = true;
-  output->x *= output->wld_scale;
-  output->y *= output->wld_scale;
 
   N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
   if (scr_driver->seat) try_update_cursor(scr_driver->seat);
@@ -1294,6 +1338,9 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
     wl_proxy_set_tag((struct wl_proxy *) output->wl_output, &proxy_tag);
     wl_output_add_listener(output->wl_output, &output_listener, output);
     wl_list_insert(&(scr_driver->outputs), &output->link);
+#if HAVE_FRACTIONAL_SCALE
+    ask_true_size(scr_driver, output);
+#endif
     scr_driver->screen_count_set( wl_list_length(&(scr_driver->outputs)) );
 //fprintf(stderr, "wl_output: id=%d wl_output=%p screen_count()=%d\n", id, output->wl_output, Ntk::screen_count());
 
@@ -1335,6 +1382,19 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
     ext_background_effect_manager_v1_add_listener(m, &listener, NULL);
     scr_driver->ext_blur = m;
 #endif
+#if HAVE_FRACTIONAL_SCALE
+  } else if (strcmp(interface, wp_fractional_scale_manager_v1_interface.name) == 0) {
+    scr_driver->fractional_scale = (struct wp_fractional_scale_manager_v1 *)
+      wl_registry_bind(wl_registry, id, &wp_fractional_scale_manager_v1_interface, 1);
+  } else if (strcmp(interface, wp_viewporter_interface.name) == 0) {
+    scr_driver->viewporter = (struct wp_viewporter *)
+      wl_registry_bind(wl_registry, id, &wp_viewporter_interface, 1);
+  } else if (strcmp(interface, zxdg_output_manager_v1_interface.name) == 0) {
+    scr_driver->xdg_output_manager = (struct zxdg_output_manager_v1 *)
+      wl_registry_bind(wl_registry, id, &zxdg_output_manager_v1_interface, n_min(version, 3));
+    N_Wayland_Screen_Driver::output *output;
+    wl_list_for_each(output, &(scr_driver->outputs), link) ask_true_size(scr_driver, output);
+#endif
   } else if (strcmp(interface, org_kde_kwin_blur_manager_interface.name) == 0) {
     scr_driver->kde_blur = (struct org_kde_kwin_blur_manager *)
       wl_registry_bind(wl_registry, id, &org_kde_kwin_blur_manager_interface, 1);
@@ -1367,6 +1427,7 @@ static void registry_handle_global_remove(void *data, struct wl_registry *regist
       }
       wl_list_remove(&output->link);
       scr_driver->screen_count_set( wl_list_length(&(scr_driver->outputs)) );
+      forget_true_size(output);
       wl_output_destroy(output->wl_output);
       free(output);
       break;
@@ -1411,6 +1472,9 @@ N_Wayland_Screen_Driver::N_Wayland_Screen_Driver() : N_Unix_Screen_Driver() {
   text_input_base = NULL;
   ext_blur = NULL;
   kde_blur = NULL;
+  fractional_scale = NULL;
+  viewporter = NULL;
+  xdg_output_manager = NULL;
   reset_cursor();
   wl_registry = NULL;
 }
@@ -1426,6 +1490,9 @@ static void sync_done(void *data, struct wl_callback *cb, uint32_t time) {
   wl_list_for_each(output, &scr_driver->outputs, link) { // each screen of the system
     while (!output->done) wl_display_dispatch(N_Wayland_Screen_Driver::wl_display);
   }
+  // the screens' true sizes, asked for above
+  if (scr_driver->xdg_output_manager) wl_display_roundtrip(N_Wayland_Screen_Driver::wl_display);
+  scr_driver->init_workarea();
 }
 
 
@@ -1486,6 +1553,7 @@ void N_Wayland_Screen_Driver::close_display() {
     wl_list_for_each(output, &outputs, link) {
       wl_list_remove(&output->link);
       screen_count_set( wl_list_length(&outputs) );
+      forget_true_size(output);
       if (output->wl_output) {
 #ifdef WL_OUTPUT_RELEASE_SINCE_VERSION
         if (wl_output_get_version(output->wl_output) >= WL_OUTPUT_RELEASE_SINCE_VERSION)
@@ -1498,6 +1566,11 @@ void N_Wayland_Screen_Driver::close_display() {
       break;
     }
   }
+#if HAVE_FRACTIONAL_SCALE
+  if (fractional_scale) { wp_fractional_scale_manager_v1_destroy(fractional_scale); fractional_scale = NULL; }
+  if (viewporter) { wp_viewporter_destroy(viewporter); viewporter = NULL; }
+  if (xdg_output_manager) { zxdg_output_manager_v1_destroy(xdg_output_manager); xdg_output_manager = NULL; }
+#endif
   wl_subcompositor_destroy(wl_subcompositor); wl_subcompositor = NULL;
   wl_surface_destroy(seat->cursor_surface); seat->cursor_surface = NULL;
   if (seat->cursor_theme) {
@@ -1573,8 +1646,8 @@ void N_Wayland_Screen_Driver::init_workarea()
 {
   N_Wayland_Screen_Driver::output *output;
   wl_list_for_each(output, &outputs, link) {
-    workarea_xywh[0] = output->x; // pixels
-    workarea_xywh[1] = output->y; // pixels
+    workarea_xywh[0] = int(output->x * output->scale()); // pixels
+    workarea_xywh[1] = int(output->y * output->scale()); // pixels
     workarea_xywh[2] = output->width; // pixels
     workarea_xywh[3] = output->height; // pixels
     break;
@@ -1588,7 +1661,7 @@ int N_Wayland_Screen_Driver::x() {
   wl_list_for_each(output, &outputs, link) {
     break;
   }
-  return workarea_xywh[0] / (output->gui_scale * output->wld_scale);
+  return workarea_xywh[0] / (output->gui_scale * output->scale());
 }
 
 
@@ -1598,7 +1671,7 @@ int N_Wayland_Screen_Driver::y() {
   wl_list_for_each(output, &outputs, link) {
     break;
   }
-  return workarea_xywh[1] / (output->gui_scale * output->wld_scale);
+  return workarea_xywh[1] / (output->gui_scale * output->scale());
 }
 
 
@@ -1608,7 +1681,7 @@ int N_Wayland_Screen_Driver::w() {
   wl_list_for_each(output, &outputs, link) {
     break;
   }
-  return workarea_xywh[2] / (output->gui_scale * output->wld_scale);
+  return workarea_xywh[2] / (output->gui_scale * output->scale());
 }
 
 
@@ -1618,7 +1691,7 @@ int N_Wayland_Screen_Driver::h() {
   wl_list_for_each(output, &outputs, link) {
     break;
   }
-  return workarea_xywh[3] / (output->gui_scale * output->wld_scale);
+  return workarea_xywh[3] / (output->gui_scale * output->scale());
 }
 
 
@@ -1654,9 +1727,9 @@ void N_Wayland_Screen_Driver::screen_xywh(int &X, int &Y, int &W, int &H, int n)
     int i = 0;
     wl_list_for_each(output, &outputs, link) {
       if (i++ == n) { // n'th screen of the system
-        float s = output->gui_scale * output->wld_scale;
-        X = output->x / s;
-        Y = output->y / s;
+        float s = output->gui_scale * output->scale();
+        X = output->x / output->gui_scale;
+        Y = output->y / output->gui_scale;
         W = output->width / s;
         H = output->height / s;
         break;

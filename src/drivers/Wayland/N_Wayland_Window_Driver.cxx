@@ -27,6 +27,10 @@
 #include "ext-background-effect-client-protocol.h"
 #endif
 #include "ntk-kde-blur-client-protocol.h"
+#if HAVE_FRACTIONAL_SCALE
+#  include "fractional-scale-v1-client-protocol.h"
+#  include "viewporter-client-protocol.h"
+#endif
 #include <pango/pangocairo.h>
 #include <NTK/N_Overlay_Window.H>
 #include <NTK/N_Tooltip.H>
@@ -375,10 +379,11 @@ void N_Wayland_Window_Driver::make_current() {
   N_Wayland_Window_Driver::wld_window = window;
   n_window = (Window)window;
   float f = Ntk::screen_scale(pWindow->screen_num());
-  int wld_s = wld_scale();
+  float wld_s = wld_scale();
   if (!window->buffer) {
-    window->buffer = N_Wayland_Graphics_Driver::create_wld_buffer(
-           int(pWindow->w() * f) * wld_s, int(pWindow->h() * f) * wld_s, false);
+    int bw, bh;
+    buffer_size(pWindow->w(), pWindow->h(), bw, bh);
+    window->buffer = N_Wayland_Graphics_Driver::create_wld_buffer(bw, bh, false);
     ((N_Cairo_Graphics_Driver*)n_graphics_driver)->needs_commit_tag(
                                             &window->buffer->draw_buffer_needs_commit);
   }
@@ -456,6 +461,9 @@ static void destroy_surface_caution_pointer_focus(struct wl_surface *surface,
 }
 
 
+static void drop_fractional_scale(struct wp_fractional_scale_v1 *, struct wp_viewport *);
+
+
 void N_Wayland_Window_Driver::hide() {
   if (pWindow == N_Screen_Driver::transient_scale_parent) {
     // Delete also the running transient scale window
@@ -501,6 +509,8 @@ void N_Wayland_Window_Driver::hide() {
 #if HAVE_EXT_BACKGROUND_EFFECT
     if (ext_blur_) { ext_background_effect_surface_v1_destroy(ext_blur_); ext_blur_ = NULL; }
 #endif
+    drop_fractional_scale(wld_win->fractional, wld_win->viewport);
+    wld_win->fractional = NULL; wld_win->viewport = NULL;
     if (wld_win->wl_surface) {
       N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
       destroy_surface_caution_pointer_focus(wld_win->wl_surface, scr_driver->seat);
@@ -623,6 +633,7 @@ int N_Wayland_Window_Driver::scroll(int src_x, int src_y, int src_w, int src_h,
   struct wld_window * xid = n_wl_xid(pWindow);
   struct N_Wayland_Graphics_Driver::wld_buffer *buffer = xid->buffer;
   float s = wld_scale() * n_graphics_driver->scale();
+  if (s != int(s)) return 1;      // the pixels wouldn't fit: draw all again
   if (s != 1) {
     src_x = src_x * s;
     src_y = src_y * s;
@@ -664,6 +675,85 @@ int N_Wayland_Window_Driver::scroll(int src_x, int src_y, int src_w, int src_h,
 }
 
 
+// The window's scale may be another one than pre_scale.
+static void scale_changed(struct wld_window *window, float pre_scale) {
+  N_Wayland_Window_Driver *win_driver = N_Wayland_Window_Driver::driver(window->n_win);
+  float post_scale = Ntk::screen_scale(win_driver->screen_num()) * win_driver->wld_scale();
+//printf("pre_scale=%.1f post_scale=%.1f\n", pre_scale, post_scale);
+  if (post_scale != pre_scale) {
+    if (window->kind == N_Wayland_Window_Driver::POPUP) {
+      N_Wayland_Graphics_Driver::buffer_release(window);
+      window->n_win->redraw();
+    } else {
+      win_driver->is_a_rescale(true);
+      window->n_win->size(window->n_win->w(), window->n_win->h());
+      win_driver->is_a_rescale(false);
+    }
+  }
+  if (window->n_win->as_gl_window()) win_driver->set_surface_scale();
+}
+
+
+#if HAVE_FRACTIONAL_SCALE
+static void preferred_scale(void *data, struct wp_fractional_scale_v1 *, uint32_t scale120) {
+  struct wld_window *window = (struct wld_window*)data;
+  if (!scale120 || scale120 == window->scale120) return;
+  N_Wayland_Window_Driver *d = N_Wayland_Window_Driver::driver(window->n_win);
+  float pre_scale = Ntk::screen_scale(d->screen_num()) * d->wld_scale();
+  window->scale120 = scale120;
+  // before anything is drawn there is nothing to draw again
+  if (window->buffer || (window->n_win->as_gl_window() && window->configured_width > 0))
+    scale_changed(window, pre_scale);
+}
+
+static const struct wp_fractional_scale_v1_listener fractional_listener = { preferred_scale };
+#endif
+
+
+// For each new surface of a window.
+static void use_fractional_scale(struct wld_window *window) {
+#if HAVE_FRACTIONAL_SCALE
+  N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  if (!d->fractional_scale || !d->viewporter) return;
+  window->viewport = wp_viewporter_get_viewport(d->viewporter, window->wl_surface);
+  if (window->n_win->parent()) return;                // has the scale of its top window
+  window->fractional = wp_fractional_scale_manager_v1_get_fractional_scale(d->fractional_scale,
+                                                                          window->wl_surface);
+  wp_fractional_scale_v1_add_listener(window->fractional, &fractional_listener, window);
+#endif
+}
+
+
+static void drop_fractional_scale(struct wp_fractional_scale_v1 *fractional, struct wp_viewport *viewport) {
+#if HAVE_FRACTIONAL_SCALE
+  if (fractional) wp_fractional_scale_v1_destroy(fractional);
+  if (viewport) wp_viewport_destroy(viewport);
+#endif
+}
+
+
+void N_Wayland_Window_Driver::buffer_size(int W, int H, int &w, int &h) {
+  float f = Ntk::screen_scale(pWindow->screen_num()), s = wld_scale();
+  w = int(n_max(int(W * f), 1) * s + 0.5f);
+  h = int(n_max(int(H * f), 1) * s + 0.5f);
+}
+
+
+void N_Wayland_Window_Driver::set_surface_scale() {
+  struct wld_window *window = n_wl_xid(pWindow);
+  if (!window || !window->wl_surface) return;
+#if HAVE_FRACTIONAL_SCALE
+  if (window->viewport) {
+    float f = Ntk::screen_scale(pWindow->screen_num());
+    wl_surface_set_buffer_scale(window->wl_surface, 1);
+    wp_viewport_set_destination(window->viewport, n_max(int(pWindow->w() * f), 1), n_max(int(pWindow->h() * f), 1));
+    return;
+  }
+#endif
+  wl_surface_set_buffer_scale(window->wl_surface, wld_whole_scale());
+}
+
+
 void change_scale(N_Wayland_Screen_Driver::output *output, struct wld_window *window,
                   float pre_scale) {
   N_Wayland_Window_Driver *win_driver = N_Wayland_Window_Driver::driver(window->n_win);
@@ -680,20 +770,7 @@ void change_scale(N_Wayland_Screen_Driver::output *output, struct wld_window *wi
       i++;
     }
   }
-  float post_scale = Ntk::screen_scale(win_driver->screen_num()) * output->wld_scale;
-//printf("pre_scale=%.1f post_scale=%.1f\n", pre_scale, post_scale);
-  if (post_scale != pre_scale) {
-    if (window->kind == N_Wayland_Window_Driver::POPUP) {
-      N_Wayland_Graphics_Driver::buffer_release(window);
-      window->n_win->redraw();
-    } else {
-      win_driver->is_a_rescale(true);
-      window->n_win->size(window->n_win->w(), window->n_win->h());
-      win_driver->is_a_rescale(false);
-    }
-  }
-  if (window->n_win->as_gl_window())
-    wl_surface_set_buffer_scale(window->wl_surface, output->wld_scale);
+  scale_changed(window, pre_scale);
 }
 
 
@@ -1576,6 +1653,7 @@ void N_Wayland_Window_Driver::makeWindow()
   new_window->wl_surface = wl_compositor_create_surface(scr_driver->wl_compositor);
   //Ntk::warning("makeWindow:%p wayland-scale=%d user-scale=%.2f\n", pWindow, new_window->scale, Ntk::screen_scale(0));
   wl_surface_add_listener(new_window->wl_surface, &surface_listener, new_window);
+  use_fractional_scale(new_window);
 
   set_opaque_region_of(new_window->wl_surface);
   if (pWindow->blur_behind()) blur_of(new_window->wl_surface);
@@ -1888,7 +1966,7 @@ int N_Wayland_Window_Driver::set_cursor_4args(const N_RGB_Image *rgb, int hotx, 
                                                bool keep_copy) {
   if (keep_copy) {
     if (((N_RGB_Image*)rgb)->as_svg_image()) {
-      int scale = wld_scale();
+      int scale = wld_whole_scale();
       N_RGB_Image *svg = (N_RGB_Image*)rgb->copy(rgb->w() * scale, rgb->h() * scale);
       svg->normalize();
       svg->scale(rgb->w(), rgb->h(), 0, 1);
@@ -1908,7 +1986,7 @@ int N_Wayland_Window_Driver::set_cursor_4args(const N_RGB_Image *rgb, int hotx, 
   struct wl_cursor *new_cursor = (struct wl_cursor*)malloc(sizeof(struct wl_cursor));
   struct cursor_image *new_image = (struct cursor_image*)calloc(1,
                                                                 sizeof(struct cursor_image));
-  int scale = wld_scale();
+  int scale = wld_whole_scale();
   new_image->image.width = rgb->w() * scale;
   new_image->image.height = rgb->h() * scale;
   new_image->image.hotspot_x = hotx * scale;
@@ -1956,10 +2034,9 @@ void N_Wayland_Window_Driver::resize(int X, int Y, int W, int H) {
   bool true_rescale = N_Window::is_a_rescale();
   float f = n_win ? Ntk::screen_scale(pWindow->screen_num()) : 1;
   if (n_win && n_win->buffer) {
-    int scale = wld_scale();
-    int stride = cairo_format_stride_for_width(
-                 N_Cairo_Graphics_Driver::cairo_format, int(W * f) * scale );
-    size_t bsize = stride * int(H * f) * scale;
+    int bw, bh;
+    buffer_size(W, H, bw, bh);
+    size_t bsize = cairo_format_stride_for_width(N_Cairo_Graphics_Driver::cairo_format, bw) * bh;
     true_rescale = (bsize != n_win->buffer->draw_buffer.data_size);
   }
   int is_a_resize = (W != w() || H != h() || true_rescale);
@@ -2154,6 +2231,8 @@ void N_Wayland_Window_Driver::reposition_menu_window(int x, int y) {
   struct xdg_popup *old_popup = xid_menu->xdg_popup;
   struct xdg_surface *old_xdg = xid_menu->xdg_surface;
   struct wl_surface *old_surface = xid_menu->wl_surface;
+  struct wp_fractional_scale_v1 *old_fractional = xid_menu->fractional;
+  struct wp_viewport *old_viewport = xid_menu->viewport;
   // menu_origin will be the parent of the processed menu window
   N_Window *menu_origin = N_Window_Driver::menu_title(pWindow);
   if (!menu_origin) menu_origin = N_Window_Driver::menu_leftorigin(pWindow);
@@ -2167,6 +2246,7 @@ void N_Wayland_Window_Driver::reposition_menu_window(int x, int y) {
   N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
   xid_menu->wl_surface = wl_compositor_create_surface(scr_driver->wl_compositor);
   wl_surface_add_listener(xid_menu->wl_surface, &surface_listener, xid_menu);
+  use_fractional_scale(xid_menu);
   xid_menu->xdg_surface = xdg_wm_base_get_xdg_surface(scr_driver->xdg_wm_base,
                                                       xid_menu->wl_surface);
   xdg_surface_add_listener(xid_menu->xdg_surface, &xdg_surface_listener, xid_menu);
@@ -2207,6 +2287,7 @@ void N_Wayland_Window_Driver::reposition_menu_window(int x, int y) {
   xdg_popup_destroy(old_popup);
   delete old_win_pos;
   xdg_surface_destroy(old_xdg);
+  drop_fractional_scale(old_fractional, old_viewport);
   destroy_surface_caution_pointer_focus(old_surface, scr_driver->seat);
   this->y(y);
 }
@@ -2247,21 +2328,26 @@ void N_Wayland_Window_Driver::menu_window_area(int &X, int &Y, int &W, int &H, i
 }
 
 
-int N_Wayland_Window_Driver::wld_scale() {
+int N_Wayland_Window_Driver::wld_whole_scale() { return int(ceilf(wld_scale())); }
+
+
+float N_Wayland_Window_Driver::wld_scale() {
   N_X *flx = N_X::flx(pWindow->top_window());
   struct wld_window *xid = (flx ? (struct wld_window *)flx->xid : NULL);
+  if (xid && xid->scale120) return xid->scale120 / 120.f;
+  N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+  bool whole = !scr_driver->fractional_scale || !scr_driver->viewporter;
   if (!xid || wl_list_empty(&xid->outputs)) {
-    int scale = 1;
-    N_Wayland_Screen_Driver *scr_driver = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
+    float scale = 1;
     N_Wayland_Screen_Driver::output *output;
     wl_list_for_each(output, &(scr_driver->outputs), link) {
-      scale = n_max(scale, output->wld_scale);
+      scale = n_max(scale, whole ? output->wld_scale : output->scale());
     }
     return scale;
   }
   struct surface_output *s_output;
   s_output = wl_container_of(xid->outputs.next, s_output, link);
-  return s_output->output->wld_scale;
+  return whole ? s_output->output->wld_scale : s_output->output->scale();
 }
 
 
@@ -2291,7 +2377,7 @@ struct wl_compositor *n_wl_compositor() {
 }
 
 
-int n_wl_buffer_scale(N_Window *window) {
+float n_wl_buffer_scale(N_Window *window) {
   return N_Wayland_Window_Driver::driver(window)->wld_scale();
 }
 

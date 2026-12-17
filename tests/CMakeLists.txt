@@ -31,6 +31,7 @@ target_sources(ntk-tests PRIVATE
   test_android.cxx
   test_uia.cxx
   test_undo.cxx
+  test_wayland.cxx
   test_widgets.cxx
   test_windows.cxx
 )

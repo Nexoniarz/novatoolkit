@@ -43,8 +43,9 @@ extern NTK_EXPORT cairo_t *n_wl_gc();
  \endcode
  */
 extern NTK_EXPORT struct wl_compositor *n_wl_compositor();
-/** Returns the current buffer scaling factor for \p window. */
-extern NTK_EXPORT int n_wl_buffer_scale(N_Window *window);
+/** Returns the current buffer scaling factor for \p window: pixels for each of the desktop's
+ units, such as 1, 1.25 or 2. */
+extern NTK_EXPORT float n_wl_buffer_scale(N_Window *window);
 typedef void *EGLContext;
 /** Returns the EGLContext corresponding to the given GLContext */
 extern NTK_EXPORT EGLContext n_wl_glcontext(GLContext rc);

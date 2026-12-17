@@ -263,7 +263,7 @@ int N_Wayland_Screen_Driver::dnd(int use_selection) {
   if (use_selection) {
     // use the text as dragging icon
     N_Widget *current = Ntk::pushed() ? Ntk::pushed() : Ntk::first_window();
-    s = N_Wayland_Window_Driver::driver(current->top_window())->wld_scale();
+    s = N_Wayland_Window_Driver::driver(current->top_window())->wld_whole_scale();
     off = (struct N_Wayland_Graphics_Driver::wld_buffer *)offscreen_from_text(n_selection_buffer[0], s);
     dnd_icon = wl_compositor_create_surface(scr_driver->wl_compositor);
   } else dnd_icon = NULL;
@@ -691,10 +691,10 @@ void N_Wayland_Screen_Driver::paste(N_Widget &receiver, int clipboard, const cha
     if (get_clipboard_image()) return;
     struct wld_window * xid = n_wl_xid(receiver.top_window());
     if (xid) {
-      int s = N_Wayland_Window_Driver::driver(receiver.top_window())->wld_scale();
+      float s = N_Wayland_Window_Driver::driver(receiver.top_window())->wld_scale();
       if ( s > 1) {
         N_RGB_Image *rgb = (N_RGB_Image*)Ntk::e_clipboard_data;
-        rgb->scale(rgb->data_w() / s, rgb->data_h() / s);
+        rgb->scale(int(rgb->data_w() / s + 0.5f), int(rgb->data_h() / s + 0.5f));
       }
     }
     int done = receiver.handle(NTK_PASTE);

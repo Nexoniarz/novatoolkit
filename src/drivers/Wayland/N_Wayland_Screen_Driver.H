@@ -71,7 +71,11 @@ public:
     int height; // in pixels
     float dpi;
     struct wl_output *wl_output;
-    int wld_scale; // Wayland scale factor
+    int wld_scale; // Wayland scale factor, a whole number
+    float fraction; // the true one, such as 1.25. 0: unknown
+    int logical_width, logical_height; // in the desktop's units
+    struct zxdg_output_v1 *xdg_output;
+    float scale() const { return fraction > 0 ? fraction : wld_scale; }
     float gui_scale; // NTK scale factor
     bool done;
     struct wl_list link;
@@ -106,6 +110,9 @@ public:
   struct zwp_text_input_manager_v3 *text_input_base;
   struct ext_background_effect_manager_v1 *ext_blur;  // blur behind windows, if the compositor can
   struct org_kde_kwin_blur_manager *kde_blur;
+  struct wp_fractional_scale_manager_v1 *fractional_scale; // NULL: only whole scales
+  struct wp_viewporter *viewporter;
+  struct zxdg_output_manager_v1 *xdg_output_manager;
 
 // constructor
   N_Wayland_Screen_Driver();

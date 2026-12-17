@@ -66,7 +66,7 @@ debug key, which is fine for your own phone only.
   Folders are chosen with NTK's own file chooser, among the app's files.
 - **Settings** (`N_Preferences`) are in the app's private folder.
 - **Pictures on the clipboard** stay within the app.
-- **Tried on** Android 16 in the emulator so far, not yet on older versions.
+- **Tried on** Android 16, on a phone and in the emulator, not yet on older versions.
 - **No OpenGL** (`N_Gl_Window`) and no PDF or printing yet.
 
 ## How it works

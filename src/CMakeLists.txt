@@ -898,6 +898,25 @@ if(UNIX AND NTK_BACKEND_WAYLAND)
     list(APPEND STATIC_FILES "ext-background-effect-protocol.c")
     list(APPEND SHARED_FILES "ext-background-effect-protocol.c")
   endif()
+  # scales such as 1.25, and the true size of screens that have one
+  set(INFILE ${PROTOCOLS}/staging/fractional-scale/fractional-scale-v1.xml)
+  if(EXISTS ${INFILE})
+    set_property(SOURCE ${WAYLAND_BLUR_USERS} APPEND PROPERTY COMPILE_DEFINITIONS HAVE_FRACTIONAL_SCALE=1)
+    foreach(protocol staging/fractional-scale/fractional-scale-v1 stable/viewporter/viewporter
+                     unstable/xdg-output/xdg-output-unstable-v1)
+      set(INFILE ${PROTOCOLS}/${protocol}.xml)
+      get_filename_component(protocol ${protocol} NAME)
+      add_custom_command(
+        OUTPUT ${protocol}-protocol.c ${protocol}-client-protocol.h
+        COMMAND wayland-scanner private-code  ${INFILE} ${protocol}-protocol.c
+        COMMAND wayland-scanner client-header ${INFILE} ${protocol}-client-protocol.h
+        DEPENDS ${INFILE}
+        VERBATIM
+      )
+      list(APPEND STATIC_FILES "${protocol}-protocol.c")
+      list(APPEND SHARED_FILES "${protocol}-protocol.c")
+    endforeach()
+  endif()
   set(INFILE ${CMAKE_CURRENT_SOURCE_DIR}/drivers/Wayland/protocols/ntk-kde-blur.xml)
   add_custom_command(
     OUTPUT ntk-kde-blur-protocol.c ntk-kde-blur-client-protocol.h

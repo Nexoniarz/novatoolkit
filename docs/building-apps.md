@@ -139,7 +139,7 @@ with Pango; not on Windows and macOS yet).
 
 ```cpp
 window.opacity(0.9);                           // all of it
-window.background_opacity(0.8);                // only the window's colour (Linux/BSD)
+window.background_opacity(0.8);                // only the window's colour (not on Wine)
 window.blur_behind(true);                      // where the desktop can
 N_Glass *bar = new N_Glass(20, 320, 560, 60);  // blurs the widgets under it, everywhere
 ```

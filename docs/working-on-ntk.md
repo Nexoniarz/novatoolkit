@@ -26,7 +26,7 @@ Inside the dev shell (`nix develop`) you can use CMake directly:
 ```
 
 They need no screen: `./ntk test` starts a virtual X server, weston and sway
-of its own (`--x11`, `--wayland`, `--sway`: only that one). The tests are in `tests/`; `tests/test.h` has
+of its own (`--x11`, `--wayland`, `--sway`, `--scaled` (sway at 1.25): only that one). The tests are in `tests/`; `tests/test.h` has
 the checks and a pretend user (`click()`, `key()`, `type()`, `drag()`).
 Every bug that is fixed gets a test that failed before.
 

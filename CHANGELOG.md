@@ -11,6 +11,11 @@
   and accent colour follow the system, screen readers can read the widgets.
   `./ntk android <name> --run` builds an app without Gradle; see
   [docs/android.md](docs/android.md).
+- **Wayland scales such as 1.25** are sharp: NTK draws at the true scale instead
+  of letting the desktop shrink a larger picture. `n_wl_buffer_scale()` returns
+  a `float` now.
+- **Windows:** `background_opacity()` and `blur_behind()` work there too.
+- **`screen-reader-check`**: a small example to try a screen reader with.
 - **Touch:** a finger scrolls and flings, a long press opens the context menu
   or selects text.
 - **macOS** follows the system's look, has Mona Sans, notifications, VoiceOver

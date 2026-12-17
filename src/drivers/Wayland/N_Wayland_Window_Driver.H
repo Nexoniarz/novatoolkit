@@ -99,7 +99,11 @@ public:
   void set_opaque_region_of(struct wl_surface *);
   void blur_of(struct wl_surface *);
   struct ext_background_effect_surface_v1 *ext_blur_;
-  NTK_EXPORT int wld_scale(); // used by class N_Wayland_Gl_Window_Driver
+  // Pixels for each of the desktop's units: 1, 1.25, 2... Used by class N_Wayland_Gl_Window_Driver
+  NTK_EXPORT float wld_scale();
+  int wld_whole_scale();                              // the same rounded up: for cursors
+  NTK_EXPORT void buffer_size(int W, int H, int &w, int &h);  // pixels of a window of W x H
+  NTK_EXPORT void set_surface_scale();                // tells the desktop how the buffer is scaled
   cairo_rectangle_int_t *subRect() { return subRect_; } // getter
   void subRect(cairo_rectangle_int_t *r); // setter
   void checkSubwindowFrame();
@@ -188,6 +192,10 @@ struct wld_window {
   int state;
   bool covered; // specially for Mutter and issue #878
   bool had_output; // has been on a screen
+  // NULL: the desktop only knows whole scales
+  struct wp_fractional_scale_v1 *fractional;
+  struct wp_viewport *viewport;
+  unsigned scale120; // the desktop's scale for this window, times 120. 0: it didn't say
 };
 
 

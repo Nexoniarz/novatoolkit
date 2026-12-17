@@ -23,11 +23,11 @@
 
 N_Wayland_Copy_Surface_Driver::N_Wayland_Copy_Surface_Driver(int w, int h) : N_Copy_Surface_Driver(w, h) {
   float os_scale = N_Graphics_Driver::default_driver().scale();
-  int d = 1;
+  float d = 1;
   if (Ntk::first_window()) {
     d = N_Wayland_Window_Driver::driver(Ntk::first_window())->wld_scale();
   }
-  img_surf = new N_Image_Surface(int(w * os_scale) * d, int(h * os_scale) * d);
+  img_surf = new N_Image_Surface(int(int(w * os_scale) * d + 0.5f), int(int(h * os_scale) * d + 0.5f));
   driver(img_surf->driver());
   driver()->scale(d * os_scale);
 }

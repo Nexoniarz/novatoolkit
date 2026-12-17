@@ -24,7 +24,7 @@ N_Wayland_Image_Surface_Driver::N_Wayland_Image_Surface_Driver(int w, int h,
       int high_res, N_Offscreen off) : N_Image_Surface_Driver(w, h, high_res, off) {
   shape_data_ = NULL;
   float s = 1;
-  int d = 1;
+  float d = 1;
   if (!off) {
     n_open_display();
     if (Ntk::first_window()) {
@@ -32,8 +32,8 @@ N_Wayland_Image_Surface_Driver::N_Wayland_Image_Surface_Driver(int w, int h,
     }
     s =  N_Graphics_Driver::default_driver().scale();
     if (d*s != 1 && high_res) {
-      w = int(w * s) * d;
-      h = int(h * s) * d;
+      w = int(int(w * s) * d + 0.5f);
+      h = int(int(h * s) * d + 0.5f);
     }
     struct N_Wayland_Graphics_Driver::draw_buffer *off_ =
       (struct N_Wayland_Graphics_Driver::draw_buffer*)calloc(1,

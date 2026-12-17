@@ -43,7 +43,7 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
 | **Windows** | GDI, GDI+ | Wine, and Windows on GitHub with Visual Studio |
 | **macOS** | Quartz, Core Text | a Mac on GitHub |
 | **FreeBSD**, X11 and Wayland | Cairo, Pango | a virtual machine, `scripts/test-bsd.sh` |
-| **Android** 8 and newer | Android's Canvas | the emulator, `./ntk android --test`; no OpenGL yet |
+| **Android** 8 and newer | Android's Canvas | a phone and the emulator, `./ntk android --test`; no OpenGL yet |
 | iOS | | not yet |
 
 The tests are automatic. Screen readers and phones haven't been tried by hand

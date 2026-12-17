@@ -14,6 +14,7 @@
 //     https://www.fltk.org/bugs.php
 //
 
+#include <NTK/math.h>
 #include "N_Wayland_Graphics_Driver.H"
 #include "N_Wayland_Screen_Driver.H"
 #include "N_Wayland_Window_Driver.H"
@@ -24,6 +25,9 @@
 #include <errno.h>
 #include <string.h> // for strerror()
 #include <cairo/cairo.h>
+
+#define n_max(a,b) ((a) > (b) ? (a) : (b))
+#define n_min(a,b) ((a) < (b) ? (a) : (b))
 
 extern "C" {
 #  include "../../../third_party/libdecor/src/os-compatibility.h" // for libdecor_os_create_anonymous_file()
@@ -154,19 +158,19 @@ const struct wl_callback_listener *N_Wayland_Graphics_Driver::p_surface_frame_li
 static void copy_region(struct wld_window *window, cairo_region_t *r) {
   struct N_Wayland_Graphics_Driver::wld_buffer *buffer = window->buffer;
   float f = Ntk::screen_scale(window->n_win->screen_num());
-  int d = N_Wayland_Window_Driver::driver(window->n_win)->wld_scale();
+  float s = f * N_Wayland_Window_Driver::driver(window->n_win)->wld_scale();
+  int W = buffer->draw_buffer.width, H = int(buffer->draw_buffer.data_size / buffer->draw_buffer.stride);
   int count = cairo_region_num_rectangles(r);
   cairo_rectangle_int_t rect;
   for (int i = 0; i < count; i++) {
     cairo_region_get_rectangle(r, i, &rect);
-    int left = d * int(rect.x * f);
-    int top = d * int(rect.y * f);
-    int right = d * ceil((rect.x + rect.width) * f);
-    if (right > d * int(window->n_win->w() * f)) right = d * int(window->n_win->w() * f);
+    int left = n_max(int(rect.x * s), 0);
+    int top = n_max(int(rect.y * s), 0);
+    int right = n_min(int(ceil((rect.x + rect.width) * s)), W);
     int width = right - left;
-    int bottom = d * ceil((rect.y + rect.height) * f);
-    if (bottom > d * int(window->n_win->h() * f)) bottom = d * int(window->n_win->h() * f);
+    int bottom = n_min(int(ceil((rect.y + rect.height) * s)), H);
     int height = bottom - top;
+    if (width <= 0 || height <= 0) continue;
     int offset = top * buffer->draw_buffer.stride + 4 * left;
     int W4 = 4 * width;
     for (int l = 0; l < height; l++) {
@@ -203,8 +207,7 @@ void N_Wayland_Graphics_Driver::buffer_commit(struct wld_window *window, cairo_r
   }
   window->buffer->in_use = true;
   wl_surface_attach(window->wl_surface, window->buffer->wl_buffer, 0, 0);
-  wl_surface_set_buffer_scale( window->wl_surface,
-      N_Wayland_Window_Driver::driver(window->n_win)->wld_scale() );
+  N_Wayland_Window_Driver::driver(window->n_win)->set_surface_scale();
   if (!window->covered) { // see issue #878
     window->frame_cb = wl_surface_frame(window->wl_surface);
     wl_callback_add_listener(window->frame_cb, p_surface_frame_listener, window);
@@ -324,7 +327,9 @@ N_Image_Surface *N_Wayland_Graphics_Driver::custom_offscreen(int w, int h,
 
 
 void N_Wayland_Graphics_Driver::cache_size(N_Image *img, int &width, int &height) {
-  N_Graphics_Driver::cache_size(img, width, height);
-  width *= wld_scale;
-  height *=  wld_scale;
+  // as N_Graphics_Driver::cache_size(), with the desktop's scale
+  float s = scale() * wld_scale, w = width * s, h = height * s;
+  width = w - int(w) < 0.001 ? int(w) : int((width + 1) * s);
+  height = h - int(h) < 0.001 ? int(h) : int((height + 1) * s);
+  cache_size_finalize(img, width, height);
 }

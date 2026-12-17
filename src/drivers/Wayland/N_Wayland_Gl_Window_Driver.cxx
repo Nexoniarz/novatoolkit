@@ -270,16 +270,15 @@ void N_Wayland_Gl_Window_Driver::make_current_before() {
       win = n_wl_xid(pWindow->top_window());
       while (wl_list_empty(&win->outputs)) wl_display_dispatch(n_wl_display());
     }
-    int W = pWindow->pixel_w();
-    int H = pWindow->pixel_h();
-    int scale = N_Wayland_Window_Driver::driver(pWindow)->wld_scale();
-    egl_window = wl_egl_window_create(surface, (W/scale)*scale, (H/scale)*scale);
+    int W, H;
+    N_Wayland_Window_Driver::driver(pWindow)->buffer_size(pWindow->w(), pWindow->h(), W, H);
+    egl_window = wl_egl_window_create(surface, W, H);
     if (egl_window == EGL_NO_SURFACE) {
       Ntk::fatal("Can't create egl window with wl_egl_window_create()\n");
     }
     N_Wayland_Gl_Choice *g = (N_Wayland_Gl_Choice*)this->g();
     egl_surface = eglCreateWindowSurface(egl_display, g->egl_conf, egl_window, NULL);
-    wl_surface_set_buffer_scale(surface, scale);
+    N_Wayland_Window_Driver::driver(pWindow)->set_surface_scale();
     if (mode() & NTK_ALPHA) wl_surface_set_opaque_region(surface, NULL);
     // Tested apps: shape, glpuzzle, cube, fractals, gl_overlay, fullscreen, unittests,
     //   OpenGL3-glut-test, OpenGL3test.
@@ -291,7 +290,7 @@ void N_Wayland_Gl_Window_Driver::make_current_before() {
 float N_Wayland_Gl_Window_Driver::pixels_per_unit()
 {
   int ns = pWindow->screen_num();
-  int wld_scale = (pWindow->shown() ?
+  float wld_scale = (pWindow->shown() ?
     N_Wayland_Window_Driver::driver(pWindow)->wld_scale() : 1);
   return wld_scale * Ntk::screen_driver()->scale(ns);
 }
@@ -410,10 +409,7 @@ static void delayed_scissor(N_Wayland_Gl_Window_Driver *dr) {
 
 void N_Wayland_Gl_Window_Driver::resize(int is_a_resize, int W, int H) {
   if (!egl_window) return;
-  float f = Ntk::screen_scale(pWindow->screen_num());
-  int s = N_Wayland_Window_Driver::driver(pWindow)->wld_scale();
-  W = int(W * f) * s; // W, H must be multiples of int s
-  H = int(H * f) * s;
+  N_Wayland_Window_Driver::driver(pWindow)->buffer_size(W, H, W, H);
   int W2, H2;
   wl_egl_window_get_attached_size(egl_window, &W2, &H2);
   if (W2 != W || H2 != H) {
@@ -424,6 +420,7 @@ void N_Wayland_Gl_Window_Driver::resize(int is_a_resize, int W, int H) {
                                N_Wayland_Graphics_Driver::p_surface_frame_listener, xid);
     }
     wl_egl_window_resize(egl_window, W, H, 0, 0);
+    N_Wayland_Window_Driver::driver(pWindow)->set_surface_scale();
   }
   /* CONTROL_LEAKING_SUB_GL_WINDOWS
   if (N_Wayland_Window_Driver::driver(pWindow)->subRect()) {
