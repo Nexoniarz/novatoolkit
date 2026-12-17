@@ -79,9 +79,6 @@ X11-specific functions and symbols below (\ref osissues_unix) can be used.
 Because a single app can be expected to run either Wayland or X11, it's necessary to use distinct
 names for global variables and functions in the X11- and the Wayland-specific source code.
 
-Non-default configurations of the NTK library under Linux/Unix are described in
-file README.Wayland.txt.
-
 \section osissues_unix The UNIX (X11) Interface
 
 Cross-platform applications should bracket X11-specific source code between

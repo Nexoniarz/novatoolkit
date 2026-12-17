@@ -84,8 +84,7 @@ ending the app.
 
 When building NTK from source, the `CMake` environment includes the
 necessary rules to build the editor. You can find more information on
-how to write your own `CMake` files in the `README.CMake.txt` text in the
-top NTK directory.
+how to write your own `CMake` files in `docs/getting-started.md`.
 
 For Linux and macOS, NTK comes with the `ntk-config` script that generates
 the compiler commands for you:

@@ -178,7 +178,7 @@ target in the CMake build environment.
 Starting with version 1.4, the recommended NTK building system is CMake.
 CMake is a "Build System Generator" that can generate build environments
 for usage with Ninja, Make, and many more, for instance IDE's.
-See file README.CMake.txt of the NTK source tree for more information.
+See file docs/getting-started.md of the NTK source tree for more information.
 
 \note
 In NTK 1.4 you can also use \p configure and \p make as follows to build and
@@ -317,7 +317,7 @@ files to "includedir", and the library files to "libdir".
 
 NOTE: This documentation section is currently under review. More
 up-to-date information for this release may be available in the files
-"README.Windows.txt" and "README.CMake.txt" and you should read
+"docs/getting-started.md" and you should read
 these files to determine if there are changes that may be
 applicable to your build environment.
 
@@ -347,7 +347,7 @@ Visual Studio versions.
 Be sure to get your service packs!
 
 Since NTK 1.4 the project files MUST be generated with CMake.
-Please read "README.CMake.txt" for more information about this.
+Please read "docs/getting-started.md" for more information about this.
 
 
 \subsection intro_msvc_dll Using the Visual C++ DLL Library

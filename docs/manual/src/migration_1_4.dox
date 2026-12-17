@@ -242,10 +242,7 @@ this as you need.
   \endcode
 
 
-Solution 2 is described in chapter 2.1 of README.Wayland.txt. Please read this
-chapter if you need to support X11 specific code w/o the Wayland runtime.
-
-Excerpt from README.Wayland.txt:
+Solution 2, for X11 specific code without the Wayland runtime:
 
   It is possible to force a program linked to a Wayland-enabled NTK library
   to use X11 in all situations by putting this declaration somewhere in the
@@ -314,9 +311,6 @@ The library 'ntk_cairo' is no longer used. Its functionality has been included
 in libntk. NTK 1.4.0 creates a dummy (empty) libntk_cairo for backwards
 compatibility only. Please remove ntk_cairo from your projects and use only
 'ntk::ntk' and/or the other libraries instead.
-
-For more information and documentation of all options please refer to the
-file README.CMake.txt in the NTK root directory.
 
 
 Old and New Library Targets:

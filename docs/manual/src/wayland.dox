@@ -140,7 +140,7 @@ The public C API to Wayland, xkb, EGL and libdecor libraries are obtained with
 \endcode
 as necessary.
 
-File \c README.Wayland.txt details what software packages are needed on Debian-based, Fedora
+File \c docs/getting-started.md details what software packages are needed on Debian-based, Fedora
 and FreeBSD systems for NTK to use Wayland. Wayland protocols are packaged as XML files
 accompanied by a utility program, \c wayland-scanner, able to generate a header file and a
 necessary glue C source file from a given XML file. For example, for NTK to use the

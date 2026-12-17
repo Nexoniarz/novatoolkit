@@ -9,7 +9,7 @@ developed as its own toolkit: own names, own layout, own direction.
 
 > **Version 26.12.01** (year, month, release). NTK draws with its own look,
 > [Icyus](docs/icyus.md), and its tests run on all the systems below.
-> What is done and what isn't: the [roadmap](docs/roadmap.md).
+> What's new: the [changelog](CHANGELOG.md).
 
 <p>
   <img src="docs/images/icyus-widgets-light.png" width="49%" alt="An NTK app in the Icyus light mode: sidebar, search, chips, cards, switches and a toast">
@@ -46,7 +46,12 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
 | **Android** 8 and newer | Android's Canvas | a phone and the emulator, `./ntk android --test` |
 | **iOS** 15 and newer | Quartz, Core Text | the iPhone simulator on GitHub |
 
-The tests are automatic. What comes next is in the [roadmap](docs/roadmap.md).
+The tests are automatic. One program, the same code, on a phone:
+
+<p>
+  <img src="docs/images/ios.png" width="49%" alt="The app-library example on an iPhone, light and dark">
+  <img src="docs/images/android.png" width="49%" alt="The app-library example on Android, light and dark">
+</p>
 
 ## Why NTK
 
@@ -59,6 +64,8 @@ The tests are automatic. What comes next is in the [roadmap](docs/roadmap.md).
 - **Accessible.** Screen readers (Orca, Narrator, NVDA, VoiceOver, TalkBack) can read every
   widget: role, name, state, value, text. Nothing to add for most apps; see
   [accessibility](docs/accessibility.md).
+- **Phones, too.** Touch, the system's keyboard, its file picker and dark mode
+  work on [Android](docs/android.md) and [iOS](docs/ios.md) without extra code.
 - **Looks current and fits the desktop.** Its look is [Icyus](docs/icyus.md):
   one accent colour, light and dark, springy motion. It follows the
   desktop's dark mode, accent colour, contrast and reduced-motion settings
@@ -95,7 +102,7 @@ novatoolkit/
 ├── ntk                 developer command: ./ntk help
 ├── include/NTK/        public headers (#include <NTK/N_Window.H>)
 ├── src/                the toolkit
-│   └── drivers/          platform backends: X11, Wayland, Windows, macOS, Android, Cairo, …
+│   └── drivers/          platform backends: X11, Wayland, Windows, macOS, Android, iOS, …
 ├── tools/
 │   ├── fluid/            FLUID, the visual UI designer
 │   ├── ntk-options/      system-wide NTK settings
@@ -119,10 +126,13 @@ More: [Project layout](docs/project-layout.md).
 | [Building apps](docs/building-apps.md) | Data views, actions, command palette, background work, adaptive windows |
 | [Icyus](docs/icyus.md) | NTK's look: accent colour, dark mode, colour roles |
 | [Android](docs/android.md) | Build an app for phones and tablets |
+| [iOS](docs/ios.md) | Build an app for iPhones and iPads |
+| [Fitting into the desktop](docs/desktop.md) | Portal, file dialogs, environment variables |
+| [Accessibility](docs/accessibility.md) | Screen readers: names, roles, a checklist for new widgets |
 | [Names](docs/names.md) | How NTK names things, and the FLTK → NTK name map |
 | [Project layout](docs/project-layout.md) | What lives where |
 | [Working on NTK](docs/working-on-ntk.md) | Building, debugging, testing on X11 and Wayland |
-| [Roadmap](docs/roadmap.md) | Modernization, accessibility, new widgets |
+| [Roadmap](docs/roadmap.md) | What is done, and ideas for later |
 | [Decisions](docs/decisions.md) | Why things are the way they are |
 | [Manual](docs/manual/) | Full API manual (inherited from FLTK, being updated) |
 
@@ -133,6 +143,6 @@ linking**: apps using NTK may use any license, including closed source.
 The full text is in [COPYING](COPYING).
 
 NTK is based on FLTK, Copyright 1998-2025 by Bill Spitzak and others. Those
-copyright notices are kept in every file they apply to, and FLTK's original
-documents are in [docs/upstream-fltk/](docs/upstream-fltk/). NTK is not
-affiliated with or endorsed by the FLTK project.
+copyright notices are kept in every file they apply to, and FLTK's licence and
+credits are in [docs/upstream-fltk/](docs/upstream-fltk/). NTK is not affiliated
+with or endorsed by the FLTK project.

@@ -16,12 +16,11 @@
 - [Project layout](project-layout.md): what lives where
 
 **Direction**
-- [Roadmap](roadmap.md): modernization, accessibility, new widgets
+- [Roadmap](roadmap.md): what is done, and ideas for later
 - [Decisions](decisions.md): why things are the way they are
 
 **History**
-- [upstream-fltk/](upstream-fltk/): FLTK's original changelogs, READMEs and
-  license, unchanged
+- [upstream-fltk/](upstream-fltk/): FLTK's licence and credits, unchanged
 
 ## About the manual
 

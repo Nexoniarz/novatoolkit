@@ -78,7 +78,7 @@ Most versions of "make" support rules that cause `.fl` files to be compiled:
         fluid -c $<
 ```
 
-Check `README.CMake.txt` for examples on how to integrate FLUID into the
+Check `docs/getting-started.md` for examples on how to integrate FLUID into the
 `CMake` build process.
 
 If you use

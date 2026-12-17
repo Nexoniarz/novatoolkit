@@ -2374,9 +2374,6 @@ void n_close_display()
   Don't add this declaration if you want the Wayland backend to be used when
   it's available.
 
-  \note Please see also chapter 2.1 of README.Wayland.txt for further information
-    on how to build your application to ensure that this declaration is effective.
-
   \since 1.4.0
 */
 NTK_EXPORT bool n_disable_wayland = true;

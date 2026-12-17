@@ -117,7 +117,7 @@ function(n_create_example NAME SOURCES LIBRARIES)
   target_link_libraries   (${TARGET_NAME} PRIVATE ${LIBRARIES})
 
   # make sure we're "exporting" global symbols like 'n_disable_wayland',
-  # see also README.Wayland.txt and CMake policy CMP0065.
+  # see also CMake policy CMP0065.
 
   set_target_properties   (${TARGET_NAME} PROPERTIES ENABLE_EXPORTS TRUE)
 

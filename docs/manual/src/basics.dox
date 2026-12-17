@@ -272,7 +272,7 @@ Since NTK 1.4 CMake is the recommended build system. The details below show
 the "old" methods and reference information in case you like to write your
 build configuration manually (e.g. Makefiles, Visual Studio, other IDE's ...).
 
-CMake can simplify this task substantially. For now, refer to README.CMake.txt
+CMake can simplify this task substantially. For now, refer to docs/getting-started.md
 for further information.
 
 \todo This section needs a major rework. Add a chapter "Building NTK with CMake".
@@ -500,7 +500,7 @@ You must also define <tt>_WIN32</tt> if the compiler doesn't do this.
 Currently all known Windows compilers define _WIN32 - unless you use Cygwin
 (that's correct, you must not define _WIN32 if you use Cygwin).
 
-More information can be found in <tt>README.Windows.txt</tt>.
+More information can be found in <tt>docs/getting-started.md</tt>.
 
 You can build your Microsoft Windows applications as Console or
 Desktop applications.  If you want to use the standard C \p main()

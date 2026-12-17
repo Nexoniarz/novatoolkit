@@ -38,7 +38,7 @@ novatoolkit/
 ├── cmake/                build system modules and config templates
 ├── docs/                 documentation (you are here)
 │   ├── manual/             API manual (Doxygen)
-│   └── upstream-fltk/      FLTK's original changelogs and READMEs
+│   └── upstream-fltk/      FLTK's licence and credits
 └── scripts/
     ├── ntk.py              implementation of ./ntk
     ├── import-fltk.py      how NTK was created from FLTK (historic record)
