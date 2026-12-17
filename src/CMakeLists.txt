@@ -164,7 +164,7 @@ set(CPPFILES
   n_file_dir.cxx
   n_font.cxx
   n_gleam.cxx
-  n_icyus.cxx
+  n_icyus_boxes.cxx
   n_icyus_export.cxx
   n_icyus_portal.cxx
   n_icyus_windows.cxx

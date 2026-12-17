@@ -138,8 +138,19 @@ def test_on_sway(exe: Path, args: list[str]) -> int:
                            {"WLR_BACKENDS": "headless", "WLR_RENDERER": "pixman", "WLR_LIBINPUT_NO_DEVICES": "1"})
 
 
+def check_names() -> None:
+    """Windows and macOS see A.cxx and a.cxx as one file."""
+    files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split("\n")
+    seen: dict[str, str] = {}
+    for f in files:
+        if f.lower() in seen:
+            fail(f"{seen[f.lower()]} and {f} are one file on Windows and macOS")
+        seen[f.lower()] = f
+
+
 def cmd_test(args: list[str]) -> None:
     """Run the automated tests, without a screen: ./ntk test [--x11|--wayland|--sway] [name...]"""
+    check_names()
     cmd_build([])
     exe = BIN / "ntk-tests"
     names = [a for a in args if not a.startswith("--")]

@@ -27,8 +27,10 @@ public:
   virtual int step(int index, int dir) = 0;            // one to the left or right; -1: before the line, INT_MAX: after it
   virtual void draw(double x, double baseline) = 0;    // in the current colour
 
-  // 0 if the platform can't. rtl: the paragraph's direction. tab: how far apart tab stops are.
+  // By the platform's text engine or, where that has no such thing, portable().
+  // rtl: the paragraph's direction. tab: how far apart tab stops are.
   static N_Line_Layout *make(const char *s, int n, const N_Line_Run *runs, int nruns, bool rtl, double tab);
+  static N_Line_Layout *portable(const char *s, int n, const N_Line_Run *runs, int nruns, bool rtl, double tab);
 };
 
 bool n_has_rtl(const char *s, int n);                  // is there anything that runs right to left
