@@ -270,8 +270,13 @@ N_RGB_Image *N_Screen_Driver::traverse_to_gl_subwindows(N_Group *g, int x, int y
                                                           N_RGB_Image *full_img)
 {
   bool captured_subwin = false;
-  if ( g->as_gl_window() ) {
-    N_Device_Plugin *plugin = N_Device_Plugin::opengl_plugin();
+  N_Device_Plugin *plugin = N_Device_Plugin::opengl_plugin();
+#ifdef __ANDROID__
+  bool gl = false;                                // its picture is like any other window's
+#else
+  bool gl = g->as_gl_window() != 0;
+#endif
+  if (gl) {
     if (!plugin) return full_img;
     full_img = plugin->rectangle_capture(g, x, y, w, h);
   }

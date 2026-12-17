@@ -67,7 +67,10 @@ debug key, which is fine for your own phone only.
 - **Settings** (`N_Preferences`) are in the app's private folder.
 - **Pictures on the clipboard** stay within the app.
 - **Tried on** Android 16, on a phone and in the emulator, not yet on older versions.
-- **No OpenGL** (`N_Gl_Window`) and no PDF or printing yet.
+- **OpenGL** is OpenGL ES 3: `N_Gl_Window` works with shaders, and NTK widgets can
+  be on top of it (example: `./ntk android gl-cube --run`). The old functions such
+  as `glBegin()` don't exist there, nor do `gl_draw()` and GLUT. Link `ntk::gl`.
+- **No PDF or printing** yet.
 
 ## How it works
 

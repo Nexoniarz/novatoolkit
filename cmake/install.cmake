@@ -145,7 +145,7 @@ if(NTK_BUILD_TEST) # "OR NTK_BUILD_GAMES" (not yet implemented)
   if(NTK_BUILD_FLUID)
     list(APPEND games_ checkers)
   endif(NTK_BUILD_FLUID)
-  if(NTK_USE_GL)
+  if(NTK_USE_GL AND NOT ANDROID)                 # it is for the desktop's OpenGL
     list(APPEND games_ glpuzzle)
   endif()
 

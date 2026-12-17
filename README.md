@@ -7,7 +7,7 @@ It draws its own widgets, has almost no dependencies, and runs natively on
 NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
 developed as its own toolkit: own names, own layout, own direction.
 
-> **Status: 0.2 in progress.** NTK draws with its own look,
+> **Status: 0.2 done, iOS is next.** NTK draws with its own look,
 > [Icyus](docs/icyus.md), and its tests run on all the systems below.
 > What is done and what isn't: the [roadmap](docs/roadmap.md).
 
@@ -43,11 +43,10 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
 | **Windows** | GDI, GDI+ | Wine, and Windows on GitHub with Visual Studio |
 | **macOS** | Quartz, Core Text | a Mac on GitHub |
 | **FreeBSD**, X11 and Wayland | Cairo, Pango | a virtual machine, `scripts/test-bsd.sh` |
-| **Android** 8 and newer | Android's Canvas | a phone and the emulator, `./ntk android --test`; no OpenGL yet |
+| **Android** 8 and newer | Android's Canvas | a phone and the emulator, `./ntk android --test` |
 | iOS | | not yet |
 
-The tests are automatic. Screen readers and phones haven't been tried by hand
-on every system; the [roadmap](docs/roadmap.md) says what is missing.
+The tests are automatic. What comes next is in the [roadmap](docs/roadmap.md).
 
 ## Why NTK
 

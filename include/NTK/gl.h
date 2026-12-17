@@ -61,9 +61,13 @@
 #    if !defined(__gl3_h_) // make sure OpenGL/gl3.h was not included before
 #      include <OpenGL/gl.h>
 #    endif
+#  elif defined(__ANDROID__)
+#    include <GLES3/gl3.h>
 #  else
 #    include <GL/gl.h>
 #  endif  // __APPLE__ // PORTME: OpenGL Path abstraction
+
+#  ifndef __ANDROID__ // OpenGL ES can't do these; NTK's usual drawing functions work between draw_begin() and draw_end()
 
 NTK_EXPORT void gl_start();
 NTK_EXPORT void gl_finish();
@@ -95,5 +99,7 @@ NTK_EXPORT int  gl_texture_pile_height();
 NTK_EXPORT void gl_texture_reset();
 
 NTK_EXPORT void gl_draw_image(const uchar *, int x,int y,int w,int h, int d=3, int ld=0);
+
+#  endif // !__ANDROID__
 
 #endif // !NTK_gl_H

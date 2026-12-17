@@ -447,10 +447,9 @@ option(NTK_OPTION_PRINT_SUPPORT      "allow print support"        ON)
 option(NTK_OPTION_FILESYSTEM_SUPPORT "allow file system support"  ON)
 
 option(NTK_BUILD_FORMS        "Build forms compatibility library" ON)
-if(ANDROID)                       # no OpenGL yet; the tools are for the desktop
+if(ANDROID)                       # the tools are for the desktop
   set(NTK_BUILD_FLUID OFF CACHE BOOL "" FORCE)
   set(NTK_BUILD_NTK_OPTIONS OFF CACHE BOOL "" FORCE)
-  set(NTK_BUILD_GL OFF CACHE BOOL "" FORCE)
 endif()
 
 option(NTK_BUILD_FLUID        "Build FLUID"                       ON)
@@ -637,7 +636,12 @@ if(HAVE_GL)
   endif()
 endif()
 
-if(NTK_BUILD_GL)
+if(NTK_BUILD_GL AND ANDROID)                     # OpenGL ES, part of the system
+  set(OPENGL_FOUND FALSE)                        # (the desktop's OpenGL)
+  set(HAVE_GL FALSE)
+  set(OPENGL_LIBRARIES EGL GLESv3)
+  set(HAVE_GL_GLU_H FALSE)
+elseif(NTK_BUILD_GL)
   if(NTK_BACKEND_WAYLAND)
     pkg_check_modules(WLD_EGL IMPORTED_TARGET wayland-egl)
     pkg_check_modules(PKG_EGL IMPORTED_TARGET egl)
@@ -669,12 +673,12 @@ if(NTK_BUILD_GL)
       set(HAVE_GL_GLU_H ${HAVE_OPENGL_GLU_H})
     endif(APPLE)
   endif(NTK_BACKEND_X11)
-else(NTK_BUILD_GL)
+else()
   set(OPENGL_FOUND FALSE)
   set(HAVE_GL FALSE)
   set(HAVE_GL_GLU_H FALSE)
   set(HAVE_GLXGETPROCADDRESSARB FALSE)
-endif(NTK_BUILD_GL)
+endif()
 
 mark_as_advanced(OPENGL_LIB) # internal cache variable, not relevant for users
 

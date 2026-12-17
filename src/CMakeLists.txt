@@ -549,6 +549,10 @@ set(GLCPPFILES
   ${GLCPPFILES}
   ${GL_DRIVER_FILES}
 )
+if(ANDROID)                                      # OpenGL ES: all of it is in there
+  set(GLCPPFILES drivers/Android/N_Android_Gl_Window.cxx)
+  set(GL_DRIVER_HEADER_FILES)
+endif()
 
 set(IMGCPPFILES
   n_images_core.cxx

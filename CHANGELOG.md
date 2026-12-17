@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2: Modern look (in progress)
+## 0.2: Modern look
 
 - **Header bar:** `N_Header_Bar` is a title bar with the app's own controls.
   The desktop moves, resizes and maximizes the window as usual, on X11,
@@ -11,12 +11,17 @@
   and accent colour follow the system, screen readers can read the widgets.
   `./ntk android <name> --run` builds an app without Gradle; see
   [docs/android.md](docs/android.md).
+- **OpenGL on Android:** `N_Gl_Window` with OpenGL ES 3 and shaders, NTK widgets
+  on top. New example: `gl-cube`, the same code on the desktop and on Android.
 - **Wayland scales such as 1.25** are sharp: NTK draws at the true scale instead
   of letting the desktop shrink a larger picture. `n_wl_buffer_scale()` returns
   a `float` now.
 - **Windows:** `background_opacity()` and `blur_behind()` work there too.
 - **Windows letters** are sharp and have the right weight: apps bring NTK Sans
   (`third_party/fonts/ntk-sans`), which is Mona Sans with hints.
+- **Input methods on Wayland** (Chinese, Japanese, Korean, emoji) know the text
+  around the cursor and the kind of field, and leave buttons and menus alone.
+- **Fixed:** typing Korean on Wayland lost letters.
 - **Fixed:** menus, tooltips and toasts flickered on Windows.
 - **Fixed:** the label of a check box or switch got fatter while it moved.
 - **Fixed:** screen readers didn't say toasts. They do now, and at once.

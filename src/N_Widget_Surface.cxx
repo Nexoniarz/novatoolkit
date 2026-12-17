@@ -71,6 +71,14 @@ void N_Widget_Surface::draw(N_Widget* widget, int delta_x, int delta_y)
     if (plugin) {
       drawn_by_plugin = plugin->print(widget);
     }
+#ifdef __ANDROID__
+    if (N_RGB_Image *img = N_Screen_Driver::traverse_to_gl_subwindows(widget->as_group(), 0, 0, widget->w(), widget->h(), NULL)) {
+      img->scale(widget->w(), widget->h(), 0, 1);             // what the window shows
+      img->draw(0, 0);
+      delete img;
+      drawn_by_plugin = 1;
+    }
+#endif
   }
   if (!drawn_by_plugin) {
     widget->draw();

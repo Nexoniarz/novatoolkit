@@ -148,6 +148,11 @@ foreach(src ${CAIRO_SOURCES})
   n_create_example(${src} ${src}.cxx ntk::ntk)
 endforeach(src)
 
+# OpenGL with shaders, also on Android. Windows' own OpenGL functions end before them.
+if(NTK_USE_GL AND NOT WIN32)
+  n_create_example(gl-cube gl-cube.cxx ntk::gl)
+endif()
+
 ############################################################
 # create example programs with OpenGL3 + GLEW
 ############################################################
