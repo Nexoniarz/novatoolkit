@@ -839,6 +839,10 @@ int N_Tree_Item::calc_item_height(const N_Tree_Prefs &prefs) const {
 /// \version 1.3.3 ABI ABI
 ///
 N_Color N_Tree_Item::drawfgcolor() const {
+  if (is_selected() && N_Icyus::active()) {
+    N_Color c = n_icyus_row_text(tree()->selection_color(), _labelfgcolor);
+    return is_active() && tree()->active_r() ? c : n_inactive(c);
+  }
   return is_selected() ? n_contrast(_labelfgcolor, tree()->selection_color())
                        : (is_active() && tree()->active_r()) ? _labelfgcolor
                                                              : n_inactive(_labelfgcolor);
@@ -850,6 +854,10 @@ N_Color N_Tree_Item::drawfgcolor() const {
 ///
 N_Color N_Tree_Item::drawbgcolor() const {
   const N_Color unspecified = 0xffffffff;
+  if (is_selected() && N_Icyus::active()) {
+    N_Color c = n_icyus_row_fill(tree()->selection_color());
+    return is_active() && tree()->active_r() ? c : n_inactive(c);
+  }
   return is_selected() ? is_active() && tree()->active_r() ? tree()->selection_color()
                                                            : n_inactive(tree()->selection_color())
                        : _labelbgcolor == unspecified ? tree()->color()
@@ -930,7 +938,9 @@ int N_Tree_Item::draw_item_content(int render) {
   int xmax = label_x();
   // Background for this item, only if different from tree's bg
   if ( render && (bg != tree()->color() || is_selected()) ) {
-    if ( is_selected() ) {                      // Selected? Use selectbox() style
+    if ( is_selected() && N_Icyus::active() ) { // Icyus: a listbox option's shape
+      n_icyus_row(label_x() - 4, label_y(), label_w() + 4, label_h(), bg);   // (from just before the text)
+    } else if ( is_selected() ) {               // Selected? Use selectbox() style
       n_draw_box(prefs.selectbox(),
                   label_x(), label_y(), label_w(), label_h(), bg);
     } else {                                    // Not Selected? use plain filled rectangle
@@ -1130,7 +1140,8 @@ void N_Tree_Item::draw(int X, int &Y, int W, N_Tree_Item *itemfocus,
         if (!N_Icyus::active())
           n_draw_box_focus(NTK_NO_BOX, label_x()+1, label_y()+1, label_w()-1, label_h()-1, fg, bg);
         else if (N_Icyus::focus_visible())      // Icyus: ring after keyboard use only
-          n_icyus_rrect_line(label_x()+1, label_y()+1, label_w()-2, label_h()-2, 5,
+          n_icyus_rrect_line(label_x()+1, label_y()+1, label_w()-2, label_h()-2,
+                             N_Icyus::shape(ICYUS_SHAPE_MD) < (label_h()-2) / 2.0 ? N_Icyus::shape(ICYUS_SHAPE_MD) : (label_h()-2) / 2.0,
                              N_Icyus::color(ICYUS_SIGNAL), 2);
       }
     }                   // end drawthis

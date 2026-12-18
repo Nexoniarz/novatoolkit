@@ -56,7 +56,16 @@ void N_Light_Button::draw() {
     if (!box()) {
       bg = n_icyus_parent_bg(this);
     }
-    if (down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX) {
+    // under the pointer (or its label), check boxes and radio buttons get an 11px halo of
+    // on-surface at 8% (.ic-checkbox:hover { box-shadow: 0 0 0 11px ... }), at once
+    bool round = down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX;
+    if (down_box() && act && Ntk::belowmouse() == this) {
+      double s = W / 18.0, out = 11 * s;
+      double r = (round ? W / 2.0 : W * double(N_Icyus::shape(ICYUS_SHAPE_XS)) / 18) + out;
+      n_icyus_rrect_fill(cx - out, cy - out, W + 2 * out, W + 2 * out, r,
+                         N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE), ICYUS_STATE_HOVER));
+    }
+    if (round) {
       n_icyus_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FAST), act, bg);
       cr = W / 2.0;
     } else if (down_box()) {
@@ -183,7 +192,9 @@ int N_Light_Button::handle(int event) {
   // its old picture, so what's behind it is drawn again too.
   if (Ntk::is_scheme("icyus") && (event == NTK_PUSH || event == NTK_RELEASE || event == NTK_DRAG ||
                                   event == NTK_ENTER || event == NTK_LEAVE)) {
-    if (!box() && window()) window()->damage(NTK_DAMAGE_ALL, x(), y(), w(), h());
+    // (a check box's halo reaches 11px past its box, so past the widget too)
+    int out = down_box() ? 12 : 0;
+    if ((!box() || out) && window()) window()->damage(NTK_DAMAGE_ALL, x() - out, y() - out, w() + 2 * out, h() + 2 * out);
     else redraw();
   }
   if (event == NTK_RELEASE && box()) redraw();

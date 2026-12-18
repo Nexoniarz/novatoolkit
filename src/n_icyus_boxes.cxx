@@ -100,6 +100,22 @@ void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Colo
   n_line_style(0);
 }
 
+N_Color n_icyus_row_fill(N_Color selection) {
+  return selection == NTK_SELECTION_COLOR ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : selection;
+}
+
+N_Color n_icyus_row_text(N_Color selection, N_Color text) {
+  return selection == NTK_SELECTION_COLOR ? N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER)
+                                          : n_contrast(text, selection);
+}
+
+void n_icyus_row(int x, int y, int w, int h, N_Color fill) {
+  double r = N_Icyus::shape(ICYUS_SHAPE_MD), d = N_Icyus::shape(ICYUS_SHAPE_DRIFT);
+  if (r > h / 2.0) r = h / 2.0;
+  if (d > r) d = r;
+  n_icyus_rrect4_fill(x, y, w, h, n_rtl ? d : r, n_rtl ? r : d, r, r, fill);
+}
+
 void n_icyus_circle_fill(double cx, double cy, double r, N_Color c) {
   n_color(c);
   n_begin_complex_polygon();
@@ -107,7 +123,8 @@ void n_icyus_circle_fill(double cx, double cy, double r, N_Color c) {
   n_end_complex_polygon();
 }
 
-void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim) {
+void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim, double radius) {
+  double R = radius >= 0 ? radius : N_Icyus::shape(ICYUS_SHAPE_SM);
   N_Color line = N_Icyus::color(ICYUS_OUTLINE_VARIANT);
   if (!w->translucent()) {
     n_rectf(0, 0, w->w(), w->h(), fill);
@@ -115,9 +132,9 @@ void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim) {
     return;
   }
   N_Window_Driver::driver(w)->clear_to_transparent();
-  n_icyus_rrect_fill(0, 0, w->w(), w->h(), N_Icyus::shape(ICYUS_SHAPE_SM), fill);
-  if (rim) n_icyus_rrect_line(0, 0, w->w(), w->h(), N_Icyus::shape(ICYUS_SHAPE_SM), line, 1);
-  N_Window_Driver::driver(w)->popup_shadow(N_Icyus::shape(ICYUS_SHAPE_SM), w->tooltip_window() ? 1 : 2);
+  n_icyus_rrect_fill(0, 0, w->w(), w->h(), R, fill);
+  if (rim) n_icyus_rrect_line(0, 0, w->w(), w->h(), R, line, 1);
+  N_Window_Driver::driver(w)->popup_shadow(R, w->tooltip_window() ? 1 : 2);
 }
 
 // Colours of a box: shown greyed when the widget is inactive.

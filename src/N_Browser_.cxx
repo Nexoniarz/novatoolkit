@@ -412,8 +412,8 @@ J1:
         n_push_clip(sx, yy+Y, sw, hh);
         draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());
         n_pop_clip();
-        n_icyus_rrect_fill(sx, yy + Y, sw, hh, hh < 16 ? hh / 2.0 : N_Icyus::shape(ICYUS_SHAPE_SM),
-                           active_r() ? selection_color() : n_inactive(selection_color()));
+        N_Color fill = n_icyus_row_fill(selection_color());
+        n_icyus_row(sx, yy + Y, sw, hh, active_r() ? fill : n_inactive(fill));
         n_pop_clip();
         n_push_clip(X, Y, W, H);
       } else if (item_selected(l)) {
@@ -428,7 +428,16 @@ J1:
         if (out) { n_pop_clip(); n_push_clip(X, Y, W, H); }
       }
       item_draw(l, X-hposition_, yy+Y, W+hposition_, hh);
-      if (l == selection_ && Ntk::focus() == this) {
+      if (l == selection_ && Ntk::focus() == this && N_Icyus::active()) {
+        // Icyus: no dotted box; after keyboard use, the signal ring inside the row
+        if (N_Icyus::focus_visible()) {
+          int sx = X - ICYUS_SELECT_OUT, sw = W + ICYUS_SELECT_OUT * (scrollbar.visible() ? 1 : 2);
+          double r = N_Icyus::shape(ICYUS_SHAPE_MD) < hh / 2.0 ? N_Icyus::shape(ICYUS_SHAPE_MD) : hh / 2.0;
+          n_pop_clip(); n_push_clip(sx, Y, sw, H);
+          n_icyus_rrect_line(sx, yy + Y, sw, hh, r, N_Icyus::color(ICYUS_SIGNAL), 2);
+          n_pop_clip(); n_push_clip(X, Y, W, H);
+        }
+      } else if (l == selection_ && Ntk::focus() == this) {
         draw_box(NTK_BORDER_FRAME, X, yy+Y, W, hh, color());
         draw_focus(NTK_NO_BOX, X, yy+Y, W+1, hh+1);
       }

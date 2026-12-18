@@ -39,6 +39,12 @@ void n_icyus_rrect4_line(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c, int width);
 // the keyboard focus ring for a box of type \p bt (after keyboard use only)
 void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h);
+// List and tree rows, as Icyus's listbox options (.ic-menu--listbox .ic-menu__item[aria-selected]):
+// chosen, secondary-container with on-secondary-container text and the drift corner at the
+// end of the top. A colour the app chose for the selection is kept.
+N_Color n_icyus_row_fill(N_Color selection);
+N_Color n_icyus_row_text(N_Color selection, N_Color text);
+void n_icyus_row(int x, int y, int w, int h, N_Color fill);
 void n_icyus_circle_fill(double cx, double cy, double r, N_Color c);
 void n_icyus_rrect4_fill(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c);
@@ -61,7 +67,7 @@ void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal,
                          int from_end = 0, int fill = 0, double press = 0);
 
 // Fills a menu, popover or tooltip window: round corners if it can have them.
-void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim = true);
+void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim = true, double radius = -1);
 
 // The shadow of a popup of w x h, as pixels for a surface that lies under it and
 // reaches pad further on every side. 0xAARRGGBB, colours multiplied by alpha.

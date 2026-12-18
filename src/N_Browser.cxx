@@ -15,6 +15,8 @@
 //
 
 #include <NTK/Ntk.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 #include <NTK/N_Browser.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
@@ -576,7 +578,9 @@ void N_Browser::item_draw(void* item, int X, int Y, int W, int H) const {
     }
   BREAK:
     n_font(font, tsize);
-    if (l->flags & SELECTED)
+    if ((l->flags & SELECTED) && N_Icyus::active())
+      lcol = n_icyus_row_text(selection_color(), lcol);
+    else if (l->flags & SELECTED)
       lcol = n_contrast(lcol, selection_color());
     if (!active_r()) lcol = n_inactive(lcol);
     n_color(lcol);
