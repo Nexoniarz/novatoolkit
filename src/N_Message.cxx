@@ -302,7 +302,7 @@ void N_Message::resizeform() {
   with the main one filled (primary, or danger after n_message_danger()).
 */
 void N_Message::resizeform_icyus() {
-  const int pad = ICYUS_SPACE_6, gap = ICYUS_SPACE_2, bh = ICYUS_SIZE_CONTROL_MD;
+  const int pad = N_Icyus::space(ICYUS_SPACE_6), gap = N_Icyus::space(ICYUS_SPACE_2), bh = N_Icyus::size(ICYUS_SIZE_CONTROL_MD);
   const int min_inner = 360 - 2 * pad, max_inner = 560 - 2 * pad;
 
   icon_->hide();
@@ -336,7 +336,7 @@ void N_Message::resizeform_icyus() {
     int tw = 0, th = 0;
     n_font(button_[i]->labelfont(), button_[i]->labelsize());
     n_measure(button_[i]->label(), tw, th, 0);
-    bw[i] = tw + (i == 1 ? 2 * ICYUS_SPACE_6 : 2 * ICYUS_SPACE_4);
+    bw[i] = tw + (i == 1 ? 2 * N_Icyus::space(ICYUS_SPACE_6) : 2 * N_Icyus::space(ICYUS_SPACE_4));
     if (bw[i] < (i == 1 ? 96 : 80)) bw[i] = (i == 1 ? 96 : 80);
     total += bw[i];
     shown++;
@@ -367,7 +367,7 @@ void N_Message::resizeform_icyus() {
     n_measure(heading_text_, hw, hh);
     heading_->resize(pad, y, inner, hh);
     heading_->show();
-    y += hh + ICYUS_SPACE_3;
+    y += hh + N_Icyus::space(ICYUS_SPACE_3);
   } else {
     heading_->hide();
   }
@@ -378,9 +378,9 @@ void N_Message::resizeform_icyus() {
   message_->resize(pad, y, inner, mh);
   y += mh;
   if (input_->visible()) {
-    y += ICYUS_SPACE_4;
-    input_->resize(pad, y, inner, ICYUS_SIZE_FIELD - 4);
-    y += ICYUS_SIZE_FIELD - 4;
+    y += N_Icyus::space(ICYUS_SPACE_4);
+    input_->resize(pad, y, inner, N_Icyus::size(ICYUS_SIZE_FIELD) - 4);
+    y += N_Icyus::size(ICYUS_SIZE_FIELD) - 4;
   }
   y += pad;
 

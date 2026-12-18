@@ -45,7 +45,7 @@ N_Align n_rtl_align(N_Align a) {
 // Icyus's (8 beside, 4 above), else none as in classic NTK.
 static int gap(const N_Label *o) {
   if (o->spacing || !o->image || !o->value || !*o->value || !N_Icyus::active()) return o->spacing;
-  return (o->align_ & NTK_ALIGN_IMAGE_NEXT_TO_TEXT) ? ICYUS_SPACE_2 : ICYUS_SPACE_1;
+  return (o->align_ & NTK_ALIGN_IMAGE_NEXT_TO_TEXT) ? N_Icyus::space(ICYUS_SPACE_2) : N_Icyus::space(ICYUS_SPACE_1);
 }
 
 void

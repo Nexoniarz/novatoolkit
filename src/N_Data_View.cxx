@@ -20,8 +20,8 @@
 #include <limits.h>
 #include <string.h>
 
-static const int PAD = ICYUS_SPACE_1;          // between the box and the rows
-static const int CELL = ICYUS_SPACE_3;         // left and right of a cell's text
+#define PAD (N_Icyus::space(ICYUS_SPACE_1))          // between the box and the rows
+#define CELL (N_Icyus::space(ICYUS_SPACE_3))         // left and right of a cell's text
 static const int HEADER = 36;
 static const int MIN_COLUMN = 40, MIN_STRETCH = 80;
 static const int GRAB = 4;                     // how near a border it can be dragged
@@ -43,7 +43,7 @@ public:
 
 N_Data_View::N_Data_View(int X, int Y, int W, int H, const char *L)
 : N_Group(X, Y, W, H, L), model_(0), slot_(0), vbar_(X, Y, 10, 10), hbar_(X, Y, 10, 10),
-  selected_count_(0), current_(-1), anchor_(-1), hover_(-1), row_height_(ICYUS_SPACE_8),
+  selected_count_(0), current_(-1), anchor_(-1), hover_(-1), row_height_(N_Icyus::space(ICYUS_SPACE_8)),
   top_(0), left_(0), mode_(N_SELECT_SINGLE), drag_column_(-1), drag_x_(0), drag_w_(0), drag_left_(false),
   hover_header_(-1), editor_(0), edit_row_(-1), edit_column_(-1), stored_row_(-1), resize_cursor_(false),
   press_row_(-1), press_keeps_(false), dragging_rows_(false), drop_row_(-1), drop_place_(N_DROP_BEFORE) {
@@ -411,7 +411,7 @@ int N_Data_View::column_at(int ex) const {
 // How far a tree row's first cell moves in. Its arrow is in front of that.
 int N_Data_View::tree_indent(int row) const {
   // less than a whole cell margin follows the arrow
-  return model_ && model_->is_tree() ? (model_->depth(row) + 1) * INDENT - (CELL - ICYUS_SPACE_2) : 0;
+  return model_ && model_->is_tree() ? (model_->depth(row) + 1) * INDENT - (CELL - N_Icyus::space(ICYUS_SPACE_2)) : 0;
 }
 
 // The user opens or closes a row. The current row doesn't vanish inside a
@@ -434,7 +434,7 @@ bool N_Data_View::on_arrow(int row, int ex) const {
   int X, Y, W, H, in = tree_indent(row);
   area(X, Y, W, H);
   if (!in || !model_->expandable(row) || column_at(ex) != 0) return false;
-  int off = in + CELL - INDENT - ICYUS_SPACE_1;
+  int off = in + CELL - INDENT - N_Icyus::space(ICYUS_SPACE_1);
   int cw = columns_.empty() && column_count() == 1 && W > column_width(0) ? W : column_width(0);
   int ax = n_rtl ? column_x(0) + cw - off - INDENT : column_x(0) + off;
   return ex >= ax && ex < ax + INDENT;
@@ -454,12 +454,12 @@ void N_Data_View::place_editor() {
   area(AX, AY, AW, AH);
   if (!cell_box(edit_row_, edit_column_, X, Y, W, H)) { editor_->resize(AX, AY - 2 * row_height_, 40, row_height_); return; }
   if (N_Image *im = model_->image(edit_row_, edit_column_)) {
-    if (!n_rtl) X += im->w() + ICYUS_SPACE_2;
-    W -= im->w() + ICYUS_SPACE_2;
+    if (!n_rtl) X += im->w() + N_Icyus::space(ICYUS_SPACE_2);
+    W -= im->w() + N_Icyus::space(ICYUS_SPACE_2);
   }
   if (X < AX) { W -= AX - X; X = AX; }           // what is in view of it
   if (X + W > AX + AW) W = AX + AW - X;
-  editor_->resize(X + ICYUS_SPACE_1, Y + 1, W - 8 < 20 ? 20 : W - 8, H - 2);
+  editor_->resize(X + N_Icyus::space(ICYUS_SPACE_1), Y + 1, W - 8 < 20 ? 20 : W - 8, H - 2);
 }
 
 bool N_Data_View::edit(int row, int c) {
@@ -560,8 +560,8 @@ void N_Data_View::draw_cell(int row, int c, int X, int Y, int W, int H, N_Color 
   X += CELL; W -= 2 * CELL;
   if (N_Image *im = model_->image(row, c)) {
     im->draw(n_rtl ? X + W - im->w() : X, Y + (H - im->h()) / 2);
-    if (!n_rtl) X += im->w() + ICYUS_SPACE_2;
-    W -= im->w() + ICYUS_SPACE_2;
+    if (!n_rtl) X += im->w() + N_Icyus::space(ICYUS_SPACE_2);
+    W -= im->w() + N_Icyus::space(ICYUS_SPACE_2);
   }
   n_font(labelfont(), labelsize());
   n_color(text_color);
@@ -577,7 +577,7 @@ void N_Data_View::draw_header(int X, int Y, int W, int H) {
     if (cw && cx < X + W && cx + cw > X) {
       bool sorted = s && s->sort_column() == c;
       if (s && hover_header_ == c && drag_column_ < 0)
-        n_icyus_rrect_fill(cx, Y, cw, H - 4, ICYUS_SHAPE_SM, N_Icyus::mix(color(), NTK_FOREGROUND_COLOR, ICYUS_STATE_HOVER));
+        n_icyus_rrect_fill(cx, Y, cw, H - 4, N_Icyus::shape(ICYUS_SHAPE_SM), N_Icyus::mix(color(), NTK_FOREGROUND_COLOR, ICYUS_STATE_HOVER));
       N_Color tc = sorted ? (N_Color)NTK_FOREGROUND_COLOR : quiet;
       if (!active_r()) tc = n_inactive(tc);
       n_font(NTK_HELVETICA_BOLD, N_Icyus::type(ICYUS_TYPE_LABEL_MD).size);
@@ -649,7 +649,7 @@ void N_Data_View::draw() {
     if (selected_[r] || (r == hover_ && on)) {
       // selected neighbours join into one block
       bool up = selected_[r] && r > 0 && selected_[r - 1], down = selected_[r] && r + 1 < n && selected_[r + 1];
-      double t = up ? 0 : ICYUS_SHAPE_SM, b = down ? 0 : ICYUS_SHAPE_SM;
+      double t = up ? 0 : N_Icyus::shape(ICYUS_SHAPE_SM), b = down ? 0 : N_Icyus::shape(ICYUS_SHAPE_SM);
       n_icyus_rrect4_fill(X, ry, W, row_height_, t, t, b, b, bg);
     }
     for (int c = 0; c < nc; c++) {
@@ -658,7 +658,7 @@ void N_Data_View::draw() {
         int in = c == 0 ? tree_indent(r) : 0;
         n_push_clip(cx, ry, cw, row_height_);
         if (in && model_->expandable(r)) {
-          int ax = in + CELL - INDENT - ICYUS_SPACE_1;
+          int ax = in + CELL - INDENT - N_Icyus::space(ICYUS_SPACE_1);
           N_Rect a(n_rtl ? cx + cw - ax - INDENT : cx + ax, ry, INDENT, row_height_);
           N_Color ac = on ? N_Icyus::mix(bg, tc, 0.7f) : tc;
           n_icyus_arrow(a, NTK_ARROW_SINGLE, model_->expanded(r) ? NTK_ORIENT_DOWN : n_rtl ? NTK_ORIENT_LEFT : NTK_ORIENT_RIGHT, ac);
@@ -668,12 +668,12 @@ void N_Data_View::draw() {
       }
     }
     if (r == current_ && Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(X, ry, W, row_height_, ICYUS_SHAPE_SM, N_Icyus::color(ICYUS_SIGNAL), 2);
+      n_icyus_rrect_line(X, ry, W, row_height_, N_Icyus::shape(ICYUS_SHAPE_SM), N_Icyus::color(ICYUS_SIGNAL), 2);
   }
   if (dragging_rows_ && drop_row_ >= 0) {        // where the rows would go
     int ry = Y + (int)((long long)drop_row_ * row_height_ - top_);
     N_Color line = N_Icyus::color(ICYUS_PRIMARY);
-    if (drop_place_ == N_DROP_INTO) n_icyus_rrect_line(X, ry, W, row_height_, ICYUS_SHAPE_SM, line, 2);
+    if (drop_place_ == N_DROP_INTO) n_icyus_rrect_line(X, ry, W, row_height_, N_Icyus::shape(ICYUS_SHAPE_SM), line, 2);
     else {
       int ly = drop_place_ == N_DROP_AFTER ? ry + row_height_ - 1 : ry - 1, in = tree_indent(drop_row_);
       if (ly < Y) ly = Y;

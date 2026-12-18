@@ -414,7 +414,7 @@ void N_Date_Input::typed() {
 
 void N_Date_Input::open_calendar() {
   if (!active_r()) return;
-  const int PAD = ICYUS_SPACE_3;
+  const int PAD = N_Icyus::space(ICYUS_SPACE_3);
   if (!pop) {
     N_Group *save = N_Group::current();
     N_Group::current(0);

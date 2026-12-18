@@ -169,7 +169,7 @@ int N_Tabs::tab_positions() {
     if (o->when() & NTK_WHEN_CLOSED)
       wt += labelsize()/2 + EXTRAGAP;
 
-    tab_width[i] = wt + (N_Icyus::active() ? 2 * ICYUS_SPACE_4 : EXTRASPACE);
+    tab_width[i] = wt + (N_Icyus::active() ? 2 * N_Icyus::space(ICYUS_SPACE_4) : EXTRASPACE);
     tab_pos[i+1] = tab_pos[i] + tab_width[i] + BORDER;
     tab_flags[i] = 0;
   }
@@ -1288,7 +1288,7 @@ void N_Tabs::draw_icyus() {
       if (tab_width[i] < W) W = tab_width[i];
       x1 = turn(this, x1, W);
       bool is_sel = (i == selected);
-      double r = ICYUS_SHAPE_MD;
+      double r = N_Icyus::shape(ICYUS_SHAPE_MD);
 
       if (i == hover_ && active_r()) {
         N_Color layer = N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE),

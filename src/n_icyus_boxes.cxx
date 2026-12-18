@@ -33,20 +33,28 @@ static double radius_for(int kind, int w, int h) {
   int s = w < h ? w : h, l = w < h ? h : w;
   if (s <= 0) return 0;
   double r;
+  if (N_Icyus::density() == ICYUS_DENSITY_COMPACT) {
+    // compact: no pills; buttons, fields and chips share one small corner, panels a bit more
+    if (kind == 0 && s > N_Icyus::size(ICYUS_SIZE_CONTROL_LG) + 4) r = N_Icyus::shape(ICYUS_SHAPE_LG);
+    else if (kind == 2)                                             r = N_Icyus::shape(ICYUS_SHAPE_XS);
+    else                                                            r = N_Icyus::shape(ICYUS_SHAPE_SM);
+    if (r > s / 2.0) r = s / 2.0;
+    return r;
+  }
   switch (kind) {
     case 0:
-      if (s < ICYUS_SIZE_CONTROL_SM - 4)                r = ICYUS_SHAPE_SM; // small, often packed in rows
-      else if (s <= ICYUS_SIZE_CONTROL_LG + 4 && l <= 8 * s) r = s / 2.0;   // a pill
-      else if (s <= ICYUS_SIZE_CONTROL_LG + 4)          r = ICYUS_SHAPE_SM; // a long bar
-      else                                              r = ICYUS_SHAPE_LG; // a card
+      if (s < N_Icyus::size(ICYUS_SIZE_CONTROL_SM) - 4)                r = N_Icyus::shape(ICYUS_SHAPE_SM); // small, often packed in rows
+      else if (s <= N_Icyus::size(ICYUS_SIZE_CONTROL_LG) + 4 && l <= 8 * s) r = s / 2.0;   // a pill
+      else if (s <= N_Icyus::size(ICYUS_SIZE_CONTROL_LG) + 4)          r = N_Icyus::shape(ICYUS_SHAPE_SM); // a long bar
+      else                                              r = N_Icyus::shape(ICYUS_SHAPE_LG); // a card
       break;
     case 1:
       // fields are 48px with 12px corners: keep that proportion when smaller
-      r = s >= ICYUS_SIZE_FIELD ? ICYUS_SHAPE_MD : s * double(ICYUS_SHAPE_MD) / ICYUS_SIZE_FIELD;
+      r = s >= N_Icyus::size(ICYUS_SIZE_FIELD) ? N_Icyus::shape(ICYUS_SHAPE_MD) : s * double(N_Icyus::shape(ICYUS_SHAPE_MD)) / N_Icyus::size(ICYUS_SIZE_FIELD);
       if (r < 3) r = 3;
       break;
     default:
-      r = s >= 32 ? ICYUS_SHAPE_SM : s / 4.0;
+      r = s >= 32 ? N_Icyus::shape(ICYUS_SHAPE_SM) : s / 4.0;
       break;
   }
   if (r > s / 2.0) r = s / 2.0;
@@ -107,9 +115,9 @@ void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim) {
     return;
   }
   N_Window_Driver::driver(w)->clear_to_transparent();
-  n_icyus_rrect_fill(0, 0, w->w(), w->h(), ICYUS_SHAPE_SM, fill);
-  if (rim) n_icyus_rrect_line(0, 0, w->w(), w->h(), ICYUS_SHAPE_SM, line, 1);
-  N_Window_Driver::driver(w)->popup_shadow(ICYUS_SHAPE_SM, w->tooltip_window() ? 1 : 2);
+  n_icyus_rrect_fill(0, 0, w->w(), w->h(), N_Icyus::shape(ICYUS_SHAPE_SM), fill);
+  if (rim) n_icyus_rrect_line(0, 0, w->w(), w->h(), N_Icyus::shape(ICYUS_SHAPE_SM), line, 1);
+  N_Window_Driver::driver(w)->popup_shadow(N_Icyus::shape(ICYUS_SHAPE_SM), w->tooltip_window() ? 1 : 2);
 }
 
 // Colours of a box: shown greyed when the widget is inactive.
@@ -129,7 +137,7 @@ double n_icyus_press_morph = -1;
 
 static double morph(double r, int w, int h) {
   if (n_icyus_press_morph < 0) return r;
-  double p = ICYUS_SHAPE_PRESS, s = (w < h ? w : h) / 2.0;
+  double p = N_Icyus::shape(ICYUS_SHAPE_PRESS), s = (w < h ? w : h) / 2.0;
   if (p > s) p = s;
   double m = r + (p - r) * n_icyus_press_morph;     // springs may overshoot a little
   return m < 0 ? 0 : (m > s ? s : m);
@@ -262,7 +270,7 @@ void n_icyus_draw_check(int x, int y, int s, double t, int active, N_Color bg) {
   N_Color fill = N_Icyus::color(ICYUS_PRIMARY);
   N_Color tick = N_Icyus::color(ICYUS_ON_PRIMARY);
   if (!active) { edge = n_inactive(edge); fill = n_inactive(fill); tick = n_inactive(tick); }
-  double r = s * double(ICYUS_SHAPE_XS) / 18;
+  double r = s * double(N_Icyus::shape(ICYUS_SHAPE_XS)) / 18;
   if (t > 0) n_icyus_rrect_fill(x, y, s, s, r, N_Icyus::mix(bg, fill, (float)t));
   n_icyus_rrect_line(x, y, s, s, r, N_Icyus::mix(edge, fill, (float)t), 2);
   if (t > 0.05) {

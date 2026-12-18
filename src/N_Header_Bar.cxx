@@ -19,7 +19,9 @@
 
 extern int (*n_window_edges)(int event, N_Window *);     // in Ntk.cxx, asked before a window gets an event
 
-static const int PAD = ICYUS_SPACE_2, GAP = ICYUS_SPACE_2, BUTTON = 32, EDGE = 6, CORNER = 14;
+#define PAD (N_Icyus::space(ICYUS_SPACE_2))
+#define GAP (N_Icyus::space(ICYUS_SPACE_2))
+static const int BUTTON = 32, EDGE = 6, CORNER = 14;
 
 N_Header_Bar *N_Header_Bar::first_ = 0;
 

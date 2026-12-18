@@ -309,7 +309,7 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
     else {
       int ls = Ntk::menu_linespacing();
       int pad = menu_pad();
-      n_icyus_rrect_fill(x - pad + 3, y - (ls - 2) / 2, w + 2 * pad - 6, h + ls - 2, ICYUS_SHAPE_SM - 3, r);
+      n_icyus_rrect_fill(x - pad + 3, y - (ls - 2) / 2, w + 2 * pad - 6, h + ls - 2, N_Icyus::shape(ICYUS_SHAPE_SM) - 3, r);
     }
     if (selected == 2) { x += 3; w -= 8; }
   } else if (selected) {

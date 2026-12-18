@@ -23,7 +23,7 @@
   Without code, the environment can set them too:
   \c NTK_ICYUS_ACCENT=#00796b, \c NTK_ICYUS_MODE=dark (or \c light,
   \c light-contrast, \c dark-contrast, \c dark-black, \c dark-contrast-black),
-  \c NTK_ICYUS_TURN=165.
+  \c NTK_ICYUS_TURN=165, \c NTK_ICYUS_DENSITY=compact, \c NTK_ICYUS_VIVID=1.
 */
 
 #ifndef N_Icyus_H
@@ -43,6 +43,12 @@ enum Icyus_Style {
   ICYUS_STYLE_SUBTLE,     ///< quiet filled button
   ICYUS_STYLE_DANGER,     ///< destroys something (delete, discard)
   ICYUS_STYLE_SUCCESS     ///< confirms something went well
+};
+
+/** How much room the interface takes (see N_Icyus::density()). */
+enum Icyus_Density {
+  ICYUS_DENSITY_COMFORTABLE,  ///< default: Icyus's own sizes, pill buttons, touch-friendly
+  ICYUS_DENSITY_COMPACT       ///< for tools full of controls: smaller controls, tighter rows, small corners
 };
 
 /** What N_Icyus::export_theme() writes. */
@@ -75,6 +81,24 @@ public:
   static bool follow_system();
   /** True when the user asked for less motion (desktop setting or NTK_REDUCED_MOTION=1). */
   static bool reduced_motion();
+
+  /** Sets the density. Compact suits editors and other tools with many
+    controls: controls 22-30 px high, rows of 24, corners of a few pixels and
+    a smaller default text size (NTK_NORMAL_SIZE, for widgets made after).
+    Set it before the widgets are made. Also NTK_ICYUS_DENSITY=compact. */
+  static void density(Icyus_Density d);
+  static Icyus_Density density();
+  /** An ICYUS_SHAPE_* corner radius, ICYUS_SPACE_* gap or ICYUS_SIZE_* height
+    in the density in use (the tokens themselves are the comfortable ones). */
+  static int shape(int token);
+  static int space(int token);
+  static int size(int token);
+
+  /** Vivid: the primary colour is the accent itself, as strong as it is, in
+    every mode (by default dark modes use a light tone of it). For brands
+    that are one strong colour. Also NTK_ICYUS_VIVID=1. */
+  static void vivid(bool on);
+  static bool vivid();
 
   /** How far round the colour wheel the second colour is, in degrees (default 165). */
   static void turn(double degrees);

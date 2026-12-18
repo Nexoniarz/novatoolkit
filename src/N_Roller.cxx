@@ -100,7 +100,7 @@ static void icyus_roller(N_Roller *o, int horiz, double shift) {
   N_Color ridge = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
   if (!o->active_r()) { face = n_inactive(face); ridge = n_inactive(ridge); }
   n_rectf(x, y, w, h, n_icyus_parent_bg(o));
-  double r = thick / 2.0 < ICYUS_SHAPE_SM ? thick / 2.0 : ICYUS_SHAPE_SM;
+  double r = thick / 2.0 < N_Icyus::shape(ICYUS_SHAPE_SM) ? thick / 2.0 : N_Icyus::shape(ICYUS_SHAPE_SM);
   n_icyus_rrect_fill(x, y, w, h, r, face);
   const double ARC = 1.5, delta = .2;
   double junk, in = thick / 4.0;

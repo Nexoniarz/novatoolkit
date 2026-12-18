@@ -21,7 +21,8 @@
 #include <algorithm>
 #include <string.h>
 
-static const int WIDTH = 560, FIELD = 44, ROWS = 8, ROW = 40, PAD = ICYUS_SPACE_3;
+#define PAD (N_Icyus::space(ICYUS_SPACE_3))
+static const int WIDTH = 560, FIELD = 44, ROWS = 8, ROW = 40;
 
 // ------------------------------------------------------------------ matching
 
@@ -75,19 +76,19 @@ public:
   // "Save   File            Ctrl+S"
   void draw_cell(int r, int, int X, int Y, int W, int H, N_Color tc) NTK_OVERRIDE {
     std::string name = model()->text(r, 0), group = model()->text(r, 1), key = model()->text(r, 2);
-    X += ICYUS_SPACE_3; W -= 2 * ICYUS_SPACE_3;
+    X += N_Icyus::space(ICYUS_SPACE_3); W -= 2 * N_Icyus::space(ICYUS_SPACE_3);
     N_Color quiet = selected(r) ? tc : N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
     int small = N_Icyus::type(ICYUS_TYPE_LABEL_MD).size;
     n_font(NTK_HELVETICA, small);
     n_color(quiet);
-    int kw = key.empty() ? 0 : (int)n_width(key.c_str()) + ICYUS_SPACE_3;
+    int kw = key.empty() ? 0 : (int)n_width(key.c_str()) + N_Icyus::space(ICYUS_SPACE_3);
     if (kw) n_draw(key.c_str(), X, Y, W, H, n_rtl_align(NTK_ALIGN_RIGHT) | NTK_ALIGN_CLIP, 0, 0);
     W -= kw;
     if (n_rtl) X += kw;
     n_font(labelfont(), labelsize());
     n_color(tc);
     n_draw(name.c_str(), X, Y, W, H, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP, 0, 0);
-    int nw = (int)n_width(name.c_str()) + ICYUS_SPACE_2;
+    int nw = (int)n_width(name.c_str()) + N_Icyus::space(ICYUS_SPACE_2);
     if (nw < W) {
       n_font(NTK_HELVETICA, small);
       n_color(quiet);
@@ -201,7 +202,7 @@ N_Window *N_Command_Palette::window() { return open_; }
 
 void N_Command_Palette::show(N_Window *owner) {
   if (open_) return;
-  int H = PAD + FIELD + PAD + ROWS * ROW + 2 * ICYUS_SPACE_1 + PAD, W = WIDTH, X = 0, Y = 0;
+  int H = PAD + FIELD + PAD + ROWS * ROW + 2 * N_Icyus::space(ICYUS_SPACE_1) + PAD, W = WIDTH, X = 0, Y = 0;
   if (owner) {
     if (W > owner->w() - 2 * PAD) W = owner->w() - 2 * PAD;
     if (W < 240) W = 240;

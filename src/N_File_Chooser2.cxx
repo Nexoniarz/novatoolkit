@@ -513,7 +513,7 @@ void N_File_Chooser::modern() {
   #define PUT(wd, x, y, w, h) (wd)->N_Widget::resize(x, y, w, h)
   N_Group *top = showChoice->parent(), *tile = fileList->parent(), *checks = previewButton->parent();
   N_Group *bottom = fileName->parent(), *buttons = okButton->parent();
-  int row = ICYUS_SIZE_CONTROL_MD, lw = 0, lh = 0;
+  int row = N_Icyus::size(ICYUS_SIZE_CONTROL_MD), lw = 0, lh = 0;
   showChoice->measure_label(lw, lh);
   PUT(top, X, PAD, R - X, row);
   PUT(newButton, R - row, PAD, row, row);

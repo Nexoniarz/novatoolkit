@@ -23,7 +23,7 @@ extern void (*n_glass_prepare)(N_Window *);      // in Ntk.cxx, called before a 
 N_Glass *N_Glass::first_ = 0;
 
 N_Glass::N_Glass(int X, int Y, int W, int H, const char *L)
-: N_Group(X, Y, W, H, L), blur_(16), radius_(ICYUS_SHAPE_LG), tint_(0.6), next_(first_) {
+: N_Group(X, Y, W, H, L), blur_(16), radius_(N_Icyus::shape(ICYUS_SHAPE_LG)), tint_(0.6), next_(first_) {
   first_ = this;
   n_glass_prepare = prepare;
   box(NTK_NO_BOX);

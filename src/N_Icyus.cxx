@@ -37,6 +37,8 @@ static bool sys_contrast = false, sys_reduced = false, env_reduced = false;
 static double cur_turn = icyus_default_turn;
 static unsigned roles[ICYUS_ROLE_COUNT];       // 0xRRGGBB, for the current state
 static bool roles_ready = false;
+static bool vivid_on = false;                  // primary = the accent itself (N_Icyus::vivid())
+static Icyus_Density cur_density = ICYUS_DENSITY_COMFORTABLE;
 
 static void parse_env();
 
@@ -142,22 +144,63 @@ static unsigned palette_tone(int pal, int t, double ac, double ah, double turn) 
   return N_Icyus::tone(t, c, h);
 }
 
-static void compute_roles(double ac, double ah, Icyus_Mode m, double turn, unsigned out[]) {
+// WCAG relative luminance of 0xRRGGBB.
+static double luminance(unsigned rgb) {
+  double v[3] = { ((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0 };
+  for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.04045 ? v[i] / 12.92 : pow((v[i] + 0.055) / 1.055, 2.4);
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+
+static double contrast(unsigned a, unsigned b) {
+  double la = luminance(a), lb = luminance(b);
+  return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
+// The accent as it is (OKLCH l, c, h), brought into sRGB by lowering its chroma if needed.
+static unsigned exact_colour(double l, double c, double h) {
+  double rgb[3];
+  oklch_to_srgb(l, c, h, rgb);
+  for (int i = 0; i < 40 && !in_gamut(rgb); i++) { c *= 0.95; oklch_to_srgb(l, c, h, rgb); }
+  return (to_byte(rgb[0]) << 16) | (to_byte(rgb[1]) << 8) | to_byte(rgb[2]);
+}
+
+static bool dark_mode(Icyus_Mode m) {
+  return m == ICYUS_DARK || m == ICYUS_DARK_CONTRAST || m == ICYUS_DARK_BLACK || m == ICYUS_DARK_CONTRAST_BLACK;
+}
+
+static void compute_roles(double al, double ac, double ah, Icyus_Mode m, double turn, unsigned out[]) {
   if (m < 0 || m >= ICYUS_MODE_COUNT) m = ICYUS_LIGHT;
   for (int r = 0; r < ICYUS_ROLE_COUNT; r++) {
     const Icyus_Ref &ref = icyus_recipe[m][r];
     out[r] = palette_tone(ref.palette, ref.tone, ac, ah, turn);
+  }
+  if (vivid_on && m != ICYUS_LIGHT_CONTRAST && m != ICYUS_DARK_CONTRAST && m != ICYUS_DARK_CONTRAST_BLACK) {
+    // Vivid: the accent itself is the primary colour, at full strength, in light
+    // and dark alike; the text on it is white or near black, whichever reads better.
+    // (High-contrast modes keep Icyus's tones: they are there to be read.)
+    unsigned p = exact_colour(al, ac, ah);
+    unsigned ink = N_Icyus::tone(10, ac < 0.05 ? ac : 0.05, ah);
+    out[ICYUS_PRIMARY] = p;
+    out[ICYUS_ON_PRIMARY] = contrast(p, 0xffffff) >= contrast(p, ink) ? 0xffffff : ink;
+    if (dark_mode(m)) {
+      // the chosen/selected fill: a deep shade of the accent, not a pastel
+      out[ICYUS_PRIMARY_CONTAINER]    = N_Icyus::tone(28, ac * 0.8, ah);
+      out[ICYUS_ON_PRIMARY_CONTAINER] = N_Icyus::tone(92, ac * 0.3, ah);
+      out[ICYUS_INVERSE_PRIMARY]      = N_Icyus::tone(40, ac, ah);
+    } else {
+      out[ICYUS_INVERSE_PRIMARY]      = N_Icyus::tone(80, ac, ah);
+    }
   }
 }
 
 void N_Icyus::roles_for(unsigned accent_rgb, Icyus_Mode m, double turn, unsigned out[]) {
   double l, c, h;
   lch(accent_rgb, l, c, h);
-  compute_roles(c, h, m, turn, out);
+  compute_roles(l, c, h, m, turn, out);
 }
 
 // The mode and accent in use: the app's choice, else the desktop's, else Icyus's.
-static void resolve(double &c, double &h) {
+static void resolve(double &c, double &h, double *lp = 0) {
   if (app_mode >= 0) cur_mode = (Icyus_Mode)app_mode;
   else if (follow && sys_dark >= 0)
     cur_mode = sys_dark ? (sys_contrast ? ICYUS_DARK_CONTRAST : ICYUS_DARK)
@@ -165,17 +208,17 @@ static void resolve(double &c, double &h) {
   else if (follow && sys_contrast) cur_mode = ICYUS_LIGHT_CONTRAST;
   else cur_mode = ICYUS_LIGHT;
   c = acc_c; h = acc_h;
-  if (!accent_pinned && follow && sys_accent >= 0) {
-    double l;
+  double l = acc_l;
+  if (!accent_pinned && follow && sys_accent >= 0)
     N_Icyus::lch((unsigned)sys_accent, l, c, h);
-  }
+  if (lp) *lp = l;
 }
 
 static void update_roles() {
   ensure_state();
-  double c, h;
-  resolve(c, h);
-  compute_roles(c, h, cur_mode, cur_turn, roles);
+  double l, c, h;
+  resolve(c, h, &l);
+  compute_roles(l, c, h, cur_mode, cur_turn, roles);
   roles_ready = true;
 }
 
@@ -255,6 +298,57 @@ bool N_Icyus::is_dark() {
 void N_Icyus::turn(double degrees) { ensure_state(); cur_turn = degrees; changed(); }
 double N_Icyus::turn() { ensure_state(); return cur_turn; }
 
+void N_Icyus::vivid(bool on) { ensure_state(); vivid_on = on; changed(); }
+bool N_Icyus::vivid() { ensure_state(); return vivid_on; }
+
+void N_Icyus::density(Icyus_Density d) {
+  ensure_state();
+  cur_density = d == ICYUS_DENSITY_COMPACT ? ICYUS_DENSITY_COMPACT : ICYUS_DENSITY_COMFORTABLE;
+  NTK_NORMAL_SIZE = cur_density == ICYUS_DENSITY_COMPACT ? 13 : 14;
+  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+  n_icyus_notify();
+}
+
+Icyus_Density N_Icyus::density() { ensure_state(); return cur_density; }
+
+// Compact: Icyus's comfortable tokens mapped down. Corners stay small and
+// even (no pills), gaps shrink by about a third, controls to desktop-tool heights.
+int N_Icyus::shape(int t) {
+  ensure_state();
+  if (cur_density != ICYUS_DENSITY_COMPACT) return t;
+  switch (t) {
+    case ICYUS_SHAPE_NONE:  return 0;
+    case ICYUS_SHAPE_XS:    return 3;
+    case ICYUS_SHAPE_DRIFT: return 3;
+    case ICYUS_SHAPE_SM:    return 4;
+    case ICYUS_SHAPE_PRESS: return 4;
+    case ICYUS_SHAPE_MD:    return 5;
+    case ICYUS_SHAPE_LG:    return 7;
+    case ICYUS_SHAPE_XL:    return 9;
+    case ICYUS_SHAPE_2XL:   return 11;
+    case ICYUS_SHAPE_FULL:  return ICYUS_SHAPE_FULL;
+    default:                return (int)(t * 0.45 + 0.5);
+  }
+}
+
+int N_Icyus::space(int t) {
+  ensure_state();
+  if (cur_density != ICYUS_DENSITY_COMPACT || t <= 2) return t;
+  return (int)(t * 0.7 + 0.5);
+}
+
+int N_Icyus::size(int t) {
+  ensure_state();
+  if (cur_density != ICYUS_DENSITY_COMPACT) return t;
+  switch (t) {
+    case ICYUS_SIZE_CONTROL_SM: return 22;
+    case ICYUS_SIZE_CONTROL_MD: return 24;
+    case ICYUS_SIZE_CONTROL_LG: return 30;
+    case ICYUS_SIZE_FIELD:      return 24;   // (= ICYUS_SIZE_ROW)
+    default:                    return (int)(t * 0.6 + 0.5);
+  }
+}
+
 const Icyus_Type_Style &N_Icyus::type(Icyus_Type t) {
   static const Icyus_Type_Style styles[] = ICYUS_TYPE_STYLES;
   if (t < 0 || t >= ICYUS_TYPE_COUNT) t = ICYUS_TYPE_BODY_MD;
@@ -310,6 +404,13 @@ static void parse_env() {
   if (s && *s && strcmp(s, "0")) env_reduced = true;
   s = n_getenv("NTK_ICYUS_TURN");
   if (s && *s) cur_turn = atof(s);
+  s = n_getenv("NTK_ICYUS_VIVID");
+  if (s && *s && strcmp(s, "0")) vivid_on = true;
+  s = n_getenv("NTK_ICYUS_DENSITY");
+  if (s && !strcmp(s, "compact")) {
+    cur_density = ICYUS_DENSITY_COMPACT;
+    NTK_NORMAL_SIZE = 13;
+  }
 }
 
 // ------------------------------------------------------------------ colour map

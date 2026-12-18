@@ -23,7 +23,7 @@ N_Badge::N_Badge(int X, int Y, int W, int H, const char *L) : N_Widget(X, Y, W, 
 void N_Badge::draw() {
   N_Color bg = n_icyus_parent_bg(this);
   n_rectf(x(), y(), w(), h(), bg);
-  double r = ICYUS_SHAPE_SM;
+  double r = N_Icyus::shape(ICYUS_SHAPE_SM);
   N_Color text = labelcolor();
   if (accent_) {
     n_icyus_rrect_fill(x(), y(), w(), h(), r, N_Icyus::color(ICYUS_SECONDARY_CONTAINER));

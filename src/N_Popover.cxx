@@ -15,7 +15,7 @@
 #include "n_icyus.h"
 #include "N_Window_Driver.H"
 
-static const int GAP = ICYUS_SPACE_1;           // between the anchor and the popover
+#define GAP (N_Icyus::space(ICYUS_SPACE_1))           // between the anchor and the popover
 
 N_Popover *N_Popover::open_ = 0;
 

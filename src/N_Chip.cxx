@@ -38,8 +38,8 @@ void N_Chip::draw() {
   fill = N_Icyus::mix(fill, text, (float)(ICYUS_STATE_HOVER * hover));
   if (!active_r()) { fill = n_inactive(fill); text = n_inactive(text); }
   // corners: 8, tighter top-right when chosen (drift), rounder while pressed
-  double r = ICYUS_SHAPE_SM + (ICYUS_SHAPE_MD - ICYUS_SHAPE_SM) * press;
-  double tr = r + (ICYUS_SHAPE_XS - r) * sel;
+  double r = N_Icyus::shape(ICYUS_SHAPE_SM) + (N_Icyus::shape(ICYUS_SHAPE_MD) - N_Icyus::shape(ICYUS_SHAPE_SM)) * press;
+  double tr = r + (N_Icyus::shape(ICYUS_SHAPE_XS) - r) * sel;
   n_icyus_rrect4_fill(x(), y(), w(), h(), r, tr, r, r, fill);
   if (sel < 1) n_icyus_rrect_line(x(), y(), w(), h(), r,
                                   N_Icyus::mix(N_Icyus::color(ICYUS_OUTLINE_VARIANT), fill, (float)sel), 1);

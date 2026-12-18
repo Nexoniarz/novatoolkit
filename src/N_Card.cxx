@@ -34,7 +34,7 @@ void N_Card::style(N_Card_Style s) {
 void N_Card::draw() {
   if (damage() & ~NTK_DAMAGE_CHILD) {
     N_Color bg = n_icyus_parent_bg(this);
-    double r = style_ == N_CARD_FLOATING ? ICYUS_SHAPE_XL : ICYUS_SHAPE_LG;
+    double r = style_ == N_CARD_FLOATING ? N_Icyus::shape(ICYUS_SHAPE_XL) : N_Icyus::shape(ICYUS_SHAPE_LG);
     if (r > h() / 2.0) r = h() / 2.0;
     n_rectf(x(), y(), w(), h(), bg);      // round corners show what is behind
     n_push_clip(x(), y(), w(), h());      // and the shadow there (the rest: draw_shadow())
@@ -48,7 +48,7 @@ void N_Card::draw() {
       n_icyus_rrect_line(x(), y(), w(), h(), r, N_Icyus::color(ICYUS_OUTLINE_VARIANT), 1);
     // the label is the card's title, inside with Icyus padding
     if (label() && (align() & NTK_ALIGN_INSIDE))
-      draw_label(x() + ICYUS_SPACE_4, y() + ICYUS_SPACE_3, w() - 2 * ICYUS_SPACE_4, labelsize() + 8);
+      draw_label(x() + N_Icyus::space(ICYUS_SPACE_4), y() + N_Icyus::space(ICYUS_SPACE_3), w() - 2 * N_Icyus::space(ICYUS_SPACE_4), labelsize() + 8);
     draw_children();
   } else {
     draw_children();
@@ -57,7 +57,7 @@ void N_Card::draw() {
 
 void N_Card::draw_shadow() {
   if (style_ != N_CARD_ELEVATED && style_ != N_CARD_FLOATING) return;
-  double r = style_ == N_CARD_FLOATING ? ICYUS_SHAPE_XL : ICYUS_SHAPE_LG;
+  double r = style_ == N_CARD_FLOATING ? N_Icyus::shape(ICYUS_SHAPE_XL) : N_Icyus::shape(ICYUS_SHAPE_LG);
   if (r > h() / 2.0) r = h() / 2.0;
   n_icyus_shadow(x(), y(), w(), h(), r, style_ == N_CARD_FLOATING ? 3 : 1);
 }

@@ -57,7 +57,7 @@ void N_Light_Button::draw() {
       cr = W / 2.0;
     } else if (down_box()) {
       n_icyus_draw_check(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FADE), act, bg);
-      cr = W * double(ICYUS_SHAPE_XS) / 18;
+      cr = W * double(N_Icyus::shape(ICYUS_SHAPE_XS)) / 18;
     } else {
       ch = W + 2;
       if (ch > h() - 4) ch = h() - 4;

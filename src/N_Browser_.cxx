@@ -412,7 +412,7 @@ J1:
         n_push_clip(sx, yy+Y, sw, hh);
         draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());
         n_pop_clip();
-        n_icyus_rrect_fill(sx, yy + Y, sw, hh, hh < 16 ? hh / 2.0 : ICYUS_SHAPE_SM,
+        n_icyus_rrect_fill(sx, yy + Y, sw, hh, hh < 16 ? hh / 2.0 : N_Icyus::shape(ICYUS_SHAPE_SM),
                            active_r() ? selection_color() : n_inactive(selection_color()));
         n_pop_clip();
         n_push_clip(X, Y, W, H);
