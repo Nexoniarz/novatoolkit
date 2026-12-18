@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "flstring.h"
+#include <NTK/N_Icyus.H>
 #include "n_icyus.h"
 
 #if defined(DEBUG) || defined(DEBUG_WATCH)
@@ -1083,6 +1084,13 @@ void Ntk::focus(N_Widget *o)
 
   if (o && !o->visible_focus()) return;
   N_Widget *p = focus_;
+  if (o != p && N_Icyus::active()) {
+    // Icyus focus rings sit 2px outside a widget: what's round it is drawn again, so a ring
+    // that moves on leaves nothing behind
+    for (N_Widget *w : {p, o})
+      if (w && !w->as_window() && w->window())
+        w->window()->damage(NTK_DAMAGE_ALL, w->x() - 5, w->y() - 5, w->w() + 10, w->h() + 10);
+  }
   if (o != p) {
     Ntk::compose_reset();
     focus_ = o;

@@ -83,6 +83,11 @@ class NTK_EXPORT N_Button : public N_Widget {
 
 protected:
 
+  /** The value it had before the mouse button went down: a toggle shows this one while it's
+      held, and takes the new one when you let go (as a check box does). */
+  char old_value() const {return oldval;}
+
+
   static N_Widget_Tracker *key_release_tracker;
   static void key_release_timeout(void*);
   void simulate_key_action();

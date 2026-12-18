@@ -34,6 +34,11 @@ void n_icyus_unload_font();
 void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c);
 void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Color c, int width);
 void n_icyus_field_rim(int x, int y, int w, int h, N_Color c);
+// the outline of one, \p width wide, inside the box (as a CSS outline follows the corners)
+void n_icyus_rrect4_line(double x, double y, double w, double h,
+                         double tl, double tr, double br, double bl, N_Color c, int width);
+// the keyboard focus ring for a box of type \p bt (after keyboard use only)
+void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h);
 void n_icyus_circle_fill(double cx, double cy, double r, N_Color c);
 void n_icyus_rrect4_fill(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c);
@@ -46,7 +51,10 @@ N_Color n_icyus_parent_bg(const N_Widget *w);   // the colour showing behind a w
 
 void n_icyus_draw_check(int x, int y, int size, double on, int active, N_Color bg);
 void n_icyus_draw_radio(int x, int y, int size, double on, int active, N_Color bg);
-void n_icyus_draw_switch(int x, int y, int h, double on, int active, double press);
+// on: where the handle is (a spring, 0..1); press: held (spring); colour: off..on colours (a fade);
+// hover: the pointer over it (a fade). colour < 0: the same as on.
+void n_icyus_draw_switch(int x, int y, int h, double on, int active, double press,
+                         double colour = -1, double hover = 0);
 extern double n_icyus_press_morph;     // 0..1 while a button draws pressed, else -1
 int  n_icyus_switch_width(int h);
 void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,

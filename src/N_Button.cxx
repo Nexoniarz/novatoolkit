@@ -73,15 +73,20 @@ void N_Button::draw() {
   N_Color col = value() ? selection_color() : color();
   N_Boxtype bt = value() ? (down_box()?down_box():n_down(box())) : box();
   double press = -1;
+  int shown = value();          // (Icyus: a held toggle shows its old value)
   if (N_Icyus::active() && box() && !compact_) {
-    // Icyus state layers: a little of the label colour over the button,
-    // fading to 8% under the pointer and 12% while pressed; pressed corners
-    // tighten with a spring. Toggled buttons keep their pill shape.
-    bool held = active_r() && Ntk::pushed() == this && value();
-    double hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
+    // Icyus .ic-button: a state layer of the label colour over the button, 8% under the pointer
+    // and 12% while pressed, fading (quick, effects easing); pressed, the corners tighten to
+    // the press shape on the fast spring. A toggle or radio button shows what it was until
+    // you let go (aria-pressed changes on click), then its colour fades over.
+    bool toggles = type() == NTK_TOGGLE_BUTTON || type() == NTK_RADIO_BUTTON;
+    bool held = active_r() && Ntk::pushed() == this && (toggles || value());
+    if (toggles && Ntk::pushed() == this) shown = old_value();
+    double layer = N_Motion::value(this, 0, !active_r() ? 0 : held ? ICYUS_STATE_PRESSED
+                                     : Ntk::belowmouse() == this ? ICYUS_STATE_HOVER : 0, N_MOTION_FADE);
     press = N_Motion::value(this, 1, held ? 1 : 0, N_MOTION_FAST);
-    N_Color base = (value() && !held) ? selection_color() : color();
-    double layer = ICYUS_STATE_HOVER * hover + (ICYUS_STATE_PRESSED - ICYUS_STATE_HOVER) * (press < 0 ? 0 : press);
+    double on = N_Motion::value(this, 2, shown ? 1 : 0, N_MOTION_FADE);
+    N_Color base = N_Icyus::mix(color(), selection_color(), (float)(on < 0 ? 0 : on > 1 ? 1 : on));
     col = layer > 0.001 ? N_Icyus::mix(base, labelcolor(), (float)layer) : base;
     bt = box();
   }
@@ -110,7 +115,7 @@ void N_Button::draw() {
     n_icyus_press_morph = -1;
   }
   draw_backdrop();
-  if (labeltype() == NTK_NORMAL_LABEL && value()) {
+  if (labeltype() == NTK_NORMAL_LABEL && shown) {
     N_Color c = labelcolor();
     labelcolor(n_contrast(c, col));
     draw_label();

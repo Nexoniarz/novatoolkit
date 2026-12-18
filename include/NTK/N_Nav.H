@@ -27,7 +27,7 @@
 class NTK_EXPORT N_Nav : public N_Widget {
   char **items_;
   int count_, cap_;
-  int value_, hover_;
+  int value_, hover_, pressed_;
 protected:
   void draw() NTK_OVERRIDE;
 public:

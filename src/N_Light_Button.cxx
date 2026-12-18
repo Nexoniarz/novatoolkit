@@ -29,6 +29,7 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Motion.H>
 #include <NTK/N_Group.H>
+#include <NTK/N_Window.H>
 #include "n_icyus.h"
 
 void N_Light_Button::draw() {
@@ -41,7 +42,10 @@ void N_Light_Button::draw() {
     if (W > h() - 4) W = h() - 4;
     int bx = Ntk::box_dx(box());
     int dx = bx + 3;
-    int on = value() != 0, act = active_r() != 0;
+    // A toggle shows what it was until you let go (Icyus: a check box changes on click);
+    // while held, only its handle or box answers the press.
+    int on = (Ntk::pushed() == this ? old_value() : value()) != 0, act = active_r() != 0;
+    double hover = N_Motion::value(this, 2, act && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
     int cx = x() + dx, cy = y() + (h() - W) / 2, cw = W, ch = W;
     // right to left: the control is at the right end, its label to the left
     #define SIDE(left, width) (n_rtl ? 2 * x() + w() - (left) - (width) : (left))
@@ -76,15 +80,16 @@ void N_Light_Button::draw() {
       cy = y() + (h() - ch) / 2;
       cw = n_icyus_switch_width(ch);
       cx = SIDE(x() + dx, cw);
-      double held = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_FAST);
-      n_icyus_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held);
+      double held = N_Motion::value(this, 1, Ntk::pushed() == this && act ? 1 : 0, N_MOTION_FAST);
+      n_icyus_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held,
+                          N_Motion::value(this, 3, on, N_MOTION_FADE), hover);
       cr = ch / 2.0;
     }
     int lx = dx + cw + 8;
     draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
     #undef SIDE
     if (Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Icyus::color(ICYUS_SIGNAL), 2);
+      n_icyus_rrect_line(cx - 4, cy - 4, cw + 8, ch + 8, cr + 4, N_Icyus::color(ICYUS_SIGNAL), 2);   // (2px, 2px out)
     return;
   }
   N_Color col = value() ? (active_r() ? selection_color() :
@@ -172,12 +177,17 @@ void N_Light_Button::draw() {
 }
 
 int N_Light_Button::handle(int event) {
-  switch (event) {
-  case NTK_RELEASE:
-    if (box()) redraw();
-  default:
-    return N_Button::handle(event);
+  int r = N_Button::handle(event);
+  // Icyus: pressing, letting go and the pointer coming and going all change how it looks (its
+  // handle grows while held, its colours under the pointer). Without a box it can't draw over
+  // its old picture, so what's behind it is drawn again too.
+  if (Ntk::is_scheme("icyus") && (event == NTK_PUSH || event == NTK_RELEASE || event == NTK_DRAG ||
+                                  event == NTK_ENTER || event == NTK_LEAVE)) {
+    if (!box() && window()) window()->damage(NTK_DAMAGE_ALL, x(), y(), w(), h());
+    else redraw();
   }
+  if (event == NTK_RELEASE && box()) redraw();
+  return r;
 }
 
 /**

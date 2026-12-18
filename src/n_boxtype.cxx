@@ -27,6 +27,8 @@
 #include <NTK/N_Widget.H>
 #include <NTK/n_draw.H>
 #include <config.h>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 
 ////////////////////////////////////////////////////////////////
 
@@ -482,6 +484,12 @@ void n_draw_box(N_Boxtype t, int x, int y, int w, int h, N_Color c) {
  */
 void n_draw_box_focus(N_Boxtype bt, int x, int y, int w, int h, N_Color fg, N_Color bg) {
   if (!Ntk::visible_focus()) return;
+  if (N_Icyus::active()) {
+    // Icyus never draws dotted focus: after keyboard use, a 2px ring in the signal colour 2px
+    // outside the widget (CSS :focus-visible { outline: 2px solid signal; outline-offset: 2px })
+    n_icyus_focus_ring(bt, x, y, w, h);
+    return;
+  }
   if ((bt >= 0) && (bt <= NTK_MAX_BOXTYPE) && (n_box_table[bt].ff)) {
     n_box_table[bt].ff(bt, x, y, w, h, fg, bg);
     return;

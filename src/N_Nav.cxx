@@ -23,7 +23,7 @@
 #define PADY (N_Icyus::space(ICYUS_SPACE_4))
 
 N_Nav::N_Nav(int X, int Y, int W, int H, const char *L)
-: N_Widget(X, Y, W, H, L), items_(0), count_(0), cap_(0), value_(-1), hover_(-1) {
+: N_Widget(X, Y, W, H, L), items_(0), count_(0), cap_(0), value_(-1), hover_(-1), pressed_(-1) {
   box(NTK_FLAT_BOX);
   color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_LOW));
   labelcolor(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
@@ -44,7 +44,7 @@ int N_Nav::add(const char *t) {
 
 void N_Nav::clear() {
   for (int i = 0; i < count_; i++) free(items_[i]);
-  count_ = 0; value_ = hover_ = -1;
+  count_ = 0; value_ = hover_ = pressed_ = -1;
   redraw();
 }
 
@@ -70,34 +70,57 @@ int N_Nav::item_at(int ex, int ey) const {
   return -1;
 }
 
+// Icyus .ic-nav__item. Each item is a pill (corners half its height) with two layers:
+//  - the indicator (secondary-container) of the chosen one: it comes in with the default spring
+//    from scale 0.15 x 1 and opacity 0.3, growing out of the item's start (never sliding over);
+//  - the state layer: on-surface at 8% under the pointer, 12% while pressed (a quick fade).
+// The chosen item's forward corner sharpens to the drift shape (default spring); pressed, all
+// its corners tighten to the press shape (fast spring). Its text fades to
+// on-secondary-container. An item is chosen when you let go over it, as a link is clicked.
+// Motion channels: 0 the indicator, 1+4i.. per item: 1 drift, 2 press, 3 layer, 4 text colour.
 void N_Nav::draw() {
   draw_box();
   n_push_clip(x(), y(), w(), h());
+  N_Nav *self = const_cast<N_Nav *>(this);
+  double drift_r = N_Icyus::shape(ICYUS_SHAPE_DRIFT), press_r = N_Icyus::shape(ICYUS_SHAPE_PRESS);
+  N_Color ind_c = N_Icyus::color(ICYUS_SECONDARY_CONTAINER);
   for (int i = 0; i < count_; i++) {
     int X, Y, W, H;
     item_box(i, X, Y, W, H);
     if (Y > y() + h()) break;
     double r = H / 2.0;
-    bool cur = i == value_;
+    bool cur = i == value_, held = i == pressed_ && active_r();
+    int ch = 1 + 4 * i;
+    double drift = N_Motion::value(self, ch, cur ? 1 : 0, N_MOTION_DEFAULT);
+    double press = N_Motion::value(self, ch + 1, held ? 1 : 0, N_MOTION_FAST);
+    double layer = N_Motion::value(self, ch + 2, !active_r() ? 0 : held ? ICYUS_STATE_PRESSED : i == hover_ ? ICYUS_STATE_HOVER : 0, N_MOTION_FADE);
+    double ink = N_Motion::value(self, ch + 3, cur ? 1 : 0, N_MOTION_FADE);
+    // the item's corners: round, the forward one drifting sharper when chosen, all tighter pressed
+    double base = r + (press_r - r) * press;
+    double fwd = base + (drift_r - base) * (drift < 0 ? 0 : drift > 1 ? 1 : drift) * (1 - press);
+    double tl = n_rtl ? fwd : base, tr = n_rtl ? base : fwd;
     if (cur) {
-      // the indicator grows from 15% to full width (Icyus: it never slides)
-      double t = N_Motion::value(const_cast<N_Nav *>(this), 0, 1, N_MOTION_DEFAULT);
-      double ww = W * (0.15 + 0.85 * t);
-      double sharp = r + (N_Icyus::shape(ICYUS_SHAPE_DRIFT) - r) * (t > 1 ? 1 : t);
-      n_icyus_rrect4_fill(n_rtl ? X + W - ww : X, Y, ww, H, n_rtl ? sharp : r, n_rtl ? r : sharp, r, r,
-                          N_Icyus::color(ICYUS_SECONDARY_CONTAINER));
+      double t = N_Motion::value(self, 0, 1, N_MOTION_DEFAULT);
+      double sx = 0.15 + 0.85 * t;                      // (scale, as CSS: corners and all)
+      if (sx > 1) sx = 1;                               // (past 1 the item clips it: overflow hidden)
+      double op = 0.3 + 0.7 * (t > 1 ? 1 : t < 0 ? 0 : t);
+      double ox = n_rtl ? X + W : X;                    // grows out of the start
+      n_push_matrix();
+      n_translate(ox, 0); n_scale(sx, 1); n_translate(-ox, 0);
+      n_icyus_rrect4_fill(X, Y, W, H, tl, tr, base, base, N_Icyus::mix(color(), ind_c, (float)op));
+      n_pop_matrix();
     }
-    if (i == hover_ && active_r()) {
-      N_Color under = cur ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : color();
-      n_icyus_rrect4_fill(X, Y, W, H, cur && n_rtl ? N_Icyus::shape(ICYUS_SHAPE_DRIFT) : r, cur && !n_rtl ? N_Icyus::shape(ICYUS_SHAPE_DRIFT) : r, r, r,
-                          N_Icyus::mix(under, NTK_FOREGROUND_COLOR, ICYUS_STATE_HOVER));
+    if (layer > 0.001) {
+      N_Color under = cur ? ind_c : color();
+      n_icyus_rrect4_fill(X, Y, W, H, tl, tr, base, base, N_Icyus::mix(under, N_Icyus::color(ICYUS_ON_SURFACE), (float)layer));
     }
-    N_Color tc = cur ? N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER) : labelcolor();
+    N_Color tc = N_Icyus::mix(labelcolor(), N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER), (float)(ink < 0 ? 0 : ink > 1 ? 1 : ink));
     n_color(active_r() ? tc : n_inactive(tc));
     n_font(cur ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
     n_draw(items_[i], X + N_Icyus::space(ICYUS_SPACE_4), Y, W - 2 * N_Icyus::space(ICYUS_SPACE_4), H, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
+    // keyboard focus: a 2px signal outline 2px out, following the item's corners
     if (cur && Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(X - 2, Y - 2, W + 4, H + 4, r + 2, N_Icyus::color(ICYUS_SIGNAL), 2);
+      n_icyus_rrect4_line(X - 4, Y - 4, W + 8, H + 8, tl + 4, tr + 4, base + 4, base + 4, N_Icyus::color(ICYUS_SIGNAL), 2);
   }
   n_pop_clip();
 }
@@ -112,10 +135,25 @@ int N_Nav::handle(int event) {
     case NTK_LEAVE:
       if (hover_ != -1) { hover_ = -1; redraw(); }
       return 1;
-    case NTK_PUSH: {
-      int i = item_at(Ntk::event_x(), Ntk::event_y());
+    case NTK_PUSH: {                    // pressed: it answers, but isn't chosen yet
+      pressed_ = item_at(Ntk::event_x(), Ntk::event_y());
       if (Ntk::visible_focus()) take_focus();
-      if (i >= 0 && i != value_) { value(i); do_callback(); }
+      redraw();
+      return 1;
+    }
+    case NTK_DRAG: {                    // off it: not pressed any more (back over it: again)
+      int i = item_at(Ntk::event_x(), Ntk::event_y());
+      int was = pressed_;
+      if (i != hover_) { hover_ = i; redraw(); }
+      if (was >= 0 || i >= 0) redraw();
+      return 1;
+    }
+    case NTK_RELEASE: {                 // let go over the item pressed: chosen
+      int i = item_at(Ntk::event_x(), Ntk::event_y());
+      int p = pressed_;
+      pressed_ = -1;
+      redraw();
+      if (p >= 0 && i == p && i != value_) { value(i); do_callback(); }
       return 1;
     }
     case NTK_FOCUS: case NTK_UNFOCUS:

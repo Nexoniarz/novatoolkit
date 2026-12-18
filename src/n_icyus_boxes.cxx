@@ -236,10 +236,13 @@ static void focus_ring(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Colo
   if (!n_keyboard_focus) return;   // after a click: no ring
   double r = (bt == _FL_ROUND_UP_BOX || bt == _FL_ROUND_DOWN_BOX)
            ? (w < h ? w : h) / 2.0 : radius_for(focus_kind(bt), w, h);
+  // (outline: 2px, offset 2px: outside the box, its corners grown by the same)
   N_Color save = n_color();
-  n_icyus_rrect_line(x, y, w, h, r, N_Icyus::color(ICYUS_SIGNAL), 2);
+  n_icyus_rrect_line(x - 4, y - 4, w + 8, h + 8, r + 4, N_Icyus::color(ICYUS_SIGNAL), 2);
   n_color(save);
 }
+
+void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h) { focus_ring(bt, x, y, w, h, 0, 0); }
 
 // ------------------------------------------------------------------ install
 
@@ -309,20 +312,30 @@ void n_icyus_draw_radio(int x, int y, int s, double t, int active, N_Color) {
 // The switch (52x32 in Icyus): an outlined track with a small handle when
 // off, an accent track with a big handle on the right when on. \p t moves
 // the handle (spring); \p press grows it while held.
-void n_icyus_draw_switch(int x, int y, int h, double t, int active, double press) {
+// Icyus .ic-switch: a 52x32 track and a round handle. Off: the track surface-container-highest
+// with a 2px outline rim, the handle 16px in the outline colour at 16px from the start. On: the
+// track primary, no rim, the handle 24px on-primary at 36px. Held: the handle 28px, where it is.
+// Under the pointer the handle is on-surface-variant (off) or primary-container (on).
+// Position and size move on the fast spring; colours fade (quick, effects easing).
+void n_icyus_draw_switch(int x, int y, int h, double t, int active, double press,
+                         double colour, double hover) {
   int w = n_icyus_switch_width(h);
-  double c = clamp01(t);
+  double c = colour < 0 ? clamp01(t) : clamp01(colour);
+  double hv = clamp01(hover);
+  double s = h / 32.0;                                  // (the spec's pixels at this height)
   N_Color off_track = N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST);
   N_Color on_track  = N_Icyus::color(ICYUS_PRIMARY);
   N_Color line  = N_Icyus::color(ICYUS_OUTLINE);
   N_Color track = N_Icyus::mix(off_track, on_track, (float)c);
-  N_Color knob  = N_Icyus::mix(line, N_Icyus::color(ICYUS_ON_PRIMARY), (float)c);
+  N_Color knob_off = N_Icyus::mix(line, N_Icyus::color(ICYUS_ON_SURFACE_VARIANT), (float)hv);
+  N_Color knob_on  = N_Icyus::mix(N_Icyus::color(ICYUS_ON_PRIMARY), N_Icyus::color(ICYUS_PRIMARY_CONTAINER), (float)hv);
+  N_Color knob  = N_Icyus::mix(knob_off, knob_on, (float)c);
   if (!active) { track = n_inactive(track); line = n_inactive(line); knob = n_inactive(knob); }
   n_icyus_rrect_fill(x, y, w, h, h / 2.0, track);
   if (c < 1) n_icyus_rrect_line(x, y, w, h, h / 2.0, N_Icyus::mix(line, track, (float)c), 2);
-  double k = h * (16.0 + 8.0 * c) / 32;                 // handle: 16 off, 24 on
-  if (press > 0) k += (h * 28.0 / 32 - k) * clamp01(press);   // 28 while held
-  double cx = x + h / 2.0 + (w - h) * t;
+  double k = s * (16.0 + 8.0 * t);                      // handle: 16 off, 24 on (the spring)
+  if (press > 0) k += (s * 28.0 - k) * press;           // 28 while held (springs past a little)
+  double cx = x + s * 16 + (w - s * 32) * t;            // its middle: 16 off, 36 on
   n_icyus_circle_fill(cx, y + h / 2.0, k / 2, knob);
 }
 
@@ -404,6 +417,25 @@ N_Color n_icyus_parent_bg(const N_Widget *w) {
 
 // A rounded rectangle with its own radius per corner (top-left, top-right,
 // bottom-right, bottom-left): Icyus sharpens one corner of a chosen item.
+void n_icyus_rrect4_line(double x, double y, double w, double h,
+                         double tl, double tr, double br, double bl, N_Color c, int width) {
+  if (w <= 0 || h <= 0) return;
+  double d = width / 2.0;                       // (along the middle of the line)
+  x += d - HALF; y += d - HALF; w -= 2 * d; h -= 2 * d;
+  double m = (w < h ? w : h) / 2;
+  tl = tl > d ? tl - d : 0; tr = tr > d ? tr - d : 0; br = br > d ? br - d : 0; bl = bl > d ? bl - d : 0;
+  if (tl > m) tl = m; if (tr > m) tr = m; if (br > m) br = m; if (bl > m) bl = m;
+  n_color(c);
+  n_line_style(NTK_SOLID, width);
+  n_begin_loop();
+  if (tr > 0.5) n_arc(x + w - tr, y + tr, tr, 90, 0); else n_vertex(x + w, y);
+  if (br > 0.5) n_arc(x + w - br, y + h - br, br, 360, 270); else n_vertex(x + w, y + h);
+  if (bl > 0.5) n_arc(x + bl, y + h - bl, bl, 270, 180); else n_vertex(x, y + h);
+  if (tl > 0.5) n_arc(x + tl, y + tl, tl, 180, 90); else n_vertex(x, y);
+  n_end_loop();
+  n_line_style(0);
+}
+
 void n_icyus_rrect4_fill(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c) {
   if (w <= 0 || h <= 0) return;

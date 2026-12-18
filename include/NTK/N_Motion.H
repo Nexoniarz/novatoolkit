@@ -41,7 +41,8 @@ enum N_Motion_Kind {
   N_MOTION_FAST,     ///< small things: switches, check boxes, presses (Icyus spring "fast")
   N_MOTION_DEFAULT,  ///< most things: selection, cards, dialogs (spring "default")
   N_MOTION_SLOW,     ///< big moves: pages, panels (spring "slow")
-  N_MOTION_FADE      ///< colours and opacity: no overshoot (Icyus "quick" + "effects" easing)
+  N_MOTION_FADE,     ///< colours and opacity: no overshoot (Icyus "quick" + "effects" easing)
+  N_MOTION_TIMELINE  ///< (N_Motion::timeline(): time going 0..1, evenly, over a set duration)
 };
 
 class NTK_EXPORT N_Motion {
@@ -49,6 +50,12 @@ public:
   /** Where the value of \p channel of widget \p w is on its way to \p target.
     \p channel tells apart several values of one widget (0, 1, 2...). */
   static double value(N_Widget *w, int channel, double target, N_Motion_Kind kind = N_MOTION_DEFAULT);
+  /** A timeline: 0 when \p start is called with true (and the widget redrawn every frame), going
+    evenly to 1 over \p ms milliseconds, for keyframe animations that ease each part themselves
+    (as CSS keyframes do). Call it with false to read it; it is 1 when nothing has started it. */
+  static double timeline(N_Widget *w, int channel, bool start, double ms);
+  /** CSS cubic-bezier(\p c[0], \p c[1], \p c[2], \p c[3]) at \p x (0..1): Icyus easings. */
+  static double ease(const double c[4], double x);
   /** Jumps a value to \p target now, without moving. */
   static void set(N_Widget *w, int channel, double target);
   /** Forgets every value of a widget (done for you when a widget is deleted). */

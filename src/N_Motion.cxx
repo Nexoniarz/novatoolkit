@@ -29,7 +29,8 @@ struct Motion {
   N_Motion_Kind kind;
   double x, v;          // value and speed (springs)
   double from, target;  // fades: start and end
-  double t;             // fades: seconds since start
+  double t;             // fades and timelines: seconds since start
+  double dur;           // timelines: seconds
   bool moving;
 };
 
@@ -74,7 +75,7 @@ static Motion *add(N_Widget *w, int channel, double value) {
   }
   Motion &m = table[count++];
   m.w = w; m.channel = channel; m.kind = N_MOTION_DEFAULT;
-  m.x = m.from = m.target = value; m.v = 0; m.t = 0; m.moving = false;
+  m.x = m.from = m.target = value; m.v = 0; m.t = 0; m.dur = 0; m.moving = false;
   return &m;
 }
 
@@ -101,6 +102,12 @@ static void spring_params(N_Motion_Kind k, double &stiffness, double &damping) {
 
 // Moves one value one frame on. Returns true while it still moves.
 static bool step(Motion &m, double dt) {
+  if (m.kind == N_MOTION_TIMELINE) {
+    m.t += dt;
+    if (m.t >= m.dur) { m.x = 1; return false; }
+    m.x = m.t / m.dur;
+    return true;
+  }
   if (m.kind == N_MOTION_FADE) {
     m.t += dt;
     double d = ICYUS_DURATION_QUICK / 1000.0;
@@ -189,6 +196,24 @@ double N_Motion::value(N_Widget *w, int channel, double target, N_Motion_Kind ki
     start_ticking();
   }
   return m->x;
+}
+
+double N_Motion::ease(const double c[4], double x) {
+  return x <= 0 ? 0 : x >= 1 ? 1 : bezier(c, x);
+}
+
+double N_Motion::timeline(N_Widget *w, int channel, bool start, double ms) {
+  Motion *m = find(w, channel);
+  if (!start) return m ? m->x : 1;
+  if (!m) m = add(w, channel, 0);
+  m->kind = N_MOTION_TIMELINE;
+  m->dur = ms / 1000.0;
+  m->t = 0; m->v = 0; m->from = 0; m->target = 1;
+  if (reduced() || m->dur <= 0) { m->x = 1; m->moving = false; return 1; }
+  m->x = 0;
+  m->moving = true;
+  start_ticking();
+  return 0;
 }
 
 void N_Motion::set(N_Widget *w, int channel, double target) {

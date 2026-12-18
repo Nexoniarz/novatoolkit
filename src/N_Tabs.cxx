@@ -24,6 +24,8 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Motion.H>
 #include "n_icyus.h"
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_RGB_Image.H>
 #include <NTK/N_Tabs.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Tooltip.H>
@@ -1268,12 +1270,17 @@ void N_Tabs::draw_icyus() {
     if (sel) value(sel);
   }
 
-  // the indicator grows again when the chosen tab changes
+  // the indicator grows again when the chosen tab changes, and the new page fades through
+  // (Icyus .ic-tab-panel: ic-fade-through over the default spring's duration)
   if (sel != icyus_sel_) {
-    if (icyus_sel_) N_Motion::set(this, 0, 0);
+    if (icyus_sel_) {
+      N_Motion::set(this, 0, 0);
+      N_Motion::timeline(this, 1, true, ICYUS_SPRING_DEFAULT);
+    }
     icyus_sel_ = sel;
   }
   double grow = N_Motion::value(this, 0, 1, N_MOTION_FAST);
+  double through = N_Motion::timeline(this, 1, false, 0);
 
   if (damage() & (NTK_DAMAGE_ALL | NTK_DAMAGE_EXPOSE | NTK_DAMAGE_SCROLL)) {
     n_push_clip(x(), ty, w(), th);
@@ -1290,9 +1297,15 @@ void N_Tabs::draw_icyus() {
       bool is_sel = (i == selected);
       double r = N_Icyus::shape(ICYUS_SHAPE_MD);
 
-      if (i == hover_ && active_r()) {
-        N_Color layer = N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE),
-                                     (float)(Ntk::pushed() == this ? ICYUS_STATE_PRESSED : ICYUS_STATE_HOVER));
+      // the state layer: 8% under the pointer, 12% while pressed (a quick fade); pressed, the
+      // corners tighten to the press shape (fast spring)
+      bool held = push_ == o && Ntk::pushed() == this && active_r();
+      double amount = N_Motion::value(this, 10 + 3 * i, !active_r() ? 0 : held ? ICYUS_STATE_PRESSED : i == hover_ ? ICYUS_STATE_HOVER : 0, N_MOTION_FADE);
+      double press = N_Motion::value(this, 11 + 3 * i, held ? 1 : 0, N_MOTION_FAST);
+      double ink = N_Motion::value(this, 12 + 3 * i, is_sel ? 1 : 0, N_MOTION_FADE);
+      r += (N_Icyus::shape(ICYUS_SHAPE_PRESS) - r) * press;
+      if (amount > 0.001) {
+        N_Color layer = N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE), (float)amount);
         if (top) n_icyus_rrect4_fill(x1, ty, W, th - 1, r, r, 0, 0, layer);
         else     n_icyus_rrect4_fill(x1, ty + 1, W, th - 1, 0, 0, r, r, layer);
       }
@@ -1307,8 +1320,8 @@ void N_Tabs::draw_icyus() {
 
       N_Color oc = o->labelcolor();
       N_Font of = o->labelfont();
-      N_Color lc = is_sel ? N_Icyus::color(ICYUS_PRIMARY)
-                          : (oc == NTK_FOREGROUND_COLOR ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : oc);
+      N_Color rest = oc == NTK_FOREGROUND_COLOR ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : oc;
+      N_Color lc = N_Icyus::mix(rest, N_Icyus::color(ICYUS_PRIMARY), (float)(ink < 0 ? 0 : ink > 1 ? 1 : ink));
       if (!active_r() || !o->active()) lc = n_inactive(lc);
       o->labelcolor(lc);
       if (is_sel && of == NTK_HELVETICA) o->labelfont(NTK_HELVETICA_BOLD);
@@ -1323,14 +1336,17 @@ void N_Tabs::draw_icyus() {
 
       if (is_sel) {
         // 3px line, 20% in from each side, top corners round, accent to signal
+        // it grows out of its start from nothing (scale 0 x 1, the fast spring): the gradient
+        // stretches with it, and it springs a little past its length (the tab clips it)
         int iw = (int)(W * 0.6), ix = x1 + (W - iw) / 2;
-        int gw = (int)(iw * grow + 0.5);
-        if (gw > iw) gw = iw;
-        if (gw > 0) {
+        double gw = iw * (grow < 0 ? 0 : grow);
+        if (gw > W - (ix - x1)) gw = W - (ix - x1);
+        if (gw >= 1) {
           int iy = top ? ty + th - 3 : ty;
           N_Color from = N_Icyus::color(ICYUS_PRIMARY), to = N_Icyus::color(ICYUS_SIGNAL);
-          n_push_clip(n_rtl ? ix + iw - gw : ix, iy, gw, 3);
-          n_icyus_gradient_pill(ix, iy, iw, 6, n_rtl ? to : from, n_rtl ? from : to);
+          double gx = n_rtl ? ix + iw - gw : ix;
+          n_push_clip(x1, iy, W, 3);
+          n_icyus_gradient_pill(gx, iy, gw, 6, n_rtl ? to : from, n_rtl ? from : to);
           n_pop_clip();
         }
         if (Ntk::focus() == this && N_Icyus::focus_visible())
@@ -1346,7 +1362,37 @@ void N_Tabs::draw_icyus() {
   int cy = top ? y() + th : y(), ch = h() - th;
   if (damage() & (NTK_DAMAGE_ALL | NTK_DAMAGE_CHILD)) {
     n_push_clip(x(), cy, w(), ch);
-    if (damage() & NTK_DAMAGE_ALL) {
+    if ((damage() & NTK_DAMAGE_ALL) && sel && through < 1) {
+      // fade through: hidden for the first quarter, then from opacity 0 and 96% size to all of
+      // it, eased (Icyus @keyframes ic-fade-through, easing-enter)
+      double q = through < 0.25 ? 0 : N_Motion::ease(ICYUS_EASING_ENTER, (through - 0.25) / 0.75);
+      n_rectf(x(), cy, w(), ch, page);
+      if (q > 0.001) {
+        int pw = sel->w(), ph = sel->h();
+        N_Image_Surface surf(pw, ph);
+        N_Surface_Device::push_current(&surf);
+        n_rectf(0, 0, pw, ph, page);
+        surf.draw(sel, 0, 0);
+        N_RGB_Image *shot = surf.image();
+        N_Surface_Device::pop_current();
+        // (an alpha channel for the opacity, then the size)
+        int d = shot->d();
+        unsigned char *rgba = new unsigned char[pw * ph * 4];
+        const unsigned char *src = (const unsigned char *)shot->array;
+        for (int k = 0; k < pw * ph; k++) {
+          rgba[4 * k] = src[d * k]; rgba[4 * k + 1] = src[d * k + 1]; rgba[4 * k + 2] = src[d * k + 2];
+          rgba[4 * k + 3] = (unsigned char)(255 * q + 0.5);
+        }
+        delete shot;
+        N_RGB_Image faded(rgba, pw, ph, 4);
+        faded.alloc_array = 1;
+        double s = 0.96 + 0.04 * q;
+        int sw = (int)(pw * s + 0.5), sh = (int)(ph * s + 0.5);
+        N_Image *scaled = faded.copy(sw, sh);
+        scaled->draw(sel->x() + (pw - sw) / 2, sel->y() + (ph - sh) / 2);
+        delete scaled;
+      }
+    } else if (damage() & NTK_DAMAGE_ALL) {
       n_rectf(x(), cy, w(), ch, page);
       if (sel) draw_child(*sel);
     } else if (sel) {
