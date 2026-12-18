@@ -261,6 +261,45 @@ static void focus_ring(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Colo
 
 void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h) { focus_ring(bt, x, y, w, h, 0, 0); }
 
+double n_icyus_box_radius(N_Boxtype bt, int w, int h) {
+  if (bt == _FL_ROUND_UP_BOX || bt == _FL_ROUND_DOWN_BOX) return (w < h ? w : h) / 2.0;
+  int kind = focus_kind(bt);
+  return kind == 2 ? radius_for(2, w, h) : morph(radius_for(kind, w, h), w, h);
+}
+
+void n_icyus_ripple(int x, int y, int w, int h, double tl, double tr, double br, double bl,
+                    double cx, double cy, double rad, N_Color under, N_Color ink, double a) {
+  if (rad <= 0 || a <= 0) return;
+  N_Color full = N_Icyus::mix(under, ink, (float)a);
+  for (int py = y; py < y + h; py++) {
+    double yc = py + 0.5, dyc = yc - cy;
+    if (dyc <= -rad || dyc >= rad) continue;
+    double hw = sqrt(rad * rad - dyc * dyc), cl = cx - hw, cr = cx + hw;
+    // where this row is wholly inside the box
+    double l = x, r = x + w;
+    auto in = [&](double rr, double cyc) {           // how far a corner eats into the row
+      double d = fabs(yc - cyc);
+      return rr - sqrt(rr * rr - (d > rr ? rr : d) * (d > rr ? rr : d));
+    };
+    if (yc < y + tl)      l = x + in(tl, y + tl);
+    if (yc > y + h - bl)  { double s2 = x + in(bl, y + h - bl); if (s2 > l) l = s2; }
+    if (yc < y + tr)      r = x + w - in(tr, y + tr);
+    if (yc > y + h - br)  { double e = x + w - in(br, y + h - br); if (e < r) r = e; }
+    int L = (int)ceil(l + 0.5), R = (int)floor(r - 0.5);  // (soft edge pixels left alone)
+    if (L < x) L = x;
+    if (R > x + w) R = x + w;
+    int s = (int)floor(cl) > L ? (int)floor(cl) : L, e = (int)ceil(cr) < R ? (int)ceil(cr) : R;
+    if (e <= s) continue;
+    // the circle's own edge pixels, partly covered
+    double c0 = (s + 1 < cr ? s + 1 : cr) - (s > cl ? s : cl);
+    double c1 = (e < cr ? e : cr) - (e - 1 > cl ? e - 1 : cl);
+    int fs = s, fe = e;
+    if (c0 < 0.999) { n_color(N_Icyus::mix(under, ink, (float)(a * (c0 < 0 ? 0 : c0)))); n_point(s, py); fs = s + 1; }
+    if (fe > fs && c1 < 0.999) { n_color(N_Icyus::mix(under, ink, (float)(a * (c1 < 0 ? 0 : c1)))); n_point(e - 1, py); fe = e - 1; }
+    if (fe > fs) { n_color(full); n_xyline(fs, py, fe - 1); }
+  }
+}
+
 // ------------------------------------------------------------------ install
 
 void n_icyus_install_boxtypes() {
@@ -536,6 +575,44 @@ static double box_distance(double px, double py, double x, double y, double w, d
 
 // Icyus elevation 1..3 around a rounded box, see-through, so it may fall on
 // anything. The box itself has to be drawn on top of it. Each level is two layers, a near one and a wide one, with their own offsets.
+void n_icyus_draw_opening(N_Window *win, N_RGB_Image *img, double R, double sx, double sy,
+                          double alpha, int from) {
+  int W = img->w(), H = img->h(), d = img->d();
+  if (W < 1 || H < 1) return;
+  if (alpha < 0) alpha = 0;
+  if (alpha > 1) alpha = 1;
+  uchar *buf = new uchar[(size_t)W * H * 4];
+  const uchar *src = (const uchar *)img->array;
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+    double cx = x + 0.5, cy = y + 0.5, dx = 0, dy = 0;
+    if (cx < R) dx = R - cx; else if (cx > W - R) dx = cx - (W - R);
+    if (cy < R) dy = R - cy; else if (cy > H - R) dy = cy - (H - R);
+    double cover = (dx > 0 && dy > 0) ? R - sqrt(dx * dx + dy * dy) + 0.5 : 1;
+    cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
+    const uchar *p = src + ((size_t)y * W + x) * d;
+    uchar *o = buf + ((size_t)y * W + x) * 4;
+    o[0] = p[0]; o[1] = p[1]; o[2] = p[2];
+    o[3] = (uchar)(255 * alpha * cover + 0.5);
+  }
+  if (sx > 1) sx = 1;                   // (a spring's overshoot would go past the window)
+  if (sy > 1) sy = 1;
+  int sw = (int)(W * sx + 0.5), sh = (int)(H * sy + 0.5);
+  if (sw < 1) sw = 1;
+  if (sh < 1) sh = 1;
+  N_RGB_Image whole(buf, W, H, 4);
+  N_RGB_Scaling was = N_Image::RGB_scaling();
+  N_Image::RGB_scaling(NTK_RGB_SCALING_BILINEAR);
+  N_Image *shown = whole.copy(sw, sh);
+  N_Image::RGB_scaling(was);
+  N_Window_Driver::driver(win)->clear_to_transparent();
+  int X = from == 1 ? W - sw : from == 2 ? (W - sw) / 2 : 0, Y = from == 2 ? (H - sh) / 2 : 0;
+  shown->draw(X, Y);
+  delete shown;
+  delete[] buf;
+}
+
+double n_icyus_shadow_alpha = 1;
+
 void n_icyus_shadow(int x, int y, int w, int h, double r, int level) {
   static const Icyus_Shadow E[ICYUS_ELEVATION_COUNT][2] = ICYUS_ELEVATIONS;
   if (level <= 0 || w <= 0 || h <= 0) return;
@@ -554,11 +631,12 @@ void n_icyus_shadow(int x, int y, int w, int h, double r, int level) {
         double d = box_distance(px + 0.5, py + 0.5, x + L[i].dx - s, y + L[i].dy - s, w + 2 * s, h + 2 * s, rr);
         keep *= 1 - L[i].alpha * shadow_cover(d, L[i].blur);
       }
-      double a = (1 - keep) * boost;
+      double a = (1 - keep) * boost * n_icyus_shadow_alpha;
       if (a > 1) a = 1;
       out[0] = ink[0]; out[1] = ink[1]; out[2] = ink[2]; out[3] = (uchar)(a * 255 + 0.5);
     }
   } at = { x, y, w, h, r, boost, L, ink };
+  if (n_icyus_shadow_alpha <= 0) return;
 
   int pad = 0, move = 0;                     // how far it reaches; the largest offset
   for (int i = 0; i < 2; i++) {
@@ -615,7 +693,7 @@ void n_icyus_shadow_pixels(int w, int h, int level, double r, double scale, int 
                                 w + 2 * s, h + 2 * s, rr);
         keep *= 1 - L[i].alpha * shadow_cover(d, L[i].blur * scale);
       }
-      double a = (1 - keep) * boost;
+      double a = (1 - keep) * boost * n_icyus_shadow_alpha;
       if (a > 1) a = 1;
       out[(size_t)y * W + x] = (unsigned)(a * 255 + 0.5) << 24 | (unsigned)(R * a + 0.5) << 16 |
                                (unsigned)(G * a + 0.5) << 8 | (unsigned)(B * a + 0.5);

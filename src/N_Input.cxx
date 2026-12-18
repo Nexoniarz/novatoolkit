@@ -39,6 +39,9 @@
 #include <NTK/N_Multiline_Output.H>
 #include <NTK/N_Secret_Input.H>
 #include <NTK/N_Menu_Item.H>
+#include <NTK/N_Icyus.H>
+#include <NTK/N_Motion.H>
+#include "n_icyus.h"
 
 #ifdef HAVE_LOCALE_H
 # include <locale.h>
@@ -61,6 +64,22 @@ static N_Menu_Item rmb_menu[] = {
 void N_Input::draw() {
   if (input_type() == NTK_HIDDEN_INPUT) return;
   N_Boxtype b = box();
+  if ((damage() & NTK_DAMAGE_ALL) && N_Icyus::active() && color() == NTK_BACKGROUND2_COLOR &&
+      (b == NTK_DOWN_BOX || b == NTK_THIN_DOWN_BOX)) {
+    // Icyus .ic-input: a filled box (surface-container-highest), no line round it; under the
+    // pointer 6% of on-surface; typing in it, a 2px primary line inside; both quick
+    bool act = active_r() != 0;
+    double hover = N_Motion::value(this, 0, act && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
+    double typing = N_Motion::value(this, 1, act && Ntk::focus() == this ? 1 : 0, N_MOTION_FADE);
+    double r = n_icyus_box_radius(b, w(), h());
+    N_Color fill = N_Icyus::mix(N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGHEST), N_Icyus::color(ICYUS_ON_SURFACE),
+                                (float)(0.06 * (hover < 0 ? 0 : hover)));
+    if (!act) fill = n_inactive(fill);
+    n_rectf(x(), y(), w(), h(), n_icyus_parent_bg(this));
+    n_icyus_rrect_fill(x(), y(), w(), h(), r, fill);
+    if (typing > 0.01)
+      n_icyus_rrect_line(x(), y(), w(), h(), r, N_Icyus::mix(fill, N_Icyus::color(ICYUS_PRIMARY), (float)(typing > 1 ? 1 : typing)), 2);
+  } else
   if (damage() & NTK_DAMAGE_ALL) draw_box(b, color());
   N_Input_::drawtext(x()+Ntk::box_dx(b), y()+Ntk::box_dy(b),
                       w()-Ntk::box_dw(b), h()-Ntk::box_dh(b));
@@ -587,6 +606,8 @@ int N_Input::handle_rmb() {
 int N_Input::handle(int event) {
   static int dnd_save_position, dnd_save_mark, drag_start = -1, newpos;
   static N_Widget *dnd_save_focus = NULL;
+  if (N_Icyus::active() && (event == NTK_ENTER || event == NTK_LEAVE || event == NTK_FOCUS || event == NTK_UNFOCUS))
+    redraw();                         // (Icyus: hover tint, the line while typing)
   switch (event) {
     case NTK_UNFOCUS:
       if (Ntk::screen_driver()->has_marked_text() && Ntk::compose_state) {

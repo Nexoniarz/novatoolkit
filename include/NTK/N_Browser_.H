@@ -95,6 +95,7 @@ class NTK_EXPORT N_Browser_ : public N_Group {
   void* selection_;     // which is selected (except for NTK_MULTI_BROWSER)
   void *redraw1,*redraw2; // minimal update pointers
   void* max_width_item; // which item has max_width_
+  void* hover_;         // (Icyus) the row under the pointer
   int scrollbar_size_;  // size of scrollbar trough
   int linespacing_;
 

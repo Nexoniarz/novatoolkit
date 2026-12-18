@@ -21,6 +21,9 @@
 #include <NTK/n_string_functions.h>
 #include <NTK/N_Icyus.H>
 #include "n_icyus.h"
+#include <NTK/N_Motion.H>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_RGB_Image.H>
 #include "N_System_Driver.H"
 #include "N_Window_Driver.H"
 #include "N_Screen_Driver.H"
@@ -62,7 +65,12 @@ public:
   /** Shows the tooltip windows only if a tooltip text is available. */
   void show() NTK_OVERRIDE {
     if (!tip) return;
-
+    if (N_Icyus::active()) {
+      // Icyus .ic-tooltip__text: it comes in on the fast spring from 90% size and opacity 0
+      background_opacity(0.99);       // (see-through where the system can)
+      N_Motion::set(this, 0, 0);
+      N_Motion::value(this, 0, 1, N_MOTION_FAST);
+    }
     N_Menu_Window::show();
   }
 
@@ -76,6 +84,12 @@ public:
   }
 };
 
+// Icyus .ic-tooltip__text: 8px 12px inside, body-sm text, at most 16rem wide
+static int tip_mw()   { return N_Icyus::active() ? N_Icyus::space(ICYUS_SPACE_3) : N_Tooltip::margin_width(); }
+static int tip_mh()   { return N_Icyus::active() ? N_Icyus::space(ICYUS_SPACE_2) : N_Tooltip::margin_height(); }
+static int tip_size() { return N_Icyus::active() ? N_Icyus::type(ICYUS_TYPE_BODY_SM).size : N_Tooltip::size(); }
+static int tip_wrap() { return N_Icyus::active() ? 256 - 2 * tip_mw() : N_Tooltip::wrap_width(); }
+
 N_Widget* N_Tooltip::widget_ = 0;
 static N_TooltipBox *window = 0;
 static int currentTooltipY, currentTooltipH;
@@ -86,12 +100,12 @@ N_Window *N_Tooltip::current_window(void)
 }
 
 void N_TooltipBox::layout() {
-  n_font(N_Tooltip::font(), N_Tooltip::size());
-  int ww = N_Tooltip::wrap_width();
+  n_font(N_Tooltip::font(), tip_size());
+  int ww = tip_wrap();
   int hh = 0;
   n_measure(tip, ww, hh, N_Tooltip::draw_symbols_);
-  ww += (N_Tooltip::margin_width() * 2);
-  hh += (N_Tooltip::margin_height() * 2);
+  ww += (tip_mw() * 2);
+  hh += (tip_mh() * 2);
 
   // find position on the screen of the widget:
   int ox = Ntk::event_x_root(), oy;
@@ -120,14 +134,31 @@ void N_TooltipBox::layout() {
 }
 
 void N_TooltipBox::draw() {
+  double grow = N_Icyus::active() && translucent() ? N_Motion::value(this, 0, 1, N_MOTION_FAST) : 1;
+  if (grow < 0.999 && w() > 1 && h() > 1) {
+    N_Image_Surface surf(w(), h());
+    N_Surface_Device::push_current(&surf);
+    n_rectf(0, 0, w(), h(), N_Tooltip::color());
+    n_color(N_Tooltip::textcolor());
+    n_font(N_Tooltip::font(), tip_size());
+    // (text measures a little wider in an image than on the screen: room for that, no new wrap)
+    n_draw(tip, tip_mw(), tip_mh(), (int)((w() - tip_mw() * 2) * 1.08) + 2,
+           h() - tip_mh() * 2, N_Align(NTK_ALIGN_LEFT|NTK_ALIGN_WRAP), 0, N_Tooltip::draw_symbols_);
+    N_RGB_Image *img = surf.image();
+    N_Surface_Device::pop_current();
+    double s = 0.9 + 0.1 * grow, R = N_Icyus::shape(ICYUS_SHAPE_SM);
+    n_icyus_draw_opening(this, img, R, s, s, grow, 2);
+    delete img;
+    return;
+  }
   if (N_Icyus::active()) n_icyus_popup_box(this, N_Tooltip::color(), false);
   else draw_box(NTK_BORDER_BOX, 0, 0, w(), h(), N_Tooltip::color());
   n_color(N_Tooltip::textcolor());
-  n_font(N_Tooltip::font(), N_Tooltip::size());
-  int X = N_Tooltip::margin_width();
-  int Y = N_Tooltip::margin_height();
-  int W = w() - (N_Tooltip::margin_width()*2);
-  int H = h() - (N_Tooltip::margin_height()*2);
+  n_font(N_Tooltip::font(), tip_size());
+  int X = tip_mw();
+  int Y = tip_mh();
+  int W = w() - (tip_mw()*2);
+  int H = h() - (tip_mh()*2);
   n_draw(tip, X, Y, W, H, N_Align(NTK_ALIGN_LEFT|NTK_ALIGN_WRAP), 0, N_Tooltip::draw_symbols_);
 }
 

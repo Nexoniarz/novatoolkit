@@ -39,6 +39,19 @@ void n_icyus_rrect4_line(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c, int width);
 // the keyboard focus ring for a box of type \p bt (after keyboard use only)
 void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h);
+// the corner radius the icyus scheme gives a box of type \p bt (pressed: n_icyus_press_morph)
+double n_icyus_box_radius(N_Boxtype bt, int w, int h);
+// Icyus's ripple (.ic-wave): a circle of \p ink at \p alpha over \p under, inside a rounded box
+// (corners tl tr br bl), leaving the box's soft edge pixels as they are
+void n_icyus_ripple(int x, int y, int w, int h, double tl, double tr, double br, double bl,
+                    double cx, double cy, double radius, N_Color under, N_Color ink, double alpha);
+class N_RGB_Image;
+// A see-through popup window, opening: \p img is all of it, drawn opaque; it is shown with
+// round corners (\p radius), at \p alpha, scaled by sx, sy about its top left (\p from 0),
+// top right (1) or middle (2)
+void n_icyus_draw_opening(N_Window *win, N_RGB_Image *img, double radius, double sx, double sy,
+                          double alpha, int from);
+extern double n_icyus_shadow_alpha;     // n_icyus_shadow() fading in or out: 0..1
 // List and tree rows, as Icyus's listbox options (.ic-menu--listbox .ic-menu__item[aria-selected]):
 // chosen, secondary-container with on-secondary-container text and the drift corner at the
 // end of the top. A colour the app chose for the selection is kept.

@@ -60,6 +60,12 @@ public:
   static void set(N_Widget *w, int channel, double target);
   /** Forgets every value of a widget (done for you when a widget is deleted). */
   static void forget(N_Widget *w);
+  /** A widget that draws \p px pixels past its edges (a shadow): what is round it is drawn
+      again with it, while it animates. */
+  static void spill(N_Widget *w, int px);
+  static int spill(const N_Widget *w);
+  /** Asks for \p w to be drawn again, with what it spills over. */
+  static void damage(N_Widget *w);
   /** True while anything is moving. */
   static bool busy();
   /** True when motion is turned off (reduced motion). */

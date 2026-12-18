@@ -427,6 +427,15 @@ J1:
         n_pop_clip();
         if (out) { n_pop_clip(); n_push_clip(X, Y, W, H); }
       }
+      if (N_Icyus::active() && l == hover_ && active_r()) {
+        int sx = X - ICYUS_SELECT_OUT, sw = W + ICYUS_SELECT_OUT * (scrollbar.visible() ? 1 : 2);
+        N_Color base = item_selected(l) ? n_icyus_row_fill(selection_color()) : color();
+        N_Color c = N_Icyus::mix(base, N_Icyus::color(ICYUS_ON_SURFACE), ICYUS_STATE_HOVER);
+        n_pop_clip(); n_push_clip(sx, Y, sw, H);
+        if (item_selected(l)) n_icyus_row(sx, yy + Y, sw, hh, c);
+        else n_icyus_rrect_fill(sx, yy + Y, sw, hh, N_Icyus::shape(ICYUS_SHAPE_MD) < hh / 2.0 ? N_Icyus::shape(ICYUS_SHAPE_MD) : hh / 2.0, c);
+        n_pop_clip(); n_push_clip(X, Y, W, H);
+      }
       item_draw(l, X-hposition_, yy+Y, W+hposition_, hh);
       if (l == selection_ && Ntk::focus() == this && N_Icyus::active()) {
         // Icyus: no dotted box; after keyboard use, the signal ring inside the row
@@ -526,6 +535,7 @@ void N_Browser_::new_list() {
   offset_ = 0;
   max_width = 0;
   max_width_item = 0;
+  hover_ = 0;
   redraw_lines();
 }
 
@@ -555,6 +565,7 @@ void N_Browser_::deleting(void* item) {
   }
   if (item == selection_) selection_ = 0;
   if (item == max_width_item) {max_width_item = 0; max_width = 0;}
+  if (item == hover_) hover_ = 0;
 }
 
 /**
@@ -571,6 +582,7 @@ void N_Browser_::replacing(void* a, void* b) {
   if (a == selection_) selection_ = b;
   if (a == top_) top_ = b;
   if (a == max_width_item) {max_width_item = 0; max_width = 0;}
+  if (a == hover_) hover_ = b;
 }
 
 /**
@@ -737,6 +749,18 @@ int N_Browser_::handle(int event) {
   N_Widget_Tracker wp(this);
 
   // must do shortcuts first or the scrollbar will get them...
+  if (N_Icyus::active() && (event == NTK_ENTER || event == NTK_MOVE || event == NTK_LEAVE)) {
+    // Icyus: the row under the pointer gets the 8% on-surface layer (.ic-menu__item:hover)
+    int X, Y, W, H; bbox(X, Y, W, H);
+    void *l = 0;
+    if (event != NTK_LEAVE && active_r() && Ntk::event_inside(X, Y, W, H)) l = find_item(Ntk::event_y());
+    if (l != hover_) {
+      if (hover_) redraw_line(hover_);
+      hover_ = l;
+      if (l) redraw_line(l);
+    }
+    if (event != NTK_MOVE) return 1;   // (moves go on to the scrollbars)
+  }
   if (event == NTK_ENTER || event == NTK_LEAVE) return 1;
   if (event == NTK_KEYBOARD && type() >= NTK_HOLD_BROWSER) {
     void* l1 = selection_;
@@ -1008,6 +1032,7 @@ N_Browser_::N_Browser_(int X, int Y, int W, int H, const char* L)
   has_scrollbar_ = BOTH;
   max_width = 0;
   max_width_item = 0;
+  hover_ = 0;
   scrollbar_size_ = 0;
   redraw1 = redraw2 = 0;
   end();

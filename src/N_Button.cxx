@@ -25,6 +25,7 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Motion.H>
 #include "n_icyus.h"
+#include <math.h>
 
 
 N_Widget_Tracker *N_Button::key_release_tracker = 0;
@@ -109,6 +110,49 @@ void N_Button::draw() {
       n_color(divider_color);
       n_xyline(x()+ww, y()+h()-1, x()+w()-1-ww);
     }
+  } else if (press >= 0) {
+    // Icyus: the main (primary) button drifts under the pointer, its forward corner sharpening
+    // (default spring), and rises to elevation 1 (quick); pressed, all corners go to the
+    // press shape. Then the ripple, inside its shape.
+    n_icyus_press_morph = press;
+    double r = n_icyus_box_radius(bt, w(), h());
+    n_icyus_press_morph = -1;
+    bool primary = Ntk::get_color(color()) == Ntk::get_color(N_Icyus::color(ICYUS_PRIMARY));
+    bool over = active_r() && Ntk::belowmouse() == this;
+    double drift = primary ? N_Motion::value(this, 3, over ? 1 : 0, N_MOTION_DEFAULT) : 0;
+    double lift = primary ? N_Motion::value(this, 6, over ? 1 : 0, N_MOTION_FADE) : 0;
+    N_Motion::spill(this, primary ? 8 : 0);
+    double p = press < 0 ? 0 : press > 1 ? 1 : press;
+    double fwd = r + (N_Icyus::shape(ICYUS_SHAPE_DRIFT) - r) * drift * (1 - p);
+    if (fwd < 0) fwd = 0;
+    if (lift > 0.01) {
+      n_icyus_shadow_alpha = lift > 1 ? 1 : lift;
+      n_icyus_shadow(x(), y(), w(), h(), r, 1);
+      n_icyus_shadow_alpha = 1;
+    }
+    double tl = r, tr = r;
+    if (drift > 0.001) { if (n_rtl) tl = fwd; else tr = fwd; }
+    if (drift > 0.001)
+      n_icyus_rrect4_fill(x(), y(), w(), h(), tl, tr, r, r, Ntk::draw_box_active() ? col : n_inactive(col));
+    else {
+      n_icyus_press_morph = press;
+      draw_box(bt, col);
+      n_icyus_press_morph = -1;
+    }
+    if (wave_) {
+      double grow = N_Motion::timeline(this, 4, false, 0);
+      double out = wave_ == 2 ? N_Motion::timeline(this, 5, false, 0) : 0;
+      if (wave_ == 2 && out >= 1) wave_ = 0;
+      else {
+        double fx = wave_x_, fy = wave_y_;
+        double far = sqrt((fx > w() - fx ? fx * fx : (w() - fx) * (w() - fx)) +
+                          (fy > h() - fy ? fy * fy : (h() - fy) * (h() - fy)));
+        double scale = 0.1 + 0.9 * N_Motion::ease(ICYUS_EASING_ENTER, grow);
+        double a = ICYUS_STATE_PRESSED * (1 - N_Motion::ease(ICYUS_EASING_EFFECTS, out));
+        n_icyus_ripple(x(), y(), w(), h(), tl, tr, r, r, x() + fx, y() + fy, far * scale,
+                       col, labelcolor(), a);
+      }
+    }
   } else {
     n_icyus_press_morph = press;
     draw_box(bt, col);
@@ -126,11 +170,23 @@ void N_Button::draw() {
 
 int N_Button::handle(int event) {
   int newval;
+  if (N_Icyus::active() && ((box() && !compact_) || wants_wave_) && active_r()) {
+    // Icyus's ripple (motion.js, .ic-wave): pressing spreads a circle of the label colour out
+    // from the press (scale .1 to 1, slow spring time, easing-enter); letting go fades it out
+    // (short, easing-effects)
+    if (event == NTK_PUSH && Ntk::event_button() == NTK_LEFT_MOUSE) {
+      wave_ = 1; wave_x_ = (short)(Ntk::event_x() - x()); wave_y_ = (short)(Ntk::event_y() - y());
+      N_Motion::timeline(this, 4, true, ICYUS_SPRING_SLOW);
+    } else if (event == NTK_RELEASE && wave_ == 1) {
+      wave_ = 2;
+      N_Motion::timeline(this, 5, true, ICYUS_DURATION_SHORT);
+    }
+  }
   switch (event) {
     case NTK_ENTER: /* FALLTHROUGH */
     case NTK_LEAVE:
       //  if ((value_?selection_color():color())==NTK_GRAY) redraw();
-      if (Ntk::is_scheme("icyus") && active_r() && box()) redraw(); // hover layer
+      if (Ntk::is_scheme("icyus") && active_r() && box()) N_Motion::damage(this); // hover layer
       return 1;
     case NTK_PUSH:
       if (Ntk::visible_focus() && handle(NTK_FOCUS)) Ntk::focus(this);
@@ -301,7 +357,8 @@ shortcut_(0),
 value_(0),
 oldval(0),
 down_box_(NTK_NO_BOX),
-compact_(0)
+compact_(0),
+  wave_(0), wave_x_(0), wave_y_(0), wants_wave_(0)
 {
   box(NTK_UP_BOX);
   set_flag(SHORTCUT_LABEL);

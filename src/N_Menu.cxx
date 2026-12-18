@@ -690,34 +690,15 @@ void menuwindow::draw_opening(double grow, double through) {
     layer[k] = surf.image();
     N_Surface_Device::pop_current();
   }
-  uchar *buf = new uchar[W * H * 4];
-  const uchar *a = (const uchar *)layer[0]->array, *b = (const uchar *)layer[1]->array;
-  int da = layer[0]->d(), db = layer[1]->d();
-  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-    double cx = x + 0.5, cy = y + 0.5, dx = 0, dy = 0;   // inside the round corners?
-    if (cx < R) dx = R - cx; else if (cx > W - R) dx = cx - (W - R);
-    if (cy < R) dy = R - cy; else if (cy > H - R) dy = cy - (H - R);
-    double cover = (dx > 0 && dy > 0) ? R - sqrt(dx * dx + dy * dy) + 0.5 : 1;
-    cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
-    const uchar *p = a + (y * W + x) * da, *q = b + (y * W + x) * db;
-    uchar *o = buf + (y * W + x) * 4;
-    for (int c = 0; c < 3; c++) o[c] = (uchar)(p[c] + (q[c] - p[c]) * rows + 0.5);
-    o[3] = (uchar)(255 * fade * cover + 0.5);
-  }
+  // the rows fade in over the container
+  N_RGB_Image *top = layer[1];
+  uchar *mix = (uchar *)top->array;
+  const uchar *a = (const uchar *)layer[0]->array;
+  int da = layer[0]->d(), db = top->d();
+  for (int i = 0; i < W * H; i++)
+    for (int k = 0; k < 3; k++) mix[i * db + k] = (uchar)(a[i * da + k] + (mix[i * db + k] - a[i * da + k]) * rows + 0.5);
+  n_icyus_draw_opening(this, top, R, 0.85 + 0.15 * grow, 0.6 + 0.4 * grow, fade, n_rtl ? 1 : 0);
   delete layer[0]; delete layer[1];
-  double sx = 0.85 + 0.15 * grow, sy = 0.6 + 0.4 * grow;
-  if (sx > 1) sx = 1;                   // (the spring's overshoot would go past the window)
-  if (sy > 1) sy = 1;
-  int sw = (int)(W * sx + 0.5), sh = (int)(H * sy + 0.5);
-  N_RGB_Image whole(buf, W, H, 4);
-  N_RGB_Scaling was = N_Image::RGB_scaling();
-  N_Image::RGB_scaling(NTK_RGB_SCALING_BILINEAR);
-  N_Image *shown = whole.copy(sw < 1 ? 1 : sw, sh < 1 ? 1 : sh);
-  N_Image::RGB_scaling(was);
-  N_Window_Driver::driver(this)->clear_to_transparent();
-  shown->draw(n_rtl ? W - shown->w() : 0, 0);
-  delete shown;
-  delete[] buf;
 }
 
 void menuwindow::draw() {

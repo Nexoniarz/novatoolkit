@@ -164,9 +164,7 @@ static void tick(void *) {
     m.moving = step(m, dt);
     // without a box it can't draw over its last picture: its letters would get fatter
     // with every frame. All that is behind it is drawn again, too.
-    if (!m.w->box() && !m.w->as_window() && m.w->window())
-      m.w->window()->damage(NTK_DAMAGE_ALL, m.w->x(), m.w->y(), m.w->w(), m.w->h());
-    else m.w->redraw();
+    N_Motion::damage(m.w);
     any = any || m.moving;
   }
   if (any) Ntk::repeat_timeout(FRAME, tick);
@@ -222,7 +220,29 @@ void N_Motion::set(N_Widget *w, int channel, double target) {
   m->x = m->from = m->target = target; m->v = 0; m->moving = false;
 }
 
+static struct Spill { const N_Widget *w; int px; } spills[64];
+static int spill_count = 0;
+
+void N_Motion::spill(N_Widget *w, int px) {
+  for (int i = 0; i < spill_count; i++)
+    if (spills[i].w == w) { if (px > 0) spills[i].px = px; else spills[i] = spills[--spill_count]; return; }
+  if (px > 0 && spill_count < 64) spills[spill_count++] = { w, px };
+}
+
+int N_Motion::spill(const N_Widget *w) {
+  for (int i = 0; i < spill_count; i++) if (spills[i].w == w) return spills[i].px;
+  return 0;
+}
+
+void N_Motion::damage(N_Widget *w) {
+  int s = spill(w);
+  if ((s || !w->box()) && !w->as_window() && w->window())
+    w->window()->damage(NTK_DAMAGE_ALL, w->x() - s, w->y() - s, w->w() + 2 * s, w->h() + 2 * s);
+  else w->redraw();
+}
+
 void N_Motion::forget(N_Widget *w) {
+  spill(w, 0);
   for (int i = 0; i < count; )
     if (table[i].w == w) table[i] = table[--count];
     else i++;

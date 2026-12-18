@@ -83,6 +83,12 @@ class NTK_EXPORT N_Button : public N_Widget {
 
 protected:
 
+  // Icyus's ripple: 0 none, 1 held, 2 fading out; where it was pressed; and whether a button
+  // without a box (one that draws itself) wants it too
+  uchar wave_;
+  short wave_x_, wave_y_;
+  uchar wants_wave_;
+
   /** The value it had before the mouse button went down: a toggle shows this one while it's
       held, and takes the new one when you let go (as a check box does). */
   char old_value() const {return oldval;}
