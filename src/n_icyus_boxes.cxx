@@ -334,14 +334,17 @@ int n_icyus_switch_width(int h) { return (h * 52 + 16) / 32; }
 // from_end: the accent runs from the right (or bottom) end to the handle.
 // fill: a meter: no handle, the accent part simply fills the track.
 void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
-                         int from_end, int fill) {
+                         int from_end, int fill, double press) {
   N_Color on   = N_Icyus::color(ICYUS_PRIMARY);
   N_Color off  = N_Icyus::color(ICYUS_SECONDARY_CONTAINER);
   if (!active) { on = n_inactive(on); off = n_inactive(off); }
   int len = horizontal ? w : h, thick = horizontal ? h : w;
   double t = thick * 16.0 / 44; if (t < 6) t = 6; if (t > 16) t = 16;
-  double hw = fill ? 0 : (thick >= 24 ? 4 : 3);      // handle width
-  double gap = fill ? 0 : hw / 2 + 4;
+  // handle: a 4px line, 2px while you hold it (on the fast spring); the gap round it stays as
+  // it was, so it opens up as the handle thins (Icyus: .ic-slider:active thumb)
+  double hw0 = fill ? 0 : (thick >= 24 ? 4 : 3);
+  double hw = hw0 * (1 - 0.5 * press);
+  double gap = fill ? 0 : hw0 / 2 + 4;
   double r = t / 2;
   double pad = fill ? 0 : r;                          // keep the round ends inside
   double p = pad + pos * (len - 2 * pad);             // middle of the handle

@@ -19,6 +19,9 @@
 
 #include <math.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 struct Motion {
   N_Widget *w;
@@ -34,6 +37,29 @@ static Motion *table = 0;
 static int count = 0, capacity = 0;
 static bool ticking = false;
 static const double FRAME = 1.0 / 60;
+static N_Timestamp last_tick;   // the time the last frame was stepped to
+
+// Windows wakes timers every 15.6 ms unless asked for better: a 16 ms frame would come every
+// 31 ms. While anything moves, ask for 1 ms (winmm, loaded when first needed).
+static void fine_timers(bool on) {
+#ifdef _WIN32
+  typedef UINT (WINAPI *Period)(UINT);
+  static Period begin = 0, end = 0;
+  static bool loaded = false, fine = false;
+  if (!loaded) {
+    loaded = true;
+    if (HMODULE mm = LoadLibraryA("winmm.dll")) {
+      begin = (Period)GetProcAddress(mm, "timeBeginPeriod");
+      end = (Period)GetProcAddress(mm, "timeEndPeriod");
+    }
+  }
+  if (on == fine || !begin || !end) return;
+  fine = on;
+  if (on) begin(1); else end(1);
+#else
+  (void)on;
+#endif
+}
 
 static Motion *find(N_Widget *w, int channel) {
   for (int i = 0; i < count; i++)
@@ -84,6 +110,11 @@ static bool step(Motion &m, double dt) {
   }
   double k, z;
   spring_params(m.kind, k, z);
+  // Icyus plays a spring as a CSS linear() curve that ends at the spring's duration token:
+  // here too it lands on the target then, however much of the tail is left.
+  m.t += dt;
+  double end = (m.kind == N_MOTION_FAST ? ICYUS_SPRING_FAST : m.kind == N_MOTION_SLOW ? ICYUS_SPRING_SLOW : ICYUS_SPRING_DEFAULT) / 1000.0;
+  if (m.t >= end) { m.x = m.target; m.v = 0; return false; }
   double c = 2 * z * sqrt(k);              // damping from the ratio (mass 1)
   const int SUB = 8;                        // small steps keep stiff springs stable
   for (int i = 0; i < SUB; i++) {
@@ -113,7 +144,13 @@ static double time_scale() {
 
 static void tick(void *) {
   bool any = false;
-  double dt = FRAME / time_scale();
+  // Step by the time that really went by (a late frame catches up instead of slowing the
+  // motion down), but never more than a tenth of a second at once (after a stall).
+  double real = Ntk::seconds_since(last_tick);
+  last_tick = Ntk::now();
+  if (real > 0.1) real = 0.1;
+  if (real <= 0) real = FRAME;
+  double dt = real / time_scale();
   for (int i = 0; i < count; i++) {
     Motion &m = table[i];
     if (!m.moving) continue;
@@ -126,12 +163,14 @@ static void tick(void *) {
     any = any || m.moving;
   }
   if (any) Ntk::repeat_timeout(FRAME, tick);
-  else ticking = false;
+  else { ticking = false; fine_timers(false); }
 }
 
 static void start_ticking() {
   if (ticking) return;
   ticking = true;
+  fine_timers(true);
+  last_tick = Ntk::now();
   Ntk::add_timeout(FRAME, tick);
 }
 

@@ -27,6 +27,7 @@
 #include <NTK/N_Group.H>
 #include <NTK/N_Scrollbar.H>
 #include "n_icyus.h"
+#include <NTK/N_Motion.H>
 
 
 void N_Slider::_Fl_Slider() {
@@ -163,7 +164,9 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     N_Color bg = n_icyus_parent_bg(this);
     n_rectf(x(), y(), w(), h(), bg);
     int fill = (type() == NTK_HOR_FILL_SLIDER || type() == NTK_VERT_FILL_SLIDER);
-    n_icyus_draw_slider(X, Y, W, H, flip ? 1 - val : val, horizontal(), active_r(), (minimum() > maximum()) != flip, fill);
+    // held: the handle thins (a spring, so it eases back when you let go)
+    double press = N_Motion::value(this, 2, Ntk::pushed() == this && active_r() ? 1 : 0, N_MOTION_FAST);
+    n_icyus_draw_slider(X, Y, W, H, flip ? 1 - val : val, horizontal(), active_r(), (minimum() > maximum()) != flip, fill, press);
     draw_label(X, Y, W, H);
     if (Ntk::focus() == this) draw_focus();
     return;
@@ -245,6 +248,7 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
   case NTK_PUSH: {
     N_Widget_Tracker wp(this);
     if (!Ntk::event_inside(X, Y, W, H)) return 0;
+    if (Ntk::is_scheme("icyus")) redraw();   // (the handle thins while held)
     handle_push();
     if (wp.deleted()) return 1; }
     // fall through ...
@@ -314,6 +318,7 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
     handle_drag(clamp(v));
     } return 1;
   case NTK_RELEASE:
+    if (Ntk::is_scheme("icyus")) redraw();   // (and widens again)
     handle_release();
     return 1;
   case NTK_KEYBOARD:

@@ -50,7 +50,7 @@ void n_icyus_draw_switch(int x, int y, int h, double on, int active, double pres
 extern double n_icyus_press_morph;     // 0..1 while a button draws pressed, else -1
 int  n_icyus_switch_width(int h);
 void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
-                         int from_end = 0, int fill = 0);
+                         int from_end = 0, int fill = 0, double press = 0);
 
 // Fills a menu, popover or tooltip window: round corners if it can have them.
 void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim = true);
