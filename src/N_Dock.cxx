@@ -14,7 +14,9 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
+#include <NTK/N_Menu_Window.H>
 #include "n_icyus.h"
+#include "N_Window_Driver.H"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +26,49 @@
 static bool icy() { return N_Icyus::active(); }
 static N_Color role(Icyus_Role r, N_Color plain) { return icy() ? N_Icyus::color(r) : plain; }
 static bool lengthwise_down(int side) { return side == NTK_DOCK_LEFT || side == NTK_DOCK_RIGHT; }
+
+// ------------------------------------------------------------------ where a panel would go
+// primary at 16% with a 2px primary line, medium corners
+static void draw_target(int X, int Y, int W, int H) {
+  N_Color c = role(ICYUS_PRIMARY, NTK_SELECTION_COLOR);
+  unsigned rgb = Ntk::get_color(c);
+  double R = icy() ? N_Icyus::shape(ICYUS_SHAPE_MD) : 0;
+  if (R > W / 2.0) R = W / 2.0;
+  if (R > H / 2.0) R = H / 2.0;
+  unsigned char *buf = new unsigned char[(size_t)W * H * 4];
+  for (int yy = 0; yy < H; yy++) for (int xx = 0; xx < W; xx++) {
+    double cx = xx + 0.5, cy = yy + 0.5, dx = 0, dy = 0;
+    if (cx < R) dx = R - cx; else if (cx > W - R) dx = cx - (W - R);
+    if (cy < R) dy = R - cy; else if (cy > H - R) dy = cy - (H - R);
+    double cover = (dx > 0 && dy > 0) ? R - sqrt(dx * dx + dy * dy) + 0.5 : 1;
+    cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
+    unsigned char *o = buf + ((size_t)yy * W + xx) * 4;
+    o[0] = (unsigned char)(rgb >> 24); o[1] = (unsigned char)(rgb >> 16); o[2] = (unsigned char)(rgb >> 8);
+    o[3] = (unsigned char)(255 * 0.16 * cover + 0.5);
+  }
+  N_RGB_Image(buf, W, H, 4).draw(X, Y);
+  delete[] buf;
+  if (icy()) n_icyus_rrect_line(X, Y, W, H, R, c, 2);
+  else { n_color(c); n_rect(X, Y, W, H); }
+}
+
+// Shown in a see-through window above everything, so it shows over native child windows too (a
+// 3D view in the dock); where windows can't be see-through the dock draws it itself.
+class N_Dock_Overlay : public N_Menu_Window {
+public:
+  N_Dock_Overlay() : N_Menu_Window(0, 0, 1, 1, 0) {
+    set_menu_window();
+    N_Window_Driver::driver(this)->set_popup_window();
+    end();
+    clear_border();
+    background_opacity(0.99);
+  }
+  void draw() NTK_OVERRIDE {
+    N_Window_Driver::driver(this)->clear_to_transparent();
+    draw_target(0, 0, w(), h());
+  }
+  int handle(int) NTK_OVERRIDE { return 0; }
+};
 
 // ------------------------------------------------------------------ a floating panel's window
 // No title bar of the desktop's: the panel's own title moves it (so the dock can show where it
@@ -272,13 +317,14 @@ int N_Dock_Panel::handle(int event) {
 N_Dock::N_Dock(int X, int Y, int W, int H, const char *L)
   : N_Group(X, Y, W, H, L), center_(0), gap_kind_(0), gap_side_(0), gap_index_(0), gap_from_(0),
     gap_w0_(0), gap_w1_(0), show_target_(false), tx_(0), ty_(0), tw_(0), th_(0),
-    target_side_(NTK_DOCK_RIGHT), target_index_(-1), cursor_(false) {
+    target_side_(NTK_DOCK_RIGHT), target_index_(-1), cursor_(false), overlay_(0) {
   size_[NTK_DOCK_LEFT] = size_[NTK_DOCK_RIGHT] = 260;
   size_[NTK_DOCK_TOP] = size_[NTK_DOCK_BOTTOM] = 200;
   box(NTK_FLAT_BOX);
 }
 
 N_Dock::~N_Dock() {
+  delete overlay_;
   std::vector<N_Dock_Panel *> v = panels_;
   for (N_Dock_Panel *p : v) {
     p->dock_ = 0;
@@ -530,11 +576,34 @@ void N_Dock::drag_over(N_Dock_Panel *p, int rx, int ry) {
   bool was = show_target_;
   int ox = tx_, oy = ty_, ow = tw_, oh = th_;
   show_target_ = find_target(p, rx, ry);
-  if (show_target_ != was || (show_target_ && (ox != tx_ || oy != ty_ || ow != tw_ || oh != th_))) redraw();
+  if (show_target_ == was && (!show_target_ || (ox == tx_ && oy == ty_ && ow == tw_ && oh == th_))) return;
+  show_overlay(show_target_ && tw_ > 2 && th_ > 2);
+  redraw();
 }
+
+void N_Dock::show_overlay(bool on) {
+  N_Window *win = window();
+  if (!on || !win) {
+    if (overlay_ && overlay_->shown()) overlay_->hide();
+    return;
+  }
+  if (!overlay_) {
+    N_Group *cur = N_Group::current();
+    N_Group::current(0);
+    overlay_ = new N_Dock_Overlay;
+    N_Group::current(cur);
+  }
+  overlay_->resize(win->x_root() + tx_, win->y_root() + ty_, tw_, th_);
+  if (!overlay_->shown()) overlay_->show();
+  if (!overlay_->translucent()) overlay_->hide();   // (no see-through here: the dock draws it)
+  else overlay_->redraw();
+}
+
+bool N_Dock::overlaid() const { return overlay_ && overlay_->shown() && overlay_->translucent(); }
 
 bool N_Dock::drop(N_Dock_Panel *p, int rx, int ry) {
   bool ok = find_target(p, rx, ry);
+  show_overlay(false);
   if (show_target_) { show_target_ = false; redraw(); }
   if (!ok) return false;
   dock(p, target_side_, target_index_);
@@ -646,29 +715,7 @@ void N_Dock::draw() {
     n_rectf(x(), y(), w(), h(), role(ICYUS_SURFACE, color()));
   }
   draw_children();
-  if (show_target_ && tw_ > 2 && th_ > 2) {
-    // where the panel would go: primary at 16% with a 2px primary line, medium corners
-    N_Color c = role(ICYUS_PRIMARY, NTK_SELECTION_COLOR);
-    unsigned rgb = Ntk::get_color(c);
-    double R = icy() ? N_Icyus::shape(ICYUS_SHAPE_MD) : 0;
-    if (R > tw_ / 2.0) R = tw_ / 2.0;
-    if (R > th_ / 2.0) R = th_ / 2.0;
-    unsigned char *buf = new unsigned char[(size_t)tw_ * th_ * 4];
-    for (int yy = 0; yy < th_; yy++) for (int xx = 0; xx < tw_; xx++) {
-      double cx = xx + 0.5, cy = yy + 0.5, dx = 0, dy = 0;
-      if (cx < R) dx = R - cx; else if (cx > tw_ - R) dx = cx - (tw_ - R);
-      if (cy < R) dy = R - cy; else if (cy > th_ - R) dy = cy - (th_ - R);
-      double cover = (dx > 0 && dy > 0) ? R - sqrt(dx * dx + dy * dy) + 0.5 : 1;
-      cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
-      unsigned char *o = buf + ((size_t)yy * tw_ + xx) * 4;
-      o[0] = (unsigned char)(rgb >> 24); o[1] = (unsigned char)(rgb >> 16); o[2] = (unsigned char)(rgb >> 8);
-      o[3] = (unsigned char)(255 * 0.16 * cover + 0.5);
-    }
-    N_RGB_Image(buf, tw_, th_, 4).draw(tx_, ty_);
-    delete[] buf;
-    if (icy()) n_icyus_rrect_line(tx_, ty_, tw_, th_, R, c, 2);
-    else { n_color(c); n_rect(tx_, ty_, tw_, th_); }
-  }
+  if (show_target_ && tw_ > 2 && th_ > 2 && !overlaid()) draw_target(tx_, ty_, tw_, th_);
 }
 
 // ---- the arrangement as text
@@ -676,7 +723,7 @@ void N_Dock::draw() {
 static std::string escape(const char *s) {
   std::string out;
   for (; s && *s; s++) {
-    if (*s == '%' || *s == ',' || *s == ';' || *s == '=') { char b[4]; snprintf(b, sizeof b, "%%%02X", (unsigned char)*s); out += b; }
+    if (*s == '%' || *s == ',' || *s == ';' || *s == '=' || *s == '"' || (unsigned char)*s < ' ') { char b[4]; snprintf(b, sizeof b, "%%%02X", (unsigned char)*s); out += b; }
     else out += *s;
   }
   return out;

@@ -79,6 +79,9 @@ public:
   N_Widget *content() const { return content_; }
   /** The height of a panel's title bar. */
   static int title_height();
+  /** Its share of its side's length, against the others there (at the start, 1 each). */
+  void share(double s) { weight_ = s > 0.01 ? s : 0.01; }
+  double share() const { return weight_; }
   N_Dock_Side side() const { return side_; }
   bool floating() const { return side_ == NTK_DOCK_FLOAT; }
   bool closed() const { return closed_; }
@@ -100,6 +103,9 @@ class NTK_EXPORT N_Dock : public N_Group {
   N_Dock_Side target_side_;
   int target_index_;
   bool cursor_;                          // a gap's cursor is showing
+  class N_Dock_Overlay *overlay_;        // where a panel would go, above everything
+  void show_overlay(bool on);
+  bool overlaid() const;
   struct Part { int x, y, w, h; };
   void parts(Part out[5]) const;         // the four sides, then the middle
   int gap() const;
