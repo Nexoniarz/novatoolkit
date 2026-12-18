@@ -409,6 +409,8 @@ int N_Browser::item_height(void *item) const {
   if (l->icon && (l->icon->h()+2)>hmax) {
     hmax = l->icon->h() + 2;    // leave 2px above/below
   }
+  // Icyus: rows are listbox options, 44px (compact: 26), text in the middle
+  if (N_Icyus::active() && hmax < N_Icyus::size(44) - linespacing()) hmax = N_Icyus::size(44) - linespacing();
   return hmax; // previous version returned hmax+2!
 }
 

@@ -2283,10 +2283,12 @@ void N_WinAPI_Window_Driver::makeWindow() {
                  (unsigned)sizeof(class_namew) / sizeof(wchar_t)); // max. size
 
   // Popups get the system's shadow: a setting of the class, so they have their own.
+  // See-through popups (Icyus menus) draw their own, round one: no square shadow for them.
   bool popup = !w->parent() && (w->menu_window() || w->tooltip_window());
+  bool glass = popup && w->background_opacity() < 1;
   char popup_name[100];
   if (popup) {
-    snprintf(popup_name, sizeof(popup_name), "%.80s-popup", class_name);
+    snprintf(popup_name, sizeof(popup_name), glass ? "%.80s-glass" : "%.80s-popup", class_name);
     class_name = popup_name;
     n_utf8toUtf16(class_name, (unsigned)strlen(class_name), (unsigned short *)class_namew,
                   (unsigned)sizeof(class_namew) / sizeof(wchar_t));
@@ -2301,7 +2303,7 @@ void N_WinAPI_Window_Driver::makeWindow() {
     // of memory... so who cares? If 800 bytes per window is what it
     // takes to speed things up, I'm game.
     wcw.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC | CS_DBLCLKS;
-    if (popup) wcw.style |= CS_DROPSHADOW;
+    if (popup && !glass) wcw.style |= CS_DROPSHADOW;
     wcw.lpfnWndProc = (WNDPROC)WndProc;
     wcw.cbClsExtra = wcw.cbWndExtra = 0;
     wcw.hInstance = n_display;

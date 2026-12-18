@@ -28,6 +28,7 @@ class NTK_EXPORT N_Nav : public N_Widget {
   char **items_;
   int count_, cap_;
   int value_, hover_, pressed_;
+  int wave_item_, wave_x_, wave_y_, wave_;   // the ripple: on which item, from where; 0 none, 1 held, 2 fading
 protected:
   void draw() NTK_OVERRIDE;
 public:

@@ -14,6 +14,7 @@
 #include <NTK/Ntk.H>
 #include "n_icyus.h"
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
 // Icyus: rows 48 tall with 4 between, inside 16/12 padding
@@ -23,7 +24,8 @@
 #define PADY (N_Icyus::space(ICYUS_SPACE_4))
 
 N_Nav::N_Nav(int X, int Y, int W, int H, const char *L)
-: N_Widget(X, Y, W, H, L), items_(0), count_(0), cap_(0), value_(-1), hover_(-1), pressed_(-1) {
+: N_Widget(X, Y, W, H, L), items_(0), count_(0), cap_(0), value_(-1), hover_(-1), pressed_(-1),
+    wave_item_(-1), wave_x_(0), wave_y_(0), wave_(0) {
   box(NTK_FLAT_BOX);
   color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_LOW));
   labelcolor(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
@@ -45,6 +47,7 @@ int N_Nav::add(const char *t) {
 void N_Nav::clear() {
   for (int i = 0; i < count_; i++) free(items_[i]);
   count_ = 0; value_ = hover_ = pressed_ = -1;
+  wave_ = 0; wave_item_ = -1;
   redraw();
 }
 
@@ -110,11 +113,24 @@ void N_Nav::draw() {
       n_icyus_rrect4_fill(X, Y, W, H, tl, tr, base, base, N_Icyus::mix(color(), ind_c, (float)op));
       n_pop_matrix();
     }
+    N_Color under = cur ? ind_c : color();
     if (layer > 0.001) {
-      N_Color under = cur ? ind_c : color();
-      n_icyus_rrect4_fill(X, Y, W, H, tl, tr, base, base, N_Icyus::mix(under, N_Icyus::color(ICYUS_ON_SURFACE), (float)layer));
+      under = N_Icyus::mix(under, N_Icyus::color(ICYUS_ON_SURFACE), (float)layer);
+      n_icyus_rrect4_fill(X, Y, W, H, tl, tr, base, base, under);
     }
     N_Color tc = N_Icyus::mix(labelcolor(), N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER), (float)(ink < 0 ? 0 : ink > 1 ? 1 : ink));
+    if (wave_ && i == wave_item_) {     // the ripple (motion.js): from the press, in the text colour
+      double grow = N_Motion::timeline(self, 9000, false, 0);
+      double out = wave_ == 2 ? N_Motion::timeline(self, 9001, false, 0) : 0;
+      if (wave_ == 2 && out >= 1) self->wave_ = 0;
+      else {
+        double fx = wave_x_, fy = wave_y_;
+        double far = sqrt((fx > W - fx ? fx * fx : (W - fx) * (W - fx)) + (fy > H - fy ? fy * fy : (H - fy) * (H - fy)));
+        double s = 0.1 + 0.9 * N_Motion::ease(ICYUS_EASING_ENTER, grow);
+        double a = ICYUS_STATE_PRESSED * (1 - N_Motion::ease(ICYUS_EASING_EFFECTS, out));
+        n_icyus_ripple(X, Y, W, H, tl, tr, base, base, X + fx, Y + fy, far * s, under, tc, a);
+      }
+    }
     n_color(active_r() ? tc : n_inactive(tc));
     n_font(cur ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
     n_draw(items_[i], X + N_Icyus::space(ICYUS_SPACE_4), Y, W - 2 * N_Icyus::space(ICYUS_SPACE_4), H, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
@@ -137,6 +153,11 @@ int N_Nav::handle(int event) {
       return 1;
     case NTK_PUSH: {                    // pressed: it answers, but isn't chosen yet
       pressed_ = item_at(Ntk::event_x(), Ntk::event_y());
+      if (pressed_ >= 0 && active_r()) {
+        int X, Y, W, H; item_box(pressed_, X, Y, W, H);
+        wave_ = 1; wave_item_ = pressed_; wave_x_ = Ntk::event_x() - X; wave_y_ = Ntk::event_y() - Y;
+        N_Motion::timeline(this, 9000, true, ICYUS_SPRING_SLOW);
+      }
       if (Ntk::visible_focus()) take_focus();
       redraw();
       return 1;
@@ -152,6 +173,7 @@ int N_Nav::handle(int event) {
       int i = item_at(Ntk::event_x(), Ntk::event_y());
       int p = pressed_;
       pressed_ = -1;
+      if (wave_ == 1) { wave_ = 2; N_Motion::timeline(this, 9001, true, ICYUS_DURATION_SHORT); }
       redraw();
       if (p >= 0 && i == p && i != value_) { value(i); do_callback(); }
       return 1;

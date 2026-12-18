@@ -829,6 +829,9 @@ int N_Tree_Item::calc_item_height(const N_Tree_Prefs &prefs) const {
     H = prefs.openicon_h();
   if ( usericon() && H<usericon()->h() )
     H = usericon()->h();
+  // Icyus: rows as listbox options, 44px (compact: 26)
+  if ( N_Icyus::active() && H < N_Icyus::size(44) - prefs.linespacing() )
+    H = N_Icyus::size(44) - prefs.linespacing();
   return(H);
 }
 

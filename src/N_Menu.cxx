@@ -134,6 +134,39 @@ public:
   virtual menuwindow* as_menuwindow() { return NULL; }
 };
 
+// (Icyus) a menu's shadow, elevation 2: a see-through window just behind the menu, a little
+// larger, that draws only the shadow round it. It takes no part in events: the menu's loop
+// holds the grab and goes by screen positions.
+class menushadow : public N_Menu_Window {
+public:
+  enum { PAD = 28 };    // as far as elevation 2 reaches (blur 20, 8 down, spread -2)
+  int cw, ch;           // the menu's size
+  double R, sx, sy, alpha;
+  bool from_right;
+  menushadow() : N_Menu_Window(0, 0, 1, 1, 0), cw(1), ch(1), R(0), sx(1), sy(1), alpha(1), from_right(false) {
+    set_menu_window();
+    N_Window_Driver::driver(this)->set_popup_window();
+    end();
+    clear_border();
+    background_opacity(0.99);
+  }
+  void place(int X, int Y, int W, int H) { cw = W; ch = H; resize(X - PAD, Y - PAD, W + 2 * PAD, H + 2 * PAD); }
+  void look(double r, double scale_x, double scale_y, double a, bool right) {
+    if (r == R && scale_x == sx && scale_y == sy && a == alpha && right == from_right) return;
+    R = r; sx = scale_x; sy = scale_y; alpha = a; from_right = right;
+    redraw();
+  }
+  void draw() NTK_OVERRIDE {
+    N_Window_Driver::driver(this)->clear_to_transparent();
+    int sw = (int)(cw * (sx > 1 ? 1 : sx) + 0.5), sh = (int)(ch * (sy > 1 ? 1 : sy) + 0.5);
+    if (sw < 1 || sh < 1 || alpha <= 0) return;
+    n_icyus_shadow_alpha = alpha > 1 ? 1 : alpha;
+    n_icyus_shadow(PAD + (from_right ? cw - sw : 0), PAD, sw, sh, R, 2);
+    n_icyus_shadow_alpha = 1;
+  }
+  int handle(int) NTK_OVERRIDE { return 0; }
+};
+
 // tiny window for title of menu:
 class menutitle : public window_with_items {
   void draw() NTK_OVERRIDE;
@@ -150,6 +183,16 @@ class menuwindow : public window_with_items {
   void drawentry(const N_Menu_Item*, int i, int erase);
   void draw_opening(double grow, double rows);
   int rows_dy;          // (Icyus, while opening: rows come down into place)
+  int wave_n, wave_x, wave_y, wave;   // (Icyus) the ripple: its row, from where; 0 none, 1 held, 2 fading
+  menushadow *shadow_;                // (Icyus) its shadow, where windows can be see-through
+  bool shadowed() const { return shadow_ && shadow_->shown() && shadow_->translucent(); }
+public:
+  void show() NTK_OVERRIDE;
+  void hide() NTK_OVERRIDE;
+  int row_top(int n) const;           // (Icyus) where row n starts: separators have room of their own
+  void start_wave(int n, int mx, int my);
+  void end_wave();
+private:
   int handle_part1(int);
   int handle_part2(int e, int ret);
   static N_Window *parent_;
@@ -294,6 +337,8 @@ int N_Menu_Item::measure(int* hp, const N_Menu_* m) const {
 static int icyus_edge() { return N_Icyus::space(ICYUS_SPACE_1); }
 static int icyus_row()  { return N_Icyus::size(44); }
 static int menu_pad() { return N_Icyus::active() ? icyus_edge() + N_Icyus::space(ICYUS_SPACE_3) - 3 : 0; }
+static int icyus_sep() { return 2 * N_Icyus::space(ICYUS_SPACE_1) + 1; }   // .ic-menu__separator: 4px, 1px, 4px
+
 static double icyus_menu_radius(int w, int h) {
   double r = N_Icyus::shape(ICYUS_SHAPE_LG), s = (w < h ? w : h) / 2.0;
   return r > s ? s : r;
@@ -412,6 +457,8 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
   }
   color(button && !Ntk::scheme() ? button->color() : NTK_GRAY);
   rows_dy = 0;
+  wave_n = -1; wave_x = wave_y = wave = 0;
+  shadow_ = 0;
   if (N_Icyus::active()) {          // Icyus menus: a surface-container with large corners
     box(NTK_FLAT_BOX);
     color(N_Icyus::color(ICYUS_SURFACE_CONTAINER));
@@ -435,6 +482,10 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
     return;
   }
   if (N_Icyus::active()) {
+    N_Group *g = N_Group::current();
+    N_Group::current(0);
+    shadow_ = new menushadow;
+    N_Group::current(g);
     // it opens with a spring out of its top corner (scale .85 .6, opacity 0), and its rows
     // follow 40ms later (opacity 0, 4px up; easing-enter): ic-menu-open, ic-menu-row
     N_Motion::set(this, 0, 0);
@@ -494,10 +545,10 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
   //if (X > scr_x+scr_w-W) X = right_edge-W;
   if (X > scr_x+scr_w-W) X = scr_x+scr_w-W;
   x(X); w(W);
-  if (N_Icyus::active()) h(numitems * itemheight + 2 * icyus_edge());
+  if (N_Icyus::active()) h(row_top(numitems) + icyus_edge());
   else h((numitems ? itemheight*numitems-4 : 0)+2*BW+3);
   if (selected >= 0) {
-    Y = Y+(Hp-itemheight)/2-selected*itemheight-(N_Icyus::active() ? icyus_edge() : BW);
+    Y = Y+(Hp-itemheight)/2-(N_Icyus::active() ? row_top(selected) : selected*itemheight+BW);
   } else {
     Y = Y+Hp;
     // if the menu hits the bottom of the screen, we try to draw
@@ -544,9 +595,26 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
 menuwindow::~menuwindow() {
   hide();
   delete title;
+  delete shadow_;
+}
+
+void menuwindow::show() {
+  if (shadow_) {
+    shadow_->place(x(), y(), w(), h());
+    shadow_->look(icyus_menu_radius(w(), h()), 0.85, 0.6, 0, n_rtl);   // (it opens with the menu)
+    shadow_->show();
+  }
+  window_with_items::show();
+  if (shadow_ && !shadow_->translucent()) shadow_->hide();             // (no see-through: a rim instead)
+}
+
+void menuwindow::hide() {
+  if (shadow_) shadow_->hide();
+  window_with_items::hide();
 }
 
 void menuwindow::position(int X, int Y) {
+  if (shadow_) shadow_->position(X - menushadow::PAD, Y - menushadow::PAD);
   if (title) {title->position(X, title->y()+Y-y());}
   N_Menu_Window::position(X, Y);
   // x(X); y(Y); // don't wait for response from X
@@ -555,7 +623,7 @@ void menuwindow::position(int X, int Y) {
 // scroll so item i is visible on screen
 void menuwindow::autoscroll(int n) {
   int scr_y, scr_h;
-  int Y = y()+Ntk::box_dx(box())+2+n*itemheight;
+  int Y = N_Icyus::active() ? y() + row_top(n) : y()+Ntk::box_dx(box())+2+n*itemheight;
 
   int xx, ww;
   N_Window_Driver::driver(this)->menu_window_area(xx, scr_y, ww, scr_h, this->screen_num());
@@ -568,6 +636,7 @@ void menuwindow::autoscroll(int n) {
     if (Y < 0) return;
     Y = -Y-10;
   }
+  if (shadow_) shadow_->position(x() - menushadow::PAD, y() + Y - menushadow::PAD);
   N_Window_Driver::driver(this)->reposition_menu_window(x(), y()+Y);
   // y(y()+Y); // don't wait for response from X
 }
@@ -584,7 +653,7 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
   int yy = BW+1+n*itemheight+Ntk::menu_linespacing()/2-2;
   int hh = itemheight - Ntk::menu_linespacing();
   bool icyus = N_Icyus::active();
-  int E = icyus_edge(), top = E + n * itemheight + rows_dy;
+  int E = icyus_edge(), top = (icyus ? row_top(n) : 0) + rows_dy;
   if (icyus) {
     // a row fills its 44px; under the pointer, an 8% layer of on-surface (.ic-menu__item:hover)
     yy = top + Ntk::menu_linespacing() / 2;
@@ -598,6 +667,22 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
       if (r > itemheight / 2.0) r = itemheight / 2.0;
       n_icyus_rrect_fill(E, top, W - 2 * E, itemheight, r,
                          N_Icyus::mix(color(), N_Icyus::color(ICYUS_ON_SURFACE), ICYUS_STATE_HOVER));
+    }
+    if (wave && n == wave_n) {        // the ripple (motion.js .ic-wave), in the text colour
+      double grow = N_Motion::timeline(this, 2, false, 0);
+      double out = wave == 2 ? N_Motion::timeline(this, 3, false, 0) : 0;
+      if (wave == 2 && out >= 1) wave = 0;
+      else {
+        double r = N_Icyus::shape(ICYUS_SHAPE_MD) < itemheight / 2.0 ? N_Icyus::shape(ICYUS_SHAPE_MD) : itemheight / 2.0;
+        int RW = W - 2 * E;
+        double fx = wave_x, fy = wave_y;
+        double far = sqrt((fx > RW - fx ? fx * fx : (RW - fx) * (RW - fx)) + (fy > itemheight - fy ? fy * fy : (itemheight - fy) * (itemheight - fy)));
+        double s = 0.1 + 0.9 * N_Motion::ease(ICYUS_EASING_ENTER, grow);
+        double a = ICYUS_STATE_PRESSED * (1 - N_Motion::ease(ICYUS_EASING_EFFECTS, out));
+        N_Color under = n == selected ? N_Icyus::mix(color(), N_Icyus::color(ICYUS_ON_SURFACE), ICYUS_STATE_HOVER) : color();
+        n_icyus_ripple(E, top, RW, itemheight, r, r, r, r, E + fx, top + fy, far * s, under,
+                       N_Icyus::color(ICYUS_ON_SURFACE), a);
+      }
     }
     eraseit = 0;
   }
@@ -652,7 +737,7 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
   if ((m->flags & NTK_MENU_DIVIDER) && N_Icyus::active()) {
     n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
     int in = E + N_Icyus::space(ICYUS_SPACE_3);   // .ic-menu__separator: 1px, 12px in
-    n_xyline(in, top + itemheight - 1, W - in - 1);
+    n_xyline(in, top + itemheight + icyus_sep() / 2, W - in - 1);
   } else if (m->flags & NTK_MENU_DIVIDER) {
     n_color(NTK_DARK3);
     n_xyline(BW-1, yy+hh+(Ntk::menu_linespacing()-2)/2, W-2*BW+2);
@@ -678,7 +763,7 @@ void menuwindow::draw_opening(double grow, double through) {
     N_Image_Surface surf(W, H);
     N_Surface_Device::push_current(&surf);
     n_rectf(0, 0, W, H, color());
-    n_icyus_rrect_line(0, 0, W, H, R, N_Icyus::color(ICYUS_OUTLINE_VARIANT), 1);
+    if (!shadowed()) n_icyus_rrect_line(0, 0, W, H, R, N_Icyus::color(ICYUS_OUTLINE_VARIANT), 1);
     if (k && menu) {
       rows_dy = (int)floor(-4 * (1 - rows) + 0.5);
       n_push_clip(0, 0, W, H);
@@ -698,7 +783,29 @@ void menuwindow::draw_opening(double grow, double through) {
   for (int i = 0; i < W * H; i++)
     for (int k = 0; k < 3; k++) mix[i * db + k] = (uchar)(a[i * da + k] + (mix[i * db + k] - a[i * da + k]) * rows + 0.5);
   n_icyus_draw_opening(this, top, R, 0.85 + 0.15 * grow, 0.6 + 0.4 * grow, fade, n_rtl ? 1 : 0);
+  if (shadow_) shadow_->look(R, 0.85 + 0.15 * grow, 0.6 + 0.4 * grow, fade, n_rtl);
   delete layer[0]; delete layer[1];
+}
+
+int menuwindow::row_top(int n) const {
+  int t = icyus_edge() + n * itemheight;
+  if (!menu) return t;
+  const N_Menu_Item *m = menu->first();
+  for (int i = 0; i < n && m && m->text; i++, m = m->next())
+    if (m->flags & NTK_MENU_DIVIDER) t += icyus_sep();
+  return t;
+}
+
+void menuwindow::start_wave(int n, int mx, int my) {
+  wave_n = n; wave = 1;
+  wave_x = mx - x() - icyus_edge(); wave_y = my - y() - row_top(n);
+  N_Motion::timeline(this, 2, true, ICYUS_SPRING_SLOW);
+}
+
+void menuwindow::end_wave() {
+  if (wave != 1) return;
+  wave = 2;
+  N_Motion::timeline(this, 3, true, ICYUS_DURATION_SHORT);
 }
 
 void menuwindow::draw() {
@@ -715,7 +822,8 @@ void menuwindow::draw() {
                   button ? button->color() : color());
     }
     if (N_Icyus::active()) {          // surface-container, large corners
-      n_icyus_popup_box(this, color(), true, icyus_menu_radius(w(), h()));
+      n_icyus_popup_box(this, color(), !shadowed(), icyus_menu_radius(w(), h()));
+      if (shadow_) shadow_->look(icyus_menu_radius(w(), h()), 1, 1, 1, n_rtl);
     } else
     n_draw_box(box(), 0, 0, w(), h(), button ? button->color() : color());
     if (menu) {
@@ -755,7 +863,13 @@ int menuwindow::find_selected(int mx, int my) {
   }
   if (mx < Ntk::box_dx(box()) || mx >= w()) return -1;
   int n = (my-Ntk::box_dx(box())-1)/itemheight;
-  if (N_Icyus::active()) n = my < icyus_edge() ? -1 : (my - icyus_edge()) / itemheight;
+  if (N_Icyus::active()) {
+    n = -1;
+    for (int i = 0; i < numitems; i++) {
+      int t = row_top(i);
+      if (my >= t && my < t + itemheight) { n = i; break; }
+    }
+  }
   if (n < 0 || n>=numitems) return -1;
   return n;
 }
@@ -1067,6 +1181,7 @@ int menuwindow::handle_part1(int e) {
         }
       }
       setitem(mymenu, item);
+      if (e == NTK_PUSH && N_Icyus::active() && pp.p[mymenu]->itemheight) pp.p[mymenu]->start_wave(item, mx, my);
       if (e == NTK_PUSH) {
         if (pp.current_item && pp.current_item->submenu() // this is a menu title
             && item != pp.p[mymenu]->selected // and it is not already on
@@ -1078,6 +1193,7 @@ int menuwindow::handle_part1(int e) {
     }
     return 1;
   case NTK_RELEASE:
+    if (N_Icyus::active()) for (int k = 0; k < pp.nummenus; k++) pp.p[k]->end_wave();
     // Mouse must either be held down/dragged some, or this must be
     // the second click (not the one that popped up the menu):
     if (   !Ntk::event_is_click()
@@ -1242,7 +1358,8 @@ const N_Menu_Item* N_Menu_Item::pulldown(
         initial_item = 0;
       } else {
         nX = n_rtl ? cw.x() : cw.x() + cw.w();
-        nY = cw.y() + pp.item_number * cw.itemheight;
+        nY = N_Icyus::active() && cw.itemheight ? cw.y() + cw.row_top(pp.item_number) - icyus_edge()
+                                                : cw.y() + pp.item_number * cw.itemheight;
         title = 0;
       }
       if (initial_item) { // bring up submenu containing initial item:
@@ -1466,6 +1583,6 @@ bool n_menu_box(const N_Widget *w, int i, int &X, int &Y, int &W, int &H) {
   if (!m || !m->itemheight) return false;
   int b = Ntk::box_dx(m->box());
   X = b; W = m->w() - 2 * b;
-  Y = b + 1 + i * m->itemheight; H = m->itemheight;
+  Y = N_Icyus::active() ? m->row_top(i) : b + 1 + i * m->itemheight; H = m->itemheight;
   return true;
 }
