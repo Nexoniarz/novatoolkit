@@ -747,6 +747,9 @@ void menuwindow::drawentry(const N_Menu_Item* m, int n, int eraseit) {
 }
 
 void menutitle::draw() {
+  // the whole title window first, in its bar's colour: the selected item's pill is rounded and
+  // a little shorter, and what's round it would otherwise stay unpainted (black)
+  if (N_Icyus::active()) n_rectf(0, 0, w(), h(), button ? button->color() : NTK_BACKGROUND_COLOR);
   menu->draw(0, 0, w(), h(), button, 2);
 }
 

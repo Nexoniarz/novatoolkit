@@ -38,6 +38,7 @@
 #include "../../flstring.h"
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Icyus.H>
 #include <NTK/platform.H>
 #include "N_Font.H"
 
@@ -259,7 +260,9 @@ N_GDI_Font_Descriptor::N_GDI_Font_Descriptor(const char* name, N_Fontsize fsize)
     DEFAULT_CHARSET,    // character set identifier
     OUT_DEFAULT_PRECIS, // output precision
     CLIP_DEFAULT_PRECIS,// clipping precision
-    DEFAULT_QUALITY,    // output quality
+    // output quality: Icyus's text is smoothed in grey (icyus.css: -webkit-font-smoothing:
+    // antialiased), never ClearType's coloured edges, which look rough on its dark and red fills
+    N_Icyus::active() ? ANTIALIASED_QUALITY : DEFAULT_QUALITY,
     DEFAULT_PITCH,      // pitch and family
     (LPCWSTR)wstr       // pointer to typeface name string
     );
