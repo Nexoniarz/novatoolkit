@@ -73,6 +73,7 @@ set(SIMPLE_SOURCES
   tree-simple
   welcome
   header-bar
+  icyus-dock
   icyus-gallery
   icyus-widgets
   wizard-simple

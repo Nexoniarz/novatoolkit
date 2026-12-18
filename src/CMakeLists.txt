@@ -182,6 +182,7 @@ set(CPPFILES
   N_Badge.cxx
   N_Card.cxx
   N_Chip.cxx
+  N_Dock.cxx
   N_Nav.cxx
   N_Header_Bar.cxx
   N_Search_Input.cxx
