@@ -11,6 +11,9 @@
 #include <NTK/N_Theme.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
+#include <stdio.h>
+#include <string.h>
+#include <string>
 
 static int label_w(N_Widget *w) {
   int lw = 0, lh = 0;
@@ -129,4 +132,27 @@ TEST(flex_follows_the_theme) {
   wait_until([&] { return a.w() == iw; });
   CHECK_EQ(a.w(), iw);
   win.hide();
+}
+
+
+TEST(labels_are_copied) {
+  N_Button *b;
+  {
+    std::string s = "Made from a string";
+    b = new N_Button(0, 0, 100, 30, s.c_str());
+    s.assign(40, 'x');                                // the string changes and goes
+  }
+  CHECK(!strcmp(b->label(), "Made from a string"));
+  {
+    char buf[32];
+    snprintf(buf, sizeof(buf), "Size %d", 12);
+    b->label(buf);
+    strcpy(buf, "changed");
+  }
+  CHECK(!strcmp(b->label(), "Size 12"));
+  b->label(b->label());                               // itself: kept
+  CHECK(!strcmp(b->label(), "Size 12"));
+  b->label(0);
+  CHECK(!b->label());
+  delete b;
 }

@@ -503,15 +503,14 @@ public:
    */
   const char* label() const {return label_.value;}
 
-  /** Sets the current label pointer.
+  /** Sets the label.
 
       The label is shown somewhere on or next to the widget.
       See \ref common_labels for details about what can be put in a label.
-      The passed pointer is stored unchanged in the widget (the string is \em not copied), so if
-      you need to set the label to a formatted value, make sure the buffer is
-      static, global, or allocated. The copy_label() method can be used
-      to make a copy of the label string automatically.
-      \param[in] text pointer to new label text
+      The widget keeps its own copy of the text (unlike FLTK, which kept the
+      pointer), so a temporary such as a std::string's c_str() is fine.
+      Constructors copy their label too.
+      \param[in] text the new label text, or 0
       \see copy_label()
    */
   void label(const char* text);
@@ -528,10 +527,11 @@ public:
    */
   void copy_label(const char *new_label);
 
-  /** Shortcut to set the label text and type in one call.
+  /** Sets the label type and its data in one call. \p b is kept as it is,
+      not copied: for some types it is an object (N_Multi_Label, an image).
       \see label(const char *), labeltype(N_Labeltype)
    */
-  void label(N_Labeltype a, const char* b) {label_.type = a; label_.value = b;}
+  void label(N_Labeltype a, const char* b) {label((const char *)0); label_.type = a; label_.value = b;}
 
   /** Gets the label type.
       \return the current label type.
