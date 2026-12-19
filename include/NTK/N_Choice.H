@@ -105,6 +105,7 @@ class NTK_EXPORT N_Choice : public N_Menu_ {
 protected:
   void draw() NTK_OVERRIDE;
 public:
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
   int handle(int) NTK_OVERRIDE;
 
   N_Choice(int X, int Y, int W, int H, const char *L = 0);

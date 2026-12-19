@@ -16,6 +16,8 @@
 //
 
 #include <NTK/N_Flex.H>
+#include <NTK/N_Window.H>
+#include <NTK/Ntk.H>
 #include "n_icyus.h"
 #include <stdlib.h>       // malloc, free, ...
 
@@ -124,6 +126,8 @@ void N_Flex::init(int t) {
   fixed_size_alloc_ = 0;      // allocated size of array of fixed size widgets
   fixed_size_       = NULL;   // array of fixed size widgets
   need_layout_      = false;  // no need to calculate layout yet
+  layout_gen_       = -1;
+  fit_all_          = false;
 
   type(HORIZONTAL);
   if (t == VERTICAL)
@@ -141,6 +145,7 @@ N_Flex::~N_Flex() {
  */
 void N_Flex::on_remove(int index) {
   fixed(child(index), 0);
+  fit(child(index), false);
   need_layout(1);
 }
 
@@ -156,8 +161,15 @@ void N_Flex::on_remove(int index) {
 
   \see layout()
 */
+// Raised when sizes may have changed everywhere: another theme, density or text size.
+int n_layout_generation = 0;
+void n_layout_changed() {
+  n_layout_generation++;
+  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+}
+
 void N_Flex::draw() {
-  if (need_layout())
+  if (need_layout() || layout_gen_ != n_layout_generation)
     layout();
   N_Group::draw();
 }
@@ -213,11 +225,25 @@ void N_Flex::layout() {
 
   // Precalculate remaining space that can be distributed
 
+  // children that fit take their natural size along the row or column
+  std::vector<int> natural(nc, -1);
+  for (int i = 0; i < nc; i++) {
+    N_Widget *c = child(i);
+    if (c->visible() && !fixed(c) && fits(c)) {
+      int nw, nh;
+      c->natural_size(nw, nh);
+      natural[i] = hori ? nw : nh;
+    }
+  }
+
   for (int i = 0; i < nc; i++) {
     N_Widget *c = child(i);
     if (c->visible()) {
       if (fixed(c)) {
         space -= (hori ? c->w() : c->h());
+        fw--;
+      } else if (natural[i] >= 0) {
+        space -= natural[i];
         fw--;
       }
     } else { // hidden widget
@@ -233,6 +259,7 @@ void N_Flex::layout() {
 
   int sp = 0;     // width or height of flexible widget
   int rem = 0;    // remainder (to be distributed evenly)
+  if (space < 0) space = 0;   // (too little room: the flexible ones get none, nothing overlaps them)
   if (fw > 0) {
     sp = space / fw;
     rem = space % fw;
@@ -248,6 +275,8 @@ void N_Flex::layout() {
     if (hori) {
       if (fixed(c)) {
         c->resize(xp, yp, c->w(), hh);
+      } else if (natural[i] >= 0) {
+        c->resize(xp, yp, natural[i], hh);
       } else {
         c->resize(xp, yp, sp, hh);
         if (--rem == 0) sp--;
@@ -256,6 +285,8 @@ void N_Flex::layout() {
     } else {
       if (fixed(c)) {
         c->resize(xp, yp, vw, c->h());
+      } else if (natural[i] >= 0) {
+        c->resize(xp, yp, vw, natural[i]);
       } else {
         c->resize(xp, yp, vw, sp);
         if (--rem == 0) sp--;
@@ -272,6 +303,7 @@ void N_Flex::layout() {
     }
   }
 
+  layout_gen_ = n_layout_generation;
   need_layout(0); // layout done, no need to do it again when drawing
   redraw();
 }
@@ -385,4 +417,48 @@ int N_Flex::fixed(N_Widget *w) const {
 */
 int N_Flex::alloc_size(int size) const {
   return size + 8;
+}
+
+
+void N_Flex::fit(N_Widget *w, bool on) {
+  for (size_t i = 0; i < fit_.size(); i++)
+    if (fit_[i] == w) {
+      if (!on) { fit_.erase(fit_.begin() + (long)i); need_layout(1); }
+      return;
+    }
+  if (on && w) { fit_.push_back(w); need_layout(1); }
+}
+
+bool N_Flex::fits(N_Widget *w) const {
+  if (fit_all_) return true;
+  for (size_t i = 0; i < fit_.size(); i++) if (fit_[i] == w) return true;
+  return false;
+}
+
+void N_Flex::fit_all() {
+  fit_all_ = true;
+  need_layout(1);
+}
+
+// Along the row or column: the children one after another, with the gaps; across:
+// the largest. Fixed children count with their fixed size.
+void N_Flex::natural_size(int &W, int &H) {
+  int along = 0, across = 0, shown = 0;
+  bool hori = horizontal() != 0;
+  for (int i = 0; i < children(); i++) {
+    N_Widget *c = child(i);
+    if (!c->visible()) continue;
+    int cw, ch;
+    c->natural_size(cw, ch);
+    if (fixed(c)) { if (hori) cw = c->w(); else ch = c->h(); }
+    along += hori ? cw : ch;
+    int a = hori ? ch : cw;
+    if (a > across) across = a;
+    shown++;
+  }
+  if (shown > 1) along += (shown - 1) * gap_;
+  int mw = margin_left_ + margin_right_ + Ntk::box_dw(box());
+  int mh = margin_top_ + margin_bottom_ + Ntk::box_dh(box());
+  W = (hori ? along : across) + mw;
+  H = (hori ? across : along) + mh;
 }

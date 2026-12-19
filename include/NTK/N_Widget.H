@@ -1215,6 +1215,19 @@ public:
    */
   void measure_label(int& ww, int& hh) const {label_.measure(ww, hh);}
 
+  /** The size this widget needs to show its label and content.
+
+    Layouts ask it: N_Flex::fit() gives a child its natural size, and a
+    whole N_Flex reports the sum of its children. Sizes follow the theme
+    (control heights, padding) and the label's font, so they change with
+    the density, the text size and the language.
+
+    The default: the label inside the box, the box's edges and a little
+    room, at least as large as the widget's label alone; widgets without a
+    label keep the size they have. Widgets that know better override it.
+  */
+  virtual void natural_size(int &w, int &h);
+
   N_Window* window() const ;
   N_Window* top_window() const;
   N_Window* top_window_offset(int& xoff, int& yoff) const;

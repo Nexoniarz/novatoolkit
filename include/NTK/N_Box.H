@@ -35,6 +35,7 @@ class NTK_EXPORT N_Box : public N_Widget {
 protected:
   void draw() NTK_OVERRIDE;
 public:
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
   /**
     Creates a new N_Box widget with the given coordinates, size, and label.
 

@@ -242,7 +242,7 @@ static void changed() {
 void n_icyus_theme_changed() {
   if (Ntk::is_scheme("icyus")) { n_icyus_unload_font(); n_icyus_load_font(); }
   changed();
-  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+  n_layout_changed();
   if (!Ntk::is_scheme("icyus")) n_icyus_notify();
 }
 
@@ -323,7 +323,7 @@ void N_Icyus::density(Icyus_Density d) {
   ensure_state();
   cur_density = d == ICYUS_DENSITY_COMPACT ? ICYUS_DENSITY_COMPACT : ICYUS_DENSITY_COMFORTABLE;
   NTK_NORMAL_SIZE = cur_density == ICYUS_DENSITY_COMPACT ? 13 : 14;
-  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+  n_layout_changed();
   n_icyus_notify();
 }
 
