@@ -4,6 +4,7 @@
 - [Getting started](getting-started.md): build NTK and write the first app
 - [Building apps](building-apps.md): lambdas, data views, trees, rich text, dates, languages, actions, background work
 - [Icyus](icyus.md): NTK's look; accent, dark mode, colour roles, motion, modern widgets
+- [Themes](themes.md): an app's own look (a file or code), every key of a theme file, natural sizes and N_Flex::fit()
 - [Accessibility](accessibility.md): screen readers; names, roles, checklist for new widgets
 - [Fitting into the desktop](desktop.md): portal, file dialogs, environment variables
 - [Android](android.md): build an app for phones and tablets
