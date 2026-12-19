@@ -41,6 +41,7 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/platform.H>
 #include "N_Font.H"
+#include "n_dwrite.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -232,6 +233,8 @@ static int wstr_len    = 0;
 
 #ifndef NTK_DOXYGEN
 N_GDI_Font_Descriptor::N_GDI_Font_Descriptor(const char* name, N_Fontsize fsize) : N_Font_Descriptor(name,fsize) {
+  // DirectWrite measures and draws upright text; turned text stays GDI's
+  dw = n_angle_ == 0 ? n_dwrite_font(name, fsize) : 0;
   int weight = FW_NORMAL;
   int italic = 0;
   switch (*name++) {
@@ -289,6 +292,7 @@ N_GDI_Font_Descriptor::~N_GDI_Font_Descriptor() {
 // of "free" routine pointer, or a subclass?
 #endif
   if (this == n_graphics_driver->font_descriptor()) n_graphics_driver->font_descriptor(NULL);
+  n_dwrite_free(dw);
   DeleteObject(fid);
   for (int i = 0; i < 64; i++) {
     if ( width[i] ) free(width[i]);
@@ -351,14 +355,35 @@ void N_GDI_Graphics_Driver::font_unscaled(N_Font fnum, N_Fontsize size) {
   n_font(this, fnum, size, 0);
 }
 
+// The text as UTF-16 in wstr; returns its length.
+static int to_wstr(const char *c, int n) {
+  int wn = n_utf8toUtf16(c, n, wstr, wstr_len);
+  if (wn >= wstr_len) {
+    wstr = (unsigned short*) realloc(wstr, sizeof(unsigned short) * (wn + 1));
+    wstr_len = wn + 1;
+    wn = n_utf8toUtf16(c, n, wstr, wstr_len);
+  }
+  return wn;
+}
+
 int N_GDI_Graphics_Driver::height_unscaled() {
   N_GDI_Font_Descriptor *n_fontsize = (N_GDI_Font_Descriptor*)font_descriptor();
+  if (n_fontsize && n_fontsize->dw) {
+    int a, d;
+    n_dwrite_metrics(n_fontsize->dw, a, d);
+    return a + d;
+  }
   if (n_fontsize) return (n_fontsize->metr.tmAscent + n_fontsize->metr.tmDescent);
   else return -1;
 }
 
 int N_GDI_Graphics_Driver::descent_unscaled() {
   N_GDI_Font_Descriptor *n_fontsize = (N_GDI_Font_Descriptor*)font_descriptor();
+  if (n_fontsize && n_fontsize->dw) {
+    int a, d;
+    n_dwrite_metrics(n_fontsize->dw, a, d);
+    return d;
+  }
   if (n_fontsize) return n_fontsize->metr.tmDescent;
   else return -1;
 }
@@ -370,6 +395,8 @@ N_Fontsize N_GDI_Graphics_Driver::size_unscaled() {
 
 double N_GDI_Graphics_Driver::width_unscaled(const char* c, int n) {
   if (n == 0) return 0;
+  N_GDI_Font_Descriptor *fd = (N_GDI_Font_Descriptor*)font_descriptor();
+  if (fd && fd->dw) { int wn = to_wstr(c, n); return n_dwrite_width(fd->dw, (const wchar_t*)wstr, wn); }
   int len1 = n_utf8len1(*c);
   if (n > len1 && len1 > 0) { // a text with several codepoints: compute its typographical width
     int wn = n_utf8toUtf16(c, n, wstr, wstr_len);
@@ -411,6 +438,11 @@ double N_GDI_Graphics_Driver::width_unscaled(unsigned int c) {
   N_GDI_Font_Descriptor *n_fontsize = (N_GDI_Font_Descriptor*)font_descriptor();
   unsigned int r;
   SIZE s;
+  if (n_fontsize && n_fontsize->dw) {
+    unsigned short u16[4];
+    int cc = n_ucs_to_Utf16(c, u16, 4);
+    return n_dwrite_width(n_fontsize->dw, (const wchar_t*)u16, cc);
+  }
   // Special Case Handling of Unicode points over U+FFFF.
   // The logic (below) computes a lookup table for char widths
   // on-the-fly, but the table only covers codepoints up to
@@ -511,6 +543,12 @@ void N_GDI_Graphics_Driver::text_extents_unscaled(const char *c, int n, int &dx,
   if (!n_fontsize) { // no valid font, nothing to measure
     w = 0; h = 0;
     dx = dy = 0;
+    return;
+  }
+  if (n_fontsize->dw) {
+    int wn = to_wstr(c, n);
+    n_dwrite_extents(n_fontsize->dw, (const wchar_t*)wstr, wn, dx, dy, w, h);
+    EXTENTS_UPDATE(dx, dy, w, h, gc_);
     return;
   }
 
@@ -621,7 +659,14 @@ void N_GDI_Graphics_Driver::draw_unscaled(const char* str, int n, int x, int y) 
   COLORREF oldColor = SetTextColor(gc_, n_RGB());
   // avoid crash if no font has been set yet
   if (!font_descriptor()) this->font(NTK_HELVETICA, NTK_NORMAL_SIZE);
-  SelectObject(gc_, ((N_GDI_Font_Descriptor*)font_descriptor())->fid);
+  N_GDI_Font_Descriptor *fd = (N_GDI_Font_Descriptor*)font_descriptor();
+  int dwn = fd->dw ? to_wstr(str, n) : 0;
+  if (fd->dw && !has_feature(PRINTER) &&
+      n_dwrite_draw(fd->dw, gc_, (const wchar_t*)wstr, dwn, x, y, n_RGB(), false)) {
+    SetTextColor(gc_, oldColor);
+    return;
+  }
+  SelectObject(gc_, fd->fid);
   int wn = n_utf8toUtf16(str, n, wstr, wstr_len);
   if(wn >= wstr_len) {
     wstr = (unsigned short*) realloc(wstr, sizeof(unsigned short) * (wn + 1));
@@ -649,6 +694,11 @@ void N_GDI_Graphics_Driver::draw_unscaled(int angle, const char* str, int n, int
 }
 
 void N_GDI_Graphics_Driver::rtl_draw_unscaled(const char* c, int n, int x, int y) {
+  N_GDI_Font_Descriptor *fd = (N_GDI_Font_Descriptor*)font_descriptor();
+  int dwn = fd && fd->dw ? to_wstr(c, n) : 0;
+  if (fd && fd->dw && !has_feature(PRINTER) &&
+      n_dwrite_draw(fd->dw, gc_, (const wchar_t*)wstr, dwn, x, y, n_RGB(), true))
+    return;
   int wn;
   wn = n_utf8toUtf16(c, n, wstr, wstr_len);
   if(wn >= wstr_len) {

@@ -6,6 +6,9 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Header_Bar.H>
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_RGB_Image.H>
+#include <NTK/n_draw.H>
 #include <NTK/N_Notify.H>
 #include <NTK/platform.H>
 #include <string.h>
@@ -40,6 +43,34 @@ TEST(windows_dark_mode_and_accent) {
 
 TEST(windows_font) {
   CHECK(strstr(Ntk::get_font(NTK_HELVETICA), "NTK Sans"));
+}
+
+// Text is measured and drawn by DirectWrite: letters where the font puts them
+// (kerned, not on whole pixels), and the ink where n_text_extents() says.
+TEST(windows_text_directwrite) {
+  N_Image_Surface s(240, 60);
+  N_Surface_Device::push_current(&s);
+  n_font(NTK_HELVETICA, 20);
+  CHECK(n_width("AV") < n_width("A") + n_width("V"));
+  double w10 = n_width("iiiiiiiiii"), w1 = n_width("i");
+  CHECK(w10 > 9.5 * w1 && w10 < 10.5 * w1);
+  n_color(NTK_WHITE);
+  n_rectf(0, 0, 240, 60);
+  n_color(NTK_BLACK);
+  n_draw("Hello, Wolf", 10, 40);
+  int dx, dy, w, h;
+  n_text_extents("Hello, Wolf", dx, dy, w, h);
+  N_RGB_Image *img = s.image();
+  N_Surface_Device::pop_current();
+  int l = 9999, t = 9999, r = -1, b = -1;
+  const uchar *p = img->array;
+  for (int y = 0; y < img->data_h(); y++)
+    for (int x = 0; x < img->data_w(); x++, p += img->d())
+      if (p[0] < 128) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+  delete img;
+  CHECK(r >= 0);                                     // something was drawn
+  CHECK(l >= 10 + dx - 1 && r <= 10 + dx + w);       // where it was measured
+  CHECK(t >= 40 + dy - 1 && b <= 40 + dy + h);
 }
 
 unsigned n_windows_see_through_pixel(N_Window *w, int x, int y);          // N_WinAPI_Window_Driver.cxx

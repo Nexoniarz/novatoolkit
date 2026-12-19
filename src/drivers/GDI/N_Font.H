@@ -24,9 +24,12 @@
 
 #include <config.h>
 
+struct N_DWrite_Font;
+
 class N_GDI_Font_Descriptor : public N_Font_Descriptor {
 public:
   HFONT fid;
+  N_DWrite_Font *dw; // DirectWrite's (n_dwrite.h), or 0: GDI measures and draws it
   int *width[64];
   TEXTMETRIC metr;
   int angle;

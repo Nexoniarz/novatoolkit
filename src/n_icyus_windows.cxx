@@ -19,6 +19,7 @@
 
 #include "n_icyus.h"
 #include "N_Window_Driver.H"
+#include "drivers/GDI/n_dwrite.h"
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
@@ -132,7 +133,9 @@ static bool have_family(const wchar_t *name) {
 }
 
 static bool load_font(const wchar_t *path) {
-  return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES && AddFontResourceExW(path, FR_PRIVATE, 0);
+  if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES || !AddFontResourceExW(path, FR_PRIVATE, 0)) return false;
+  n_dwrite_add_file(path);                // (DirectWrite doesn't see GDI's private fonts)
+  return true;
 }
 
 // Loads the font for this process only. Returns its family's name, or 0.
