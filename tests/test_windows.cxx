@@ -2,6 +2,11 @@
 #ifdef _WIN32
 #include "test.h"
 #include <windows.h>
+#include <algorithm>
+using std::min; using std::max;
+#include <objidl.h>
+#include <gdiplus.h>
+#include <NTK/N_Double_Window.H>
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Header_Bar.H>
@@ -182,3 +187,76 @@ TEST(windows_header_bar) {                                   // a real frame, al
   CHECK(wait_until([&] { return !win.maximize_active() && win.w() == 400; }, 3));
 }
 #endif
+
+
+// Smooth fills without GDI+ (n_aa_fill.cxx): the same shapes as GDI+ drew, and faster.
+extern int n_gdiplus_fill;
+void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c);
+void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Color c, int width);
+void n_icyus_circle_fill(double cx, double cy, double r, N_Color c);
+static N_RGB_Image *shapes(bool gdiplus) {
+  n_gdiplus_fill = gdiplus;
+  N_Image_Surface s(220, 120);
+  N_Surface_Device::push_current(&s);
+  n_rectf(0, 0, 220, 120, NTK_WHITE);
+  n_icyus_rrect_fill(10.3, 10, 90, 30, 8, NTK_RED);
+  n_icyus_rrect_line(110, 10, 90, 30, 15, NTK_BLUE, 1);
+  n_icyus_circle_fill(50, 85, 22.5, NTK_DARK_GREEN);
+  n_push_clip(120, 60, 50, 50);                     // clipped: only what is inside
+  n_icyus_rrect_fill(110, 50, 90, 60, 12, NTK_BLACK);
+  n_pop_clip();
+  N_RGB_Image *img = s.image();
+  N_Surface_Device::pop_current();
+  n_gdiplus_fill = 0;
+  return img;
+}
+
+TEST(windows_smooth_fill_matches_gdiplus) {
+  N_RGB_Image *own = shapes(false), *gdip = shapes(true);
+  int d = own->d(), n = own->data_w() * own->data_h(), wrong = 0, worst = 0;
+  long ink_own = 0, ink_gdip = 0;
+  for (int i = 0; i < n; i++)
+    for (int c = 0; c < 3; c++) {
+      int a = own->array[i * d + c], b = gdip->array[i * d + c], diff = abs(a - b);
+      if (diff > worst) worst = diff;
+      if (diff > 64) wrong++;
+      ink_own += 255 - a; ink_gdip += 255 - b;
+    }
+  printf("    worst difference %d, far off %d, ink %ld vs %ld\n", worst, wrong, ink_own, ink_gdip);
+  CHECK(wrong < 40);                                  // (edges may differ by a part of a pixel)
+  CHECK(labs(ink_own - ink_gdip) < ink_gdip / 50);  // the same amount of colour, within 2%
+  // the clip held: nothing right of x = 170 or below the clipped box's rows
+  int W = own->data_w();
+  for (int y = 50; y < 120; y++) for (int x = 172; x < 220; x++)
+    if (own->array[(y * W + x) * d] < 250) { CHECK(!"drawn outside the clip"); y = 120; break; }
+  delete own; delete gdip;
+}
+
+struct Bench_Box : N_Widget {
+  double own = 0, gdip = 0; int done = 0;
+  Bench_Box() : N_Widget(0, 0, 800, 600) {}
+  double run() {
+    N_Timestamp t0 = Ntk::now();
+    for (int i = 0; i < 2000; i++) n_icyus_rrect_fill(10 + i % 700, 10 + i % 500, 80, 28, 6, NTK_RED);
+    return Ntk::seconds_since(t0) / 2000;
+  }
+  void draw() override {
+    n_gdiplus_fill = 0; own = run();
+    n_gdiplus_fill = 1; gdip = run();
+    n_gdiplus_fill = 0;
+    done = 1;
+  }
+};
+
+TEST(windows_smooth_fill_is_fast) {
+  N_Double_Window win(800, 600);
+  Bench_Box b;
+  win.end();
+  show(&win);
+  wait_until([&] { return b.done; });
+  printf("    a rounded box: %.1f us, %.1f us with GDI+\n", b.own * 1e6, b.gdip * 1e6);
+#ifdef NDEBUG                                       // (unoptimized, it loses to GDI+'s optimized code)
+  CHECK(b.own < b.gdip);
+#endif
+  win.hide();
+}

@@ -81,6 +81,19 @@ static void rrect_path(double x, double y, double w, double h, double r) {
   n_arc(x + r,     y + r,     r, 180,  90);
 }
 
+// The same, the other way round (a hole in a ring)
+static void rrect_path_back(double x, double y, double w, double h, double r) {
+  x -= HALF; y -= HALF;
+  if (r <= 0.5) {
+    n_vertex(x, y + h); n_vertex(x + w, y + h); n_vertex(x + w, y); n_vertex(x, y);
+    return;
+  }
+  n_arc(x + r,     y + r,     r,  90, 180);
+  n_arc(x + r,     y + h - r, r, 180, 270);
+  n_arc(x + w - r, y + h - r, r, 270, 360);
+  n_arc(x + w - r, y + r,     r,   0,  90);
+}
+
 void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c) {
   if (w <= 0 || h <= 0) return;
   n_color(c);
@@ -91,14 +104,16 @@ void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Colo
 
 void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Color c, int width) {
   if (w <= 0 || h <= 0) return;
+  // a ring: the box, less the box inside the line (filled, not stroked: the same shape,
+  // and drawn by the fast smooth fill on Windows)
   n_color(c);
-  n_line_style(NTK_SOLID, width);
-  // stroke along the middle of the line so it stays inside the box
-  double d = width / 2.0;
-  n_begin_loop();
-  rrect_path(x + d, y + d, w - 2 * d, h - 2 * d, r > d ? r - d : 0);
-  n_end_loop();
-  n_line_style(0);
+  n_begin_complex_polygon();
+  rrect_path(x, y, w, h, r);
+  if (w > 2 * width && h > 2 * width) {
+    n_gap();
+    rrect_path_back(x + width, y + width, w - 2 * width, h - 2 * width, r > width ? r - width : 0);
+  }
+  n_end_complex_polygon();
 }
 
 N_Color n_icyus_row_fill(N_Color selection) {

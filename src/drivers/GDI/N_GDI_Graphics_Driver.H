@@ -196,6 +196,7 @@ private:
   };
   static int gdiplus_state_;        // reflect the state of the GDIplus driver connection
   static ULONG_PTR gdiplus_token_;  // the token that GDIplus gives to us
+  bool fill_own(const int *counts, int ncounts);   // smooth fill without GDI+ (n_aa_fill.cxx)
 public:
   N_GDIplus_Graphics_Driver();
   virtual ~N_GDIplus_Graphics_Driver();

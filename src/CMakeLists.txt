@@ -493,6 +493,7 @@ else()
     drivers/GDI/N_GDI_Graphics_Driver_color.cxx
     drivers/GDI/N_GDI_Graphics_Driver_font.cxx
     drivers/GDI/n_dwrite.cxx
+    drivers/GDI/n_aa_fill.cxx
     drivers/GDI/N_GDI_Graphics_Driver_image.cxx
     drivers/GDI/N_GDI_Graphics_Driver_line_style.cxx
     drivers/GDI/N_GDI_Graphics_Driver_rect.cxx

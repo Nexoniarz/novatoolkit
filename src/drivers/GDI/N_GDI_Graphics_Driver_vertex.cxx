@@ -26,6 +26,9 @@
 #include <NTK/n_draw.H>
 #include <NTK/platform.H>
 #include <NTK/math.h>
+#include "n_aa_fill.h"
+#include <stdlib.h>
+#include <vector>
 
 
 void N_GDI_Graphics_Driver::end_points() {
@@ -108,6 +111,25 @@ static void get_points(const POINT *from, int n, Gdiplus::PointF *to) {
   for (int i = 0; i < n; i++) to[i] = Gdiplus::PointF(from[i].x / SUB, from[i].y / SUB);
 }
 
+// Smooth fills without GDI+ (n_aa_fill.cxx): ~20x faster. NTK_GDIPLUS_FILL=1 uses GDI+.
+int n_gdiplus_fill = -1;             // 1: GDI+ fills (NTK_GDIPLUS_FILL=1, or tests comparing)
+static bool own_fill() {
+  if (n_gdiplus_fill < 0) { const char *e = getenv("NTK_GDIPLUS_FILL"); n_gdiplus_fill = e && *e == '1'; }
+  return !n_gdiplus_fill;
+}
+
+bool N_GDIplus_Graphics_Driver::fill_own(const int *cnt, int ncnt) {
+  if (!own_fill()) return false;
+  static std::vector<N_AA_Point> pts;
+  pts.resize(n);
+  float s = float(scale());
+  // (+ half a pixel: like GDI+, and every NTK driver, a point is the middle of a pixel)
+  for (int i = 0; i < n; i++) { pts[i].x = long_point[i].x / SUB * s + 0.5f; pts[i].y = long_point[i].y / SUB * s + 0.5f; }
+  if (!n_aa_fill_same_as_even_odd(pts.data(), cnt, ncnt)) return false;
+  unsigned rgb = (gdiplus_color_.GetR() << 16) | (gdiplus_color_.GetG() << 8) | gdiplus_color_.GetB();
+  return n_aa_fill(gc_, pts.data(), cnt, ncnt, rgb, gdiplus_color_.GetA());
+}
+
 void N_GDIplus_Graphics_Driver::transformed_vertex(double xf, double yf) {
   if (!active) return N_Scalable_Graphics_Driver::transformed_vertex(xf, yf);
   transformed_vertex0(float(xf * SUB), float(yf * SUB));
@@ -169,6 +191,8 @@ void N_GDIplus_Graphics_Driver::end_polygon() {
     return;
   }
   if (n>2) {
+    int one = n;
+    if (fill_own(&one, 1)) return;
     Gdiplus::GraphicsPath path;
     Gdiplus::PointF *gdi2_p = new Gdiplus::PointF[n];
     get_points(long_point, n, gdi2_p);
@@ -191,6 +215,7 @@ void N_GDIplus_Graphics_Driver::end_complex_polygon() {
     return;
   }
   if (n>2) {
+    if (fill_own(counts, numcount)) return;
     Gdiplus::GraphicsPath path;
     Gdiplus::PointF *gdi2_p = new Gdiplus::PointF[n];
     get_points(long_point, n, gdi2_p);

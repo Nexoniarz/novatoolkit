@@ -21,6 +21,8 @@
 #include <NTK/platform.H>
 #include <NTK/N_Bitmap.H>
 #include <windows.h>
+#include "n_aa_fill.h"
+#include <string.h>
 
 
 N_GDI_Image_Surface_Driver::N_GDI_Image_Surface_Driver(int w, int h, int high_res, N_Offscreen off) : N_Image_Surface_Driver(w, h, high_res, off) {
@@ -31,7 +33,24 @@ N_GDI_Image_Surface_Driver::N_GDI_Image_Surface_Driver(int w, int h, int high_re
     h = int(h*d);
   }
   HDC gc = (HDC)N_Graphics_Driver::default_driver().gc();
-  offscreen = off ? off : (N_Offscreen)CreateCompatibleBitmap( (gc ? gc : n_GetDC(0) ) , w, h);
+  // A picture in ordinary memory (a DIB section), not the display driver's: smooth drawing
+  // (GDI+, AlphaBlend, n_aa_fill) reads the pixels under it, and reading a driver's bitmap
+  // back is what made every rounded box cost ~150 us. Copying it to the screen is as fast.
+  offscreen = off;
+  if (!offscreen && w > 0 && h > 0) {
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = 0;
+    offscreen = (N_Offscreen)CreateDIBSection(0, &bi, DIB_RGB_COLORS, &bits, 0, 0);
+    if (offscreen) n_aa_memory_picture((HBITMAP)offscreen, bits, w, h);
+  }
+  if (!offscreen) offscreen = (N_Offscreen)CreateCompatibleBitmap( (gc ? gc : n_GetDC(0) ) , w, h);
   if (!offscreen) offscreen = (N_Offscreen)CreateCompatibleBitmap(n_GetDC(0), w, h);
   driver(N_Graphics_Driver::newMainGraphicsDriver());
   if (d != 1 && high_res) ((N_GDI_Graphics_Driver*)driver())->scale(d);
@@ -46,7 +65,10 @@ N_GDI_Image_Surface_Driver::~N_GDI_Image_Surface_Driver() {
     delete shape_data_->mask;
     free(shape_data_);
   }
-  if (offscreen && !external_offscreen) DeleteObject((HBITMAP)offscreen);
+  if (offscreen && !external_offscreen) {
+    n_aa_forget_picture((HBITMAP)offscreen);
+    DeleteObject((HBITMAP)offscreen);
+  }
   delete driver();
 }
 
