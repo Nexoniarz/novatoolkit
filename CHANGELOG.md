@@ -3,6 +3,26 @@
 Versions are dates: year, month, and which release of that month. A fourth part
 means that it only repairs that release: 26.12.01.01.
 
+## Unreleased
+
+- **Themes:** `N_Theme` is the look of every widget, in one place. Icyus is the
+  default; an app's theme only says what is different: colour roles, corners,
+  gaps, control heights, font, accent, density, and how boxes, check boxes,
+  switches, sliders, rows, focus rings, shadows, arrows and popups are drawn.
+  From a JSON file (`N_Theme::load()`, mistakes reported with line and column),
+  from code, or by overriding parts. `NTK_THEME=file.json` tries one on any app.
+  Example: `examples/themes/graphite.theme.json`. See [docs/themes.md](docs/themes.md).
+- **Natural sizes:** `N_Widget::natural_size()` says how big a widget needs to be
+  for its label, in the theme's sizes. `N_Flex::fit()` and `fit_all()` give
+  children that size, so labels are never cut off; a new theme, density or text
+  size lays them out again.
+- **Windows:** text is measured and drawn with DirectWrite: kerning, smoother
+  letters, the same widths as drawn. `NTK_DIRECTWRITE=0` goes back to GDI.
+- **Labels are copied.** `label()` and constructors keep their own copy of the
+  text, so a `std::string`'s `c_str()` is safe. (FLTK kept the pointer.)
+  `label(type, data)` still keeps its data as given.
+- **Fixed:** a field without the focus showed the end of a long value
+  (`.0000` for `1.0000`); it shows the start now.
 ## 26.12.01
 
 NTK's first version. It has all of the [roadmap](docs/roadmap.md) up to *Later*.
