@@ -12,6 +12,15 @@ means that it only repairs that release: 26.12.01.01.
   From a JSON file (`N_Theme::load()`, mistakes reported with line and column),
   from code, or by overriding parts. `NTK_THEME=file.json` tries one on any app.
   Example: `examples/themes/graphite.theme.json`. See [docs/themes.md](docs/themes.md).
+- **New controls:** `N_Segmented` (one of a few choices side by side, the chosen
+  one sliding over: views, modes, workspaces), `N_Slider_Field` (a number field
+  you drag sideways or click to type in, filled as far as its value goes) and
+  `N_Color_Button` (a swatch and its code; opens the colour chooser). All three
+  follow the theme, size themselves for `N_Flex::fit()`, work from the keyboard
+  and show to screen readers (a tab list, a slider, a button).
+- **Colour chooser:** in the Icyus look: rounded picture and brightness bar, round
+  handles, the numbers in fields, before and after in one swatch, OK as the main
+  action; mode names "0–1", "0–255", "Hex", "HSV".
 - **Natural sizes:** `N_Widget::natural_size()` says how big a widget needs to be
   for its label, in the theme's sizes. `N_Flex::fit()` and `fit_all()` give
   children that size, so labels are never cut off; a new theme, density or text

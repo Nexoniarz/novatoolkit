@@ -16,6 +16,8 @@
 
 #include <NTK/Ntk.H>
 #include <NTK/N_Color_Chooser.H>
+#include <NTK/N_Icyus.H>
+#include "n_icyus.h"
 #include <NTK/n_draw.H>
 #include <NTK/math.h>
 #include <stdio.h>
@@ -90,10 +92,10 @@ enum {
   M_HSV         /**< mode() of N_Color_Chooser showing HSV values */
 };
 static const N_Menu_Item mode_menu[] = {
-  {"rgb"},
-  {"byte"},
-  {"hex"},
-  {"hsv"},
+  {"0\xE2\x80\x93" "1"},
+  {"0\xE2\x80\x93" "255"},
+  {"Hex"},
+  {"HSV"},
   {0}
 };
 
@@ -299,33 +301,42 @@ int Flcc_HueBox::handle_key(int key) {
 #endif // !NTK_DOXYGEN
 
 #ifndef NTK_DOXYGEN
+// The corners outside a rounded rectangle, filled with what's behind it (the picture is square).
+static void round_corners(int x, int y, int w, int h, double r, N_Color bg) {
+  int k = int(r + 0.5);
+  n_icyus_rrect_line(x - k, y - k, w + 2 * k, h + 2 * k, 2 * r, bg, k);
+}
+
+// A handle on the picture: the colour it's on, in a white ring with a soft dark edge.
+static void color_handle(double cx, double cy, double R, uchar r, uchar g, uchar b) {
+  n_icyus_circle_fill(cx, cy, R + 1.5, n_rgb_color(0, 0, 0));
+  n_icyus_circle_fill(cx, cy, R, NTK_WHITE);
+  n_icyus_circle_fill(cx, cy, R - 2.5, n_rgb_color(r, g, b));
+}
+
 void Flcc_HueBox::draw() {
-  if (damage()&NTK_DAMAGE_ALL) draw_box();
-  int x1 = x()+Ntk::box_dx(box());
-  int yy1 = y()+Ntk::box_dy(box());
-  int w1 = w()-Ntk::box_dw(box());
-  int h1 = h()-Ntk::box_dh(box());
-  if (w1>0 && h1>0) {
-    if (damage() == NTK_DAMAGE_EXPOSE) n_push_clip(x1+px,yy1+py,6,6);
-    n_draw_image(generate_image, this, x1, yy1, w1, h1);
-    if (damage() == NTK_DAMAGE_EXPOSE) n_pop_clip();
-  }
+  int x1 = x(), yy1 = y(), w1 = w(), h1 = h();
+  if (w1 <= 0 || h1 <= 0) return;
+  n_draw_image(generate_image, this, x1, yy1, w1, h1);
+  double rad = N_Icyus::shape(ICYUS_SHAPE_SM);
+  round_corners(x1, yy1, w1, h1, rad, n_icyus_parent_bg(this));
   N_Color_Chooser* c = (N_Color_Chooser*)parent();
-#ifdef CIRCLE
-  int X = int(.5*(cos(c->hue()*(M_PI/3.0))*c->saturation()+1) * (w1-6));
-  int Y = int(.5*(1-sin(c->hue()*(M_PI/3.0))*c->saturation()) * (h1-6));
+#ifdef CIRCLE // (as tohs(): the hue round the middle, the saturation out from it)
+  int X = int(.5*(cos(c->hue()*(M_PI/3.0))*c->saturation()+1) * (w1-1));
+  int Y = int(.5*(1-sin(c->hue()*(M_PI/3.0))*c->saturation()) * (h1-1));
 #else
-  int X = int(c->hue()/6.0*(w1-6));
-  int Y = int((1-c->saturation())*(h1-6));
+  int X = int(c->hue()/6.0*(w1-1));
+  int Y = int((1-c->saturation())*(h1-1));
 #endif
-  if (X < 0) X = 0; else if (X > w1-6) X = w1-6;
-  if (Y < 0) Y = 0; else if (Y > h1-6) Y = h1-6;
-  //  n_color(c->value()>.75 ? NTK_BLACK : NTK_WHITE);
-  if (w1>0 && h1>0) {
-    n_push_clip(x1,yy1,w1,h1);
-    draw_box(NTK_UP_BOX,x1+X,yy1+Y,6,6,Ntk::focus() == this ? NTK_FOREGROUND_COLOR : NTK_GRAY);
-    n_pop_clip();
-  }
+  if (X < 0) X = 0; else if (X > w1-1) X = w1-1;
+  if (Y < 0) Y = 0; else if (Y > h1-1) Y = h1-1;
+  double r, g, b;
+  N_Color_Chooser::hsv2rgb(c->hue(), c->saturation(), c->value(), r, g, b);
+  n_push_clip(x1 - 10, yy1 - 10, w1 + 20, h1 + 20);
+  color_handle(x1 + X + 0.5, yy1 + Y + 0.5, 7, uchar(255*r+.5), uchar(255*g+.5), uchar(255*b+.5));
+  if (Ntk::focus() == this && N_Icyus::focus_visible())
+    n_icyus_rrect_line(x1 + X - 11, yy1 + Y - 11, 23, 23, 11.5, N_Icyus::color(ICYUS_SIGNAL), 2);
+  n_pop_clip();
   px = X; py = Y;
 }
 #endif // !NTK_DOXYGEN
@@ -378,21 +389,25 @@ static void generate_vimage(void* vv, int X, int Y, int W, uchar* buf) {
 
 #ifndef NTK_DOXYGEN
 void Flcc_ValueBox::draw() {
-  if (damage()&NTK_DAMAGE_ALL) draw_box();
   N_Color_Chooser* c = (N_Color_Chooser*)parent();
   c->hsv2rgb(c->hue(),c->saturation(),1.0,tr,tg,tb);
-  int x1 = x()+Ntk::box_dx(box());
-  int yy1 = y()+Ntk::box_dy(box());
-  int w1 = w()-Ntk::box_dw(box());
-  int h1 = h()-Ntk::box_dh(box());
-  if (w1>0 && h1>0) {
-    if (damage() == NTK_DAMAGE_EXPOSE) n_push_clip(x1,yy1+py,w1,6);
-    n_draw_image(generate_vimage, this, x1, yy1, w1, h1);
-    if (damage() == NTK_DAMAGE_EXPOSE) n_pop_clip();
-  }
-  int Y = int((1-c->value()) * (h1-6));
-  if (Y < 0) Y = 0; else if (Y > h1-6) Y = h1-6;
-  draw_box(NTK_UP_BOX,x1,yy1+Y,w1,6,Ntk::focus() == this ? NTK_FOREGROUND_COLOR : NTK_GRAY);
+  int x1 = x(), yy1 = y(), w1 = w(), h1 = h();
+  if (w1 <= 0 || h1 <= 0) return;
+  n_draw_image(generate_vimage, this, x1, yy1, w1, h1);
+  double rad = N_Icyus::shape(ICYUS_SHAPE_SM);
+  if (rad > w1 / 2.0) rad = w1 / 2.0;
+  round_corners(x1, yy1, w1, h1, rad, n_icyus_parent_bg(this));
+  int Y = int((1-c->value()) * (h1-1));
+  if (Y < 0) Y = 0; else if (Y > h1-1) Y = h1-1;
+  double v = c->value();
+  n_push_clip(x1 - 10, yy1 - 10, w1 + 20, h1 + 20);
+  // a ring across the bar at the value, in the colour there
+  n_icyus_rrect_fill(x1 - 3, yy1 + Y - 5.5, w1 + 6, 11, 5.5, n_rgb_color(0, 0, 0));
+  n_icyus_rrect_fill(x1 - 2, yy1 + Y - 4.5, w1 + 4, 9, 4.5, NTK_WHITE);
+  n_icyus_rrect_fill(x1, yy1 + Y - 2.5, w1, 5, 2.5, n_rgb_color(uchar(255*tr*v+.5), uchar(255*tg*v+.5), uchar(255*tb*v+.5)));
+  if (Ntk::focus() == this && N_Icyus::focus_visible())
+    n_icyus_rrect_line(x1 - 6, yy1 + Y - 9, w1 + 12, 18, 9, N_Icyus::color(ICYUS_SIGNAL), 2);
+  n_pop_clip();
   py = Y;
 }
 #endif // !NTK_DOXYGEN
@@ -565,16 +580,38 @@ N_Color_Chooser::N_Color_Chooser(int X, int Y, int W, int H, const char* L)
   hue_ = 0.0;
   saturation_ = 0.0;
   value_ = 0.0;
-  huebox.box(NTK_DOWN_FRAME);
-  valuebox.box(NTK_DOWN_FRAME);
+  huebox.box(NTK_NO_BOX);
+  valuebox.box(NTK_NO_BOX);
   choice.menu(mode_menu);
   set_valuators();
   rvalue.callback(rgb_cb);
   gvalue.callback(rgb_cb);
   bvalue.callback(rgb_cb);
   choice.callback(mode_cb);
-  choice.box(NTK_THIN_UP_BOX);
-  choice.textfont(NTK_HELVETICA_BOLD_ITALIC);
+  choice.copy_tooltip("How the numbers are written");
+  rvalue.copy_tooltip("Red"); gvalue.copy_tooltip("Green"); bvalue.copy_tooltip("Blue");
+  resize(x(), y(), w(), h());
+}
+
+/**
+  Lays out the picker: the picture and the brightness bar take what the column
+  of numbers (the mode and three fields) leaves.
+*/
+void N_Color_Chooser::resize(int X, int Y, int W, int H) {
+  N_Widget::resize(X, Y, W, H);
+  const int gap = 8, bar = 18, col = W >= 260 ? 104 : 72;
+  int fh = (H - 3 * gap) / 4;
+  if (fh > N_Icyus::size(ICYUS_SIZE_CONTROL_SM)) fh = N_Icyus::size(ICYUS_SIZE_CONTROL_SM);
+  int hw = W - col - bar - 2 * gap - 2;
+  if (hw < 20) hw = 20;
+  huebox.resize(X, Y, hw, H);
+  valuebox.resize(X + hw + gap + 1, Y, bar, H);
+  int cx = X + W - col;
+  choice.resize(cx, Y, col, fh);
+  rvalue.resize(cx, Y + (fh + gap), col, fh);
+  gvalue.resize(cx, Y + 2 * (fh + gap), col, fh);
+  bvalue.resize(cx, Y + 3 * (fh + gap), col, fh);
+  resize_box.resize(X, Y, hw, H);
 }
 
 ////////////////////////////////////////////////////////////////
@@ -588,16 +625,21 @@ class ColorChip : public N_Widget {
   void draw() NTK_OVERRIDE;
 public:
   uchar r,g,b;
+  uchar r0, g0, b0;     // what it was (the left half)
   ColorChip(int X, int Y, int W, int H) : N_Widget(X,Y,W,H) {
-    box(NTK_ENGRAVED_FRAME);}
+    box(NTK_NO_BOX); r = g = b = r0 = g0 = b0 = 0; }
 };
 
+// Before and after, side by side in one rounded swatch.
 void ColorChip::draw() {
-  if (damage()&NTK_DAMAGE_ALL) draw_box();
-  n_rectf(x()+Ntk::box_dx(box()),
-           y()+Ntk::box_dy(box()),
-           w()-Ntk::box_dw(box()),
-           h()-Ntk::box_dh(box()),r,g,b);
+  N_Color bg = n_icyus_parent_bg(this);
+  n_rectf(x(), y(), w(), h(), bg);
+  double rad = N_Icyus::shape(ICYUS_SHAPE_SM);
+  n_icyus_rrect_fill(x(), y(), w(), h(), rad, n_rgb_color(r, g, b));
+  n_push_clip(x(), y(), w() / 2, h());
+  n_icyus_rrect_fill(x(), y(), w(), h(), rad, n_rgb_color(r0, g0, b0));
+  n_pop_clip();
+  n_icyus_rrect_line(x(), y(), w(), h(), rad, N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE), 0.18f), 1);
 }
 
 static void chooser_cb(N_Widget* o, void* vv) {
@@ -649,19 +691,23 @@ static void cc_cancel_cb (N_Widget *o, void *p) {
  */
 int n_color_chooser(const char* name, double& r, double& g, double& b, int cmode) {
   int ret = 0;
-  N_Window window(215,200,name);
+  const int pad = 16, bh = N_Icyus::size(ICYUS_SIZE_CONTROL_SM), W = 360, ch = 200;
+  N_Window window(W, pad + ch + pad + bh + pad, name);
   window.callback(cc_cancel_cb,&ret);
-  N_Color_Chooser chooser(10, 10, 195, 115);
-  ColorChip ok_color(10, 130, 95, 25);
-  N_Return_Button ok_button(10, 165, 95, 25, n_ok);
-  ok_button.callback(cc_ok_cb,&ret);
-  ColorChip cancel_color(110, 130, 95, 25);
-  cancel_color.r = uchar(255*r+.5); ok_color.r = cancel_color.r;
-  ok_color.g = cancel_color.g = uchar(255*g+.5);
-  ok_color.b = cancel_color.b = uchar(255*b+.5);
-  N_Button cancel_button(110, 165, 95, 25, n_cancel);
+  N_Color_Chooser chooser(pad, pad, W - 2 * pad, ch);
+  const int by = pad + ch + pad;
+  ColorChip ok_color(pad, by, 96, bh);
+  ok_color.copy_tooltip("Before and after");
+  ok_color.r0 = ok_color.r = uchar(255*r+.5);
+  ok_color.g0 = ok_color.g = uchar(255*g+.5);
+  ok_color.b0 = ok_color.b = uchar(255*b+.5);
+  N_Button cancel_button(W - pad - 2 * 96 - 8, by, 96, bh, n_cancel);
   cancel_button.callback(cc_cancel_cb,&ret);
+  N_Return_Button ok_button(W - pad - 96, by, 96, bh, n_ok);
+  N_Icyus::style(&ok_button, ICYUS_STYLE_PRIMARY);
+  ok_button.callback(cc_ok_cb,&ret);
   window.resizable(chooser);
+  window.size_range(260, 200);
   chooser.rgb(r,g,b);
   chooser.callback(chooser_cb, &ok_color);
   if (cmode!=-1) chooser.mode(cmode);

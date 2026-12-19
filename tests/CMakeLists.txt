@@ -22,6 +22,7 @@ target_sources(ntk-tests PRIVATE
   test_header_bar.cxx
   test_keyboard.cxx
   test_language.cxx
+  test_controls.cxx
   test_layout.cxx
   test_model.cxx
   test_rich.cxx

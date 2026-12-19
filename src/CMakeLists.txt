@@ -92,6 +92,8 @@ set(CPPFILES
   N_Scheme_Choice.cxx
   N_Screen_Driver.cxx
   N_Scroll.cxx
+  N_Segmented.cxx
+  N_Slider_Field.cxx
   N_Scrollbar.cxx
   N_Shared_Image.cxx
   N_Shortcut_Button.cxx
@@ -192,6 +194,7 @@ set(CPPFILES
   N_Action.cxx
   N_Undo_Stack.cxx
   N_Command_Palette.cxx
+  N_Color_Button.cxx
   N_Data_View.cxx
   N_Calendar.cxx
   N_Language.cxx
