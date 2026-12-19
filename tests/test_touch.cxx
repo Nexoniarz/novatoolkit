@@ -6,6 +6,7 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Slider.H>
 #include <NTK/N_Text_Editor.H>
+#include <NTK/N_Icyus.H>
 
 static double now = 100;                          // seconds; time passes as we say
 static N_Window *only = 0;
@@ -18,6 +19,7 @@ struct Finger {                                   // on a window, in its coordin
   void down(int x, int y) { n_touch_down(only->x() + x, only->y() + y, now += 0.01); }
   void move(int x, int y) { n_touch_move(only->x() + x, only->y() + y, now += 0.02); }
   void up(int x, int y) { n_touch_up(only->x() + x, only->y() + y, now += 0.01); }
+  void settle() { n_touch_stop(); now += 3; }    // a list swiped hard glides on: till it stops
 };
 
 struct Pad : N_Widget {                           // takes what it is told to
@@ -73,8 +75,13 @@ TEST(touch_scrolls) {
   f.up(50, 40);
   CHECK(abs(l.vposition() - 60) <= 4);            // the list follows the finger
   CHECK_EQ(l.value(), 0);                         // and nothing is selected
+  if (!N_Icyus::reduced_motion()) {               // it glides on: a tap only stops that
+    f.down(50, 50); f.up(50, 50);
+    CHECK_EQ(l.value(), 0);
+  }
+  f.settle();
   f.down(50, 50); f.up(50, 50);
-  CHECK(l.value() > 1);                           // a tap does that
+  CHECK(l.value() > 1);                           // a tap on a still list selects
   int at = l.vposition();
   f.down(50, 50);
   for (int y = 60; y <= 150; y += 10) f.move(50, y);
@@ -97,6 +104,7 @@ TEST(touch_long_press_selects_text) {
   for (int y = 25; y >= 5; y -= 5) f.move(30, y);
   f.up(30, 5);
   CHECK(!buf.selected());                         // moved, not selected
+  f.settle();
   f.down(20, 40);
   wait_until([] { return false; }, 0.6);
   f.move(60, 40); f.move(120, 40);

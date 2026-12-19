@@ -119,7 +119,8 @@ TEST(uia_provider) {
   // the second item, found at its place
   int X, Y, W, H;
   CHECK(N_Accessible::item_box(&list, 1, X, Y, W, H));
-  POINT pt = { X + 5, Y + 5 };
+  float s = Ntk::screen_scale(win.screen_num());   // (UI Automation works in the screen's pixels)
+  POINT pt = { int((X + 5) * s), int((Y + 5) * s) };
   ClientToScreen(n_xid(&win), &pt);
   IRawElementProviderFragmentRoot *fr = 0;
   f->get_FragmentRoot(&fr);

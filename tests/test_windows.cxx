@@ -103,11 +103,15 @@ TEST(windows_see_through) {
   CHECK(win.translucent());
   wait_until([&] { return !win.damage() && !child.damage(); });
   Ntk::wait(0.3);
+  // in the screen's pixels: 300 x 200 is 375 x 250 at 125%
+  float s = Ntk::screen_scale(win.screen_num());
+  int W = int(300 * s + 0.5), H = int(200 * s + 0.5);
+  auto at_px = [&](int x, int y) { return int(y * s) * W + int(x * s); };
   BITMAPINFO i;
   memset(&i, 0, sizeof(i));
   i.bmiHeader.biSize = sizeof(i.bmiHeader);
-  i.bmiHeader.biWidth = 300;
-  i.bmiHeader.biHeight = -200;
+  i.bmiHeader.biWidth = W;
+  i.bmiHeader.biHeight = -H;
   i.bmiHeader.biPlanes = 1;
   i.bmiHeader.biBitCount = 32;
   DWORD *bits = 0;
@@ -119,13 +123,13 @@ TEST(windows_see_through) {
   };
   auto say = [&](const char *what, DWORD p) { char t[80]; snprintf(t, sizeof(t), "%s: %08lx", what, (unsigned long)p); check_failed(__FILE__, __LINE__, t); };
   HDC from = GetDC(n_xid(&win));                              // what was given: premultiplied
-  BitBlt(dc, 0, 0, 300, 200, from, 0, 0, SRCCOPY);
+  BitBlt(dc, 0, 0, W, H, from, 0, 0, SRCCOPY);
   ReleaseDC(n_xid(&win), from);
   GdiFlush();
-  if (!near_to(bits[20 * 300 + 20], 100, 0, 0)) say("background", bits[20 * 300 + 20]);
-  if (!near_to(bits[70 * 300 + 120], 0, 0, 200)) say("solid", bits[70 * 300 + 120]);
-  CHECK_EQ(n_windows_see_through_pixel(&win, 20, 20) >> 24, 127u);       // how solid each is
-  CHECK_EQ(n_windows_see_through_pixel(&win, 120, 70) >> 24, 255u);
+  if (!near_to(bits[at_px(20, 20)], 100, 0, 0)) say("background", bits[at_px(20, 20)]);
+  if (!near_to(bits[at_px(150, 100)], 0, 0, 200)) say("solid", bits[at_px(150, 100)]);
+  CHECK_EQ(n_windows_see_through_pixel(&win, int(20 * s), int(20 * s)) >> 24, 127u);   // how solid each is
+  CHECK_EQ(n_windows_see_through_pixel(&win, int(150 * s), int(100 * s)) >> 24, 255u);
   bool wine = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != 0;
   if (!wine) {                                                // there is a desktop that blends
     // above whatever else is there, such as the console the tests run in
@@ -136,12 +140,12 @@ TEST(windows_see_through) {
     from = GetDC(0);
     POINT at = { 0, 0 };
     ClientToScreen(n_xid(&win), &at);
-    BitBlt(dc, 0, 0, 300, 200, from, at.x, at.y, SRCCOPY);
+    BitBlt(dc, 0, 0, W, H, from, at.x, at.y, SRCCOPY);
     ReleaseDC(0, from);
     GdiFlush();
-    if (!near_to(bits[20 * 300 + 20], 228, 128, 128)) say("background on the screen", bits[20 * 300 + 20]);
-    if (!near_to(bits[70 * 300 + 120], 0, 0, 200)) say("solid on the screen", bits[70 * 300 + 120]);
-    if (!near_to(bits[70 * 300 + 220], 0, 200, 0)) say("child on the screen", bits[70 * 300 + 220]);
+    if (!near_to(bits[at_px(20, 20)], 228, 128, 128)) say("background on the screen", bits[at_px(20, 20)]);
+    if (!near_to(bits[at_px(150, 100)], 0, 0, 200)) say("solid on the screen", bits[at_px(150, 100)]);
+    if (!near_to(bits[at_px(225, 75)], 0, 200, 0)) say("child on the screen", bits[at_px(225, 75)]);
   }
   DeleteDC(dc);
   DeleteObject(map);

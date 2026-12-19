@@ -77,6 +77,10 @@ public:
   /** Order of two rows by a column: below 0, 0 or above 0. By default
     compare_text() of the two cells; override it for dates, sizes... */
   virtual int compare(int row_a, int row_b, int column) const;
+  /** A cell's text where the model keeps it, or 0 if it makes it when asked
+    (text() is used then). Sorting and searching read it without copying:
+    a model of stored strings that gives it sorts many times faster. */
+  virtual const char *text_ref(int row, int column) const { (void)row; (void)column; return 0; }
 
   // Editing in the view. Nothing can be edited unless a model says so.
   /** True if the user may change this cell. */
@@ -142,6 +146,7 @@ public:
   int rows() const NTK_OVERRIDE { return (int)rows_.size(); }
   int columns() const NTK_OVERRIDE { return columns_; }
   std::string text(int row, int column) const NTK_OVERRIDE;
+  const char *text_ref(int row, int column) const NTK_OVERRIDE;
 
   /** Lets the user change the cells of a column (-1: of every column). */
   void allow_edit(int column, bool on = true);
