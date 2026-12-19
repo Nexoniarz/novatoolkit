@@ -241,6 +241,7 @@ static void changed() {
 // N_Theme::use(): another theme (colours, accent, mode, font)
 void n_icyus_theme_changed() {
   if (Ntk::is_scheme("icyus")) { n_icyus_unload_font(); n_icyus_load_font(); }
+  n_icyus_forget_shadows();
   changed();
   n_layout_changed();
   if (!Ntk::is_scheme("icyus")) n_icyus_notify();

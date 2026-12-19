@@ -22,6 +22,7 @@ extern bool n_keyboard_focus;          // last input was the keyboard: show focu
 int  n_icyus_box_is_round(N_Boxtype b);   // a box type the icyus scheme draws with round corners
 void n_icyus_notify();                  // tell N_Icyus listeners
 void n_icyus_theme_changed();           // N_Theme::use(): roles, font, redraw
+void n_icyus_forget_shadows();         // the theme changed: shadow pictures are made again
 void n_layout_changed();                // sizes may have changed: layouts are done again (N_Flex.cxx)
 bool n_icyus_has_rim(N_Color c);        // neutral surfaces get a rim, coloured fills don't
 void n_icyus_load_font();

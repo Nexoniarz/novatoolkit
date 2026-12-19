@@ -5,6 +5,11 @@
 #include <NTK/N_Icyus.H>
 #include <NTK/N_Theme.H>
 #include <NTK/Ntk.H>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_RGB_Image.H>
+#include <NTK/n_draw.H>
+#include <stdio.h>
+#include <string.h>
 
 static unsigned rgb_of(Icyus_Role r) {
   N_Color c = N_Icyus::rgb(r);
@@ -165,4 +170,44 @@ TEST(theme_deleted_while_in_use_gives_icyus_back) {
   CHECK(&N_Theme::current() == t);
   delete t;
   CHECK(!strcmp(N_Theme::current().name(), "Icyus"));
+}
+
+
+// Shadows are kept between draws: the same pixels as worked out fresh, wherever the box is.
+void n_icyus_shadow(int x, int y, int w, int h, double r, int level);
+void n_icyus_forget_shadows();
+static N_RGB_Image *shadow_at(int x, int y) {
+  N_Image_Surface s(300, 200);
+  N_Surface_Device::push_current(&s);
+  n_color(NTK_WHITE);
+  n_rectf(0, 0, 300, 200);
+  n_icyus_shadow(x, y, 120, 80, 8, 2);
+  N_RGB_Image *img = s.image();
+  N_Surface_Device::pop_current();
+  return img;
+}
+
+TEST(shadows_are_kept_and_the_same) {
+  n_icyus_forget_shadows();
+  N_RGB_Image *fresh = shadow_at(40, 40);
+  N_RGB_Image *kept = shadow_at(90, 70);           // the pieces come from the cache
+  int d = fresh->d(), W = fresh->data_w(), H = fresh->data_h(), differ = 0, dark = 0;
+  for (int y = 0; y + 30 < H; y++)
+    for (int x = 0; x + 50 < W; x++) {
+      const uchar *a = fresh->array + ((size_t)y * W + x) * d;
+      const uchar *b = kept->array + ((size_t)(y + 30) * W + x + 50) * d;
+      if (memcmp(a, b, 3)) differ++;
+      if (a[0] < 250) dark++;
+    }
+  CHECK(dark > 100);                                // a shadow was drawn
+  CHECK_EQ(differ, 0);
+  N_Timestamp t0 = Ntk::now();
+  for (int i = 0; i < 50; i++) delete shadow_at(40 + i, 40);
+  double kept_time = Ntk::seconds_since(t0);
+  t0 = Ntk::now();
+  for (int i = 0; i < 50; i++) { n_icyus_forget_shadows(); delete shadow_at(40, 40); }
+  double fresh_time = Ntk::seconds_since(t0);
+  printf("    shadows: %.1f ms kept, %.1f ms worked out\n", kept_time * 20, fresh_time * 20);
+  CHECK(kept_time < fresh_time);
+  delete fresh; delete kept;
 }

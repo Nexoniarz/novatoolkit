@@ -479,6 +479,7 @@ int n_icyus_box_is_round(N_Boxtype b) {
 
 #include <NTK/N_Widget.H>
 #include <NTK/N_Group.H>
+#include <map>
 
 N_Color n_icyus_parent_bg(const N_Widget *w) {
   for (N_Widget *p = w->parent(); p; p = p->parent())
@@ -629,6 +630,20 @@ void n_icyus_draw_opening(N_Window *win, N_RGB_Image *img, double R, double sx, 
 
 double n_icyus_shadow_alpha = 1;
 
+// Shadow pieces, kept: a piece's colours depend on its size and place beside the box, not on
+// where the box is, so a menu or a card that is drawn again (or moved) costs one picture copy
+// per piece instead of a blur worked out per pixel. Forgotten after a while, and when the
+// theme changes (the colours are in the key).
+struct Shadow_Key {
+  int level, piece, W, H, mx, my, pad, small_w, small_h; long r, boost, alpha;
+  bool operator<(const Shadow_Key &o) const { return memcmp(this, &o, sizeof(*this)) < 0; }
+};
+static std::map<Shadow_Key, N_RGB_Image *> shadow_cache;
+void n_icyus_forget_shadows() {
+  for (auto &k : shadow_cache) delete k.second;
+  shadow_cache.clear();
+}
+
 static void icyus_shadow(int x, int y, int w, int h, double r, int level) {
   static const Icyus_Shadow E[ICYUS_ELEVATION_COUNT][2] = ICYUS_ELEVATIONS;
   if (level <= 0 || w <= 0 || h <= 0) return;
@@ -673,6 +688,15 @@ static void icyus_shadow(int x, int y, int w, int h, double r, int level) {
     if (col == 1) { H = pad; if (row == 2) Y = y + h; }
     if (row == 1) { W = pad; if (col == 2) X = x + w; }
     if (W <= 0 || H <= 0 || !n_not_clipped(X, Y, W, H)) continue;
+    Shadow_Key key;
+    memset(&key, 0, sizeof(key));            // (no padding with old bytes: memcmp compares it)
+    key.level = level; key.piece = row * 3 + col; key.W = W; key.H = H; key.mx = mx; key.my = my;
+    key.pad = pad; key.r = lround(r * 64); key.boost = lround(boost * 64);
+    key.alpha = lround(n_icyus_shadow_alpha * 4096);
+    // a box smaller than its corners: the far side is near enough to matter
+    key.small_w = mx < m ? w : 0; key.small_h = my < m ? h : 0;
+    auto found = shadow_cache.find(key);
+    if (found != shadow_cache.end()) { found->second->draw(X, Y); continue; }
     uchar *img = new uchar[(size_t)W * H * 4], *p = img;
     for (int yy = 0; yy < H; yy++)
       for (int xx = 0; xx < W; xx++, p += 4) {
@@ -680,8 +704,11 @@ static void icyus_shadow(int x, int y, int w, int h, double r, int level) {
         else if (row == 1 && yy) memcpy(p, p - (size_t)W * 4, 4);
         else at(X + xx, Y + yy, p);
       }
-    N_RGB_Image(img, W, H, 4).draw(X, Y);
-    delete[] img;
+    if (shadow_cache.size() >= 96) n_icyus_forget_shadows();
+    N_RGB_Image *piece = new N_RGB_Image(img, W, H, 4);
+    piece->alloc_array = 1;                  // (the picture keeps its pixels)
+    shadow_cache[key] = piece;
+    piece->draw(X, Y);
   }
 }
 
