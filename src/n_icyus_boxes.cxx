@@ -14,6 +14,7 @@
 
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Graphics_Driver.H>
 #include <NTK/N_Icyus.H>
 #include "n_icyus.h"
 #include <NTK/N_Theme.H>
@@ -66,7 +67,26 @@ static double radius_for(int kind, int w, int h) {
 // first one. Shapes here are given by their edges, as widgets are, so paths
 // move by half a pixel. Without it edges blur over two pixels, and the last
 // one lies outside the widget, where nobody clears it.
-static const double HALF = 0.5;
+// Half a pixel of the screen, not of NTK's units: at 125% that is 0.4.
+#define HALF (0.5 / n_graphics_driver->scale())
+
+// Edges on whole pixels of the screen. At 125% or 150% an edge at a whole NTK unit can fall
+// inside a pixel, and a 1-unit line then spreads over two half-grey pixels, sharp at some
+// places and soft at others. Snapped, every edge and line is crisp at any scale.
+static double snap(double v) {
+  double s = n_graphics_driver->scale();
+  return floor(v * s + 0.5) / s;
+}
+static void snap_box(double &x, double &y, double &w, double &h) {
+  double x1 = snap(x + w), y1 = snap(y + h);
+  x = snap(x); y = snap(y);
+  w = x1 - x; h = y1 - y;
+}
+// a line width: whole pixels of the screen, at least one
+static double snap_width(double w) {
+  double s = n_graphics_driver->scale(), px = floor(w * s + 0.5);
+  return (px < 1 ? 1 : px) / s;
+}
 
 // A rounded rectangle path for n_begin_complex_polygon()/n_begin_loop().
 static void rrect_path(double x, double y, double w, double h, double r) {
@@ -96,14 +116,17 @@ static void rrect_path_back(double x, double y, double w, double h, double r) {
 
 void n_icyus_rrect_fill(double x, double y, double w, double h, double r, N_Color c) {
   if (w <= 0 || h <= 0) return;
+  snap_box(x, y, w, h);
   n_color(c);
   n_begin_complex_polygon();
   rrect_path(x, y, w, h, r);
   n_end_complex_polygon();
 }
 
-void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Color c, int width) {
+void n_icyus_rrect_line(double x, double y, double w, double h, double r, N_Color c, int line_width) {
   if (w <= 0 || h <= 0) return;
+  snap_box(x, y, w, h);
+  double width = snap_width(line_width);
   // a ring: the box, less the box inside the line (filled, not stroked: the same shape,
   // and drawn by the fast smooth fill on Windows)
   n_color(c);
@@ -527,6 +550,7 @@ void n_icyus_rrect4_line(double x, double y, double w, double h,
 void n_icyus_rrect4_fill(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c) {
   if (w <= 0 || h <= 0) return;
+  snap_box(x, y, w, h);
   double m = (w < h ? w : h) / 2;
   if (tl > m) tl = m; if (tr > m) tr = m; if (br > m) br = m; if (bl > m) bl = m;
   x -= HALF; y -= HALF;

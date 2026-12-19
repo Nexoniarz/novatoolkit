@@ -14,6 +14,7 @@ using std::min; using std::max;
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_RGB_Image.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Graphics_Driver.H>
 #include <NTK/N_Notify.H>
 #include <NTK/platform.H>
 #include <string.h>
@@ -263,4 +264,33 @@ TEST(windows_smooth_fill_is_fast) {
   CHECK(b.own < b.gdip);
 #endif
   win.hide();
+}
+
+// At 125% or 150% a 1-unit outline is still one sharp line of the screen's pixels, wherever it is.
+TEST(windows_outlines_are_sharp_when_scaled) {
+  float was = Ntk::screen_scale(0);
+  const float scales[] = { 1.0f, 1.25f, 1.5f };
+  for (float sc : scales) {
+    Ntk::screen_scale(0, sc);
+    for (int k = 0; k < 4; k++) {
+      N_Image_Surface s(60, 40, 1);
+      N_Surface_Device::push_current(&s);
+      n_rectf(0, 0, 60, 40, NTK_WHITE);
+      int x = 10 + k;
+      n_icyus_rrect_line(x, 5, 30, 20, 4, NTK_BLACK, 1);
+      float ds = n_graphics_driver->scale();
+      N_RGB_Image *img = s.image();
+      N_Surface_Device::pop_current();
+      int W = img->data_w(), d = img->d(), y = int(15 * ds), dark = 0, grey = 0;
+      for (int i = int((x - 1) * ds); i < int((x + 3) * ds); i++) {
+        int v = img->array[(y * W + i) * d];
+        if (v < 16) dark++; else if (v < 235) grey++;
+      }
+      char what[80];
+      snprintf(what, sizeof(what), "scale %.2f, x %d: %d dark, %d grey", ds, x, dark, grey);
+      if (dark != int(ds + 0.5) || grey) check_failed(__FILE__, __LINE__, what);
+      delete img;
+    }
+  }
+  Ntk::screen_scale(0, was);
 }

@@ -104,8 +104,9 @@ void N_GDI_Graphics_Driver::ellipse_unscaled(double xt, double yt, double rx, do
 
 #if USE_GDIPLUS
 
-// Points are kept in 1/16 of a pixel: whole pixels would make smooth shapes jagged.
-static const float SUB = 16;
+// Points are kept in 1/64 of a pixel: whole pixels would make smooth shapes jagged, and at
+// 125% or 150% sixteenths don't fall on the screen's pixels (a faint shadow beside lines).
+static const float SUB = 64;
 
 static void get_points(const POINT *from, int n, Gdiplus::PointF *to) {
   for (int i = 0; i < n; i++) to[i] = Gdiplus::PointF(from[i].x / SUB, from[i].y / SUB);
