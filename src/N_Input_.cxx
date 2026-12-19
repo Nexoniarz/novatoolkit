@@ -433,6 +433,9 @@ void N_Input_::drawtext(int X, int Y, int W, int H, bool draw_active) {
       } else if (curx < newscroll+threshold) {
         newscroll = curx-threshold;
       }
+      // without the focus a field shows its text from the start (FLTK kept it scrolled to the
+      // cursor, at the end of a value set by the program: "1.0000" showed as ".0000")
+      if (Ntk::focus() != this) newscroll = 0;
       if (newscroll < 0) newscroll = 0;
       if (newscroll != xscroll_) {
         xscroll_ = newscroll;

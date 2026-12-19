@@ -156,3 +156,28 @@ TEST(labels_are_copied) {
   CHECK(!b->label());
   delete b;
 }
+
+// A field without the focus shows its text from the start, not scrolled to the cursor.
+struct Peek_Input : N_Input {
+  using N_Input::N_Input;
+  int scroll() const { return xscroll(); }
+};
+
+TEST(unfocused_field_shows_its_start) {
+  N_Double_Window win(200, 60);
+  Peek_Input a(10, 10, 40, 24);
+  N_Input b(60, 10, 100, 24);
+  win.end();
+  show(&win);
+  a.value("1.0000000000");
+  a.insert_position(a.size());
+  b.take_focus();
+  win.redraw();
+  wait_until([&] { return !win.damage(); });
+  CHECK_EQ(a.scroll(), 0);
+  a.take_focus();                                     // typing in it: the cursor shows
+  win.redraw();
+  wait_until([&] { return a.scroll() > 0; });
+  CHECK(a.scroll() > 0);
+  win.hide();
+}
