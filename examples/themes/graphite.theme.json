@@ -1,0 +1,25 @@
+{
+  // Graphite: neutral grey surfaces, one strong accent. For tools and editors,
+  // where the work should be the most colourful thing on the screen.
+  "name": "Graphite",
+  "accent": "#c8102e",
+  "vivid": true,
+  "density": "compact",
+  "colors": {
+    "surface":                   { "light": "#f4f4f5", "dark": "#1e1e20" },
+    "surface-dim":               { "light": "#e4e4e7", "dark": "#18181a" },
+    "surface-bright":            { "light": "#ffffff", "dark": "#2c2c2f" },
+    "surface-container-lowest":  { "light": "#ffffff", "dark": "#141416" },
+    "surface-container-low":     { "light": "#f0f0f1", "dark": "#222225" },
+    "surface-container":         { "light": "#ebebed", "dark": "#26262a" },
+    "surface-container-high":    { "light": "#e4e4e7", "dark": "#2c2c30" },
+    "surface-container-highest": { "light": "#dcdce0", "dark": "#333337" },
+    "on-surface":                { "light": "#18181b", "dark": "#ececee" },
+    "on-surface-variant":        { "light": "#52525b", "dark": "#a1a1aa" },
+    "outline":                   { "light": "#8e8e96", "dark": "#6b6b73" },
+    "outline-variant":           { "light": "#d4d4d8", "dark": "#3a3a3f" },
+    "secondary-container":       { "light": "#e4e4e7", "dark": "#3a3a40" },
+    "on-secondary-container":    { "light": "#18181b", "dark": "#f4f4f5" }
+  },
+  "shapes": { "sm": 4, "md": 6, "lg": 8 }
+}

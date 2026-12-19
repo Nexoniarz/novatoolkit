@@ -21,6 +21,7 @@ void n_icyus_install_boxtypes();
 extern bool n_keyboard_focus;          // last input was the keyboard: show focus rings
 int  n_icyus_box_is_round(N_Boxtype b);   // a box type the icyus scheme draws with round corners
 void n_icyus_notify();                  // tell N_Icyus listeners
+void n_icyus_theme_changed();           // N_Theme::use(): roles, font, redraw
 bool n_icyus_has_rim(N_Color c);        // neutral surfaces get a rim, coloured fills don't
 void n_icyus_load_font();
 void n_icyus_portal_start();            // start following the desktop (Linux/BSD portal)

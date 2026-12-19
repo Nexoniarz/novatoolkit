@@ -16,6 +16,7 @@
 #include <NTK/n_draw.H>
 #include <NTK/N_Icyus.H>
 #include "n_icyus.h"
+#include <NTK/N_Theme.H>
 #include "N_Window_Driver.H"
 
 #include <math.h>
@@ -109,7 +110,7 @@ N_Color n_icyus_row_text(N_Color selection, N_Color text) {
                                           : n_contrast(text, selection);
 }
 
-void n_icyus_row(int x, int y, int w, int h, N_Color fill) {
+static void icyus_row(int x, int y, int w, int h, N_Color fill) {
   double r = N_Icyus::shape(ICYUS_SHAPE_MD), d = N_Icyus::shape(ICYUS_SHAPE_DRIFT);
   if (r > h / 2.0) r = h / 2.0;
   if (d > r) d = r;
@@ -123,7 +124,7 @@ void n_icyus_circle_fill(double cx, double cy, double r, N_Color c) {
   n_end_complex_polygon();
 }
 
-void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim, double radius) {
+static void icyus_popup_box(N_Window *w, N_Color fill, bool rim, double radius) {
   double R = radius >= 0 ? radius : N_Icyus::shape(ICYUS_SHAPE_SM);
   N_Color line = N_Icyus::color(ICYUS_OUTLINE_VARIANT);
   if (!w->translucent()) {
@@ -259,9 +260,9 @@ static void focus_ring(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Colo
   n_color(save);
 }
 
-void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h) { focus_ring(bt, x, y, w, h, 0, 0); }
 
-double n_icyus_box_radius(N_Boxtype bt, int w, int h) {
+
+static double icyus_box_radius(N_Boxtype bt, int w, int h) {
   if (bt == _FL_ROUND_UP_BOX || bt == _FL_ROUND_DOWN_BOX) return (w < h ? w : h) / 2.0;
   int kind = focus_kind(bt);
   return kind == 2 ? radius_for(2, w, h) : morph(radius_for(kind, w, h), w, h);
@@ -302,19 +303,34 @@ void n_icyus_ripple(int x, int y, int w, int h, double tl, double tr, double br,
 
 // ------------------------------------------------------------------ install
 
+// Each box type asks the theme in use; N_Theme::box() draws Icyus's.
+#define THEMED(fn, type) static void fn(int x, int y, int w, int h, N_Color c) { N_Theme::current().box(type, x, y, w, h, c); }
+THEMED(t_up_box, NTK_UP_BOX)
+THEMED(t_down_box, NTK_DOWN_BOX)
+THEMED(t_thin_up_box, NTK_THIN_UP_BOX)
+THEMED(t_thin_down_box, NTK_THIN_DOWN_BOX)
+THEMED(t_up_frame, NTK_UP_FRAME)
+THEMED(t_down_frame, NTK_DOWN_FRAME)
+THEMED(t_thin_up_frame, NTK_THIN_UP_FRAME)
+THEMED(t_thin_down_frame, NTK_THIN_DOWN_FRAME)
+THEMED(t_round_up_box, _FL_ROUND_UP_BOX)
+THEMED(t_round_down_box, _FL_ROUND_DOWN_BOX)
+#undef THEMED
+static void t_focus(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Color) { N_Theme::current().focus_ring(bt, x, y, w, h); }
+
 void n_icyus_install_boxtypes() {
   // dx, dy, dw, dh: how far inside the box its content starts. Fields keep
   // their text clear of the rounded corners.
-  Ntk::set_boxtype(NTK_UP_BOX,          up_box,         1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_BOX,        down_box,       7, 2, 14, 4, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_UP_BOX,     thin_up_box,    1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_DOWN_BOX,   thin_down_box,  1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_UP_FRAME,        up_frame,       1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_FRAME,      down_frame,     4, 4, 8, 8, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_UP_FRAME,   thin_frame,     1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_DOWN_FRAME, thin_frame,     1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(_FL_ROUND_UP_BOX,    round_up_box,   2, 2, 4, 4, focus_ring);
-  Ntk::set_boxtype(_FL_ROUND_DOWN_BOX,  round_down_box, 2, 2, 4, 4, focus_ring);
+  Ntk::set_boxtype(NTK_UP_BOX,          t_up_box,         1, 1, 2, 2, t_focus);
+  Ntk::set_boxtype(NTK_DOWN_BOX,        t_down_box,       7, 2, 14, 4, t_focus);
+  Ntk::set_boxtype(NTK_THIN_UP_BOX,     t_thin_up_box,    1, 1, 2, 2, t_focus);
+  Ntk::set_boxtype(NTK_THIN_DOWN_BOX,   t_thin_down_box,  1, 1, 2, 2, t_focus);
+  Ntk::set_boxtype(NTK_UP_FRAME,        t_up_frame,       1, 1, 2, 2, t_focus);
+  Ntk::set_boxtype(NTK_DOWN_FRAME,      t_down_frame,     4, 4, 8, 8, t_focus);
+  Ntk::set_boxtype(NTK_THIN_UP_FRAME,   t_thin_up_frame,     1, 1, 2, 2, t_focus);
+  Ntk::set_boxtype(NTK_THIN_DOWN_FRAME, t_thin_down_frame,     1, 1, 2, 2, t_focus);
+  Ntk::set_boxtype(_FL_ROUND_UP_BOX,    t_round_up_box,   2, 2, 4, 4, t_focus);
+  Ntk::set_boxtype(_FL_ROUND_DOWN_BOX,  t_round_down_box, 2, 2, 4, 4, t_focus);
 }
 
 // ------------------------------------------------------------------ controls
@@ -323,7 +339,7 @@ static double clamp01(double t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
 
 // The check box Icyus draws: 2px rounded square that fills with the accent
 // and shows a tick. \p t goes 0 (off) .. 1 (on); in between it fades.
-void n_icyus_draw_check(int x, int y, int s, double t, int active, N_Color bg) {
+static void icyus_check(int x, int y, int s, double t, int active, N_Color bg) {
   t = clamp01(t);
   N_Color edge = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
   N_Color fill = N_Icyus::color(ICYUS_PRIMARY);
@@ -356,7 +372,7 @@ void n_icyus_draw_check(int x, int y, int s, double t, int active, N_Color bg) {
 
 // The radio button: a 2px ring, and an accent dot that grows in (\p t may
 // go a little past 1: the spring).
-void n_icyus_draw_radio(int x, int y, int s, double t, int active, N_Color) {
+static void icyus_radio(int x, int y, int s, double t, int active, N_Color) {
   double c = clamp01(t);
   N_Color edge = N_Icyus::mix(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT), N_Icyus::color(ICYUS_PRIMARY), (float)c);
   if (!active) edge = n_inactive(edge);
@@ -373,7 +389,7 @@ void n_icyus_draw_radio(int x, int y, int s, double t, int active, N_Color) {
 // track primary, no rim, the handle 24px on-primary at 36px. Held: the handle 28px, where it is.
 // Under the pointer the handle is on-surface-variant (off) or primary-container (on).
 // Position and size move on the fast spring; colours fade (quick, effects easing).
-void n_icyus_draw_switch(int x, int y, int h, double t, int active, double press,
+static void icyus_switch(int x, int y, int h, double t, int active, double press,
                          double colour, double hover) {
   int w = n_icyus_switch_width(h);
   double c = colour < 0 ? clamp01(t) : clamp01(colour);
@@ -395,14 +411,14 @@ void n_icyus_draw_switch(int x, int y, int h, double t, int active, double press
   n_icyus_circle_fill(cx, y + h / 2.0, k / 2, knob);
 }
 
-int n_icyus_switch_width(int h) { return (h * 52 + 16) / 32; }
+static int icyus_switch_width(int h) { return (h * 52 + 16) / 32; }
 
 // The slider: a 16px pill track, accent before the handle and quiet after
 // it, with a gap around a thin tall handle.
 // pos: where the handle is, 0..1 from the left (or top), as NTK places it.
 // from_end: the accent runs from the right (or bottom) end to the handle.
 // fill: a meter: no handle, the accent part simply fills the track.
-void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
+static void icyus_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
                          int from_end, int fill, double press) {
   N_Color on   = N_Icyus::color(ICYUS_PRIMARY);
   N_Color off  = N_Icyus::color(ICYUS_SECONDARY_CONTAINER);
@@ -526,7 +542,7 @@ void n_icyus_gradient_pill(double x, double y, double w, double h, N_Color c1, N
 
 // An arrow: small, round-cornered lines. In the text colour it would be the
 // darkest thing on the widget, so it takes the quiet one.
-int n_icyus_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
+static int icyus_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
   if (t == NTK_ARROW_CHOICE) o = NTK_ORIENT_DOWN;
   int dx = 0, dy = 0;
   switch (o) {
@@ -613,7 +629,7 @@ void n_icyus_draw_opening(N_Window *win, N_RGB_Image *img, double R, double sx, 
 
 double n_icyus_shadow_alpha = 1;
 
-void n_icyus_shadow(int x, int y, int w, int h, double r, int level) {
+static void icyus_shadow(int x, int y, int w, int h, double r, int level) {
   static const Icyus_Shadow E[ICYUS_ELEVATION_COUNT][2] = ICYUS_ELEVATIONS;
   if (level <= 0 || w <= 0 || h <= 0) return;
   if (level >= ICYUS_ELEVATION_COUNT) level = ICYUS_ELEVATION_COUNT - 1;
@@ -699,3 +715,62 @@ void n_icyus_shadow_pixels(int w, int h, int level, double r, double scale, int 
                                (unsigned)(G * a + 0.5) << 8 | (unsigned)(B * a + 0.5);
     }
 }
+
+
+// ------------------------------------------------------------------ the theme
+// N_Theme's parts are Icyus's (above) unless a theme draws its own. Widgets
+// call the n_icyus_ names; they ask the theme in use.
+
+void N_Theme::box(N_Boxtype type, int x, int y, int w, int h, N_Color c) {
+  switch (type) {
+    case NTK_UP_BOX:          up_box(x, y, w, h, c); break;
+    case NTK_DOWN_BOX:        down_box(x, y, w, h, c); break;
+    case NTK_THIN_UP_BOX:     thin_up_box(x, y, w, h, c); break;
+    case NTK_THIN_DOWN_BOX:   thin_down_box(x, y, w, h, c); break;
+    case NTK_UP_FRAME:        up_frame(x, y, w, h, c); break;
+    case NTK_DOWN_FRAME:      down_frame(x, y, w, h, c); break;
+    case NTK_THIN_UP_FRAME:
+    case NTK_THIN_DOWN_FRAME: thin_frame(x, y, w, h, c); break;
+    case _FL_ROUND_UP_BOX:    round_up_box(x, y, w, h, c); break;
+    case _FL_ROUND_DOWN_BOX:  round_down_box(x, y, w, h, c); break;
+    default:                  n_draw_box(type, x, y, w, h, c); break;
+  }
+}
+
+double N_Theme::radius(N_Boxtype type, int w, int h) { return icyus_box_radius(type, w, h); }
+void N_Theme::focus_ring(N_Boxtype type, int x, int y, int w, int h) { ::focus_ring(type, x, y, w, h, 0, 0); }
+void N_Theme::check(int x, int y, int s, double on, bool active, N_Color bg) { icyus_check(x, y, s, on, active, bg); }
+void N_Theme::radio(int x, int y, int s, double on, bool active, N_Color bg) { icyus_radio(x, y, s, on, active, bg); }
+void N_Theme::toggle(int x, int y, int h, double on, bool active, double press, double colour, double hover) {
+  icyus_switch(x, y, h, on, active, press, colour, hover);
+}
+int N_Theme::toggle_width(int h) { return icyus_switch_width(h); }
+void N_Theme::slider(int x, int y, int w, int h, double pos, bool horizontal, bool active,
+                     bool from_end, bool fill, double press) {
+  icyus_slider(x, y, w, h, pos, horizontal, active, from_end, fill, press);
+}
+void N_Theme::row(int x, int y, int w, int h, N_Color fill) { icyus_row(x, y, w, h, fill); }
+void N_Theme::shadow(int x, int y, int w, int h, double r, int level) { icyus_shadow(x, y, w, h, r, level); }
+int N_Theme::arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color c) { return icyus_arrow(r, t, o, c); }
+void N_Theme::popup(N_Window *w, N_Color fill, bool rim, double radius) { icyus_popup_box(w, fill, rim, radius); }
+
+void n_icyus_focus_ring(N_Boxtype bt, int x, int y, int w, int h) { N_Theme::current().focus_ring(bt, x, y, w, h); }
+double n_icyus_box_radius(N_Boxtype bt, int w, int h) { return N_Theme::current().radius(bt, w, h); }
+void n_icyus_draw_check(int x, int y, int s, double on, int active, N_Color bg) {
+  N_Theme::current().check(x, y, s, on, active != 0, bg);
+}
+void n_icyus_draw_radio(int x, int y, int s, double on, int active, N_Color bg) {
+  N_Theme::current().radio(x, y, s, on, active != 0, bg);
+}
+void n_icyus_draw_switch(int x, int y, int h, double on, int active, double press, double colour, double hover) {
+  N_Theme::current().toggle(x, y, h, on, active != 0, press, colour, hover);
+}
+int n_icyus_switch_width(int h) { return N_Theme::current().toggle_width(h); }
+void n_icyus_draw_slider(int x, int y, int w, int h, double pos, int horizontal, int active,
+                         int from_end, int fill, double press) {
+  N_Theme::current().slider(x, y, w, h, pos, horizontal != 0, active != 0, from_end != 0, fill != 0, press);
+}
+void n_icyus_row(int x, int y, int w, int h, N_Color fill) { N_Theme::current().row(x, y, w, h, fill); }
+void n_icyus_shadow(int x, int y, int w, int h, double r, int level) { N_Theme::current().shadow(x, y, w, h, r, level); }
+int n_icyus_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) { return N_Theme::current().arrow(r, t, o, col); }
+void n_icyus_popup_box(N_Window *w, N_Color fill, bool rim, double radius) { N_Theme::current().popup(w, fill, rim, radius); }

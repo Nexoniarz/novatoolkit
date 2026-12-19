@@ -12,10 +12,12 @@
 //
 
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Theme.H>
 #include <NTK/Ntk.H>
 #include <NTK/N_Window.H>
 #include <NTK/N_Tooltip.H>
 #include <NTK/n_utf8.h>
+#include <NTK/n_string_functions.h>
 #include "icyus_recipe.h"
 #include "n_icyus.h"
 
@@ -191,6 +193,9 @@ static void compute_roles(double al, double ac, double ah, Icyus_Mode m, double 
       out[ICYUS_INVERSE_PRIMARY]      = N_Icyus::tone(80, ac, ah);
     }
   }
+  // the theme's own colours
+  N_Theme &theme = N_Theme::current();
+  for (int r = 0; r < ICYUS_ROLE_COUNT; r++) out[r] = theme.role((Icyus_Role)r, m, out[r]) & 0xffffff;
 }
 
 void N_Icyus::roles_for(unsigned accent_rgb, Icyus_Mode m, double turn, unsigned out[]) {
@@ -201,7 +206,9 @@ void N_Icyus::roles_for(unsigned accent_rgb, Icyus_Mode m, double turn, unsigned
 
 // The mode and accent in use: the app's choice, else the desktop's, else Icyus's.
 static void resolve(double &c, double &h, double *lp = 0) {
+  int theme_mode = N_Theme::current().mode(), theme_accent = N_Theme::current().accent();
   if (app_mode >= 0) cur_mode = (Icyus_Mode)app_mode;
+  else if (theme_mode >= 0 && theme_mode < ICYUS_MODE_COUNT) cur_mode = (Icyus_Mode)theme_mode;
   else if (follow && sys_dark >= 0)
     cur_mode = sys_dark ? (sys_contrast ? ICYUS_DARK_CONTRAST : ICYUS_DARK)
                         : (sys_contrast ? ICYUS_LIGHT_CONTRAST : ICYUS_LIGHT);
@@ -209,7 +216,9 @@ static void resolve(double &c, double &h, double *lp = 0) {
   else cur_mode = ICYUS_LIGHT;
   c = acc_c; h = acc_h;
   double l = acc_l;
-  if (!accent_pinned && follow && sys_accent >= 0)
+  if (!accent_pinned && theme_accent >= 0)          // a theme's accent: its brand, over the desktop's
+    N_Icyus::lch((unsigned)theme_accent, l, c, h);
+  else if (!accent_pinned && follow && sys_accent >= 0)
     N_Icyus::lch((unsigned)sys_accent, l, c, h);
   if (lp) *lp = l;
 }
@@ -229,6 +238,14 @@ static void changed() {
   if (Ntk::is_scheme("icyus")) N_Icyus::apply();
 }
 
+// N_Theme::use(): another theme (colours, accent, mode, font)
+void n_icyus_theme_changed() {
+  if (Ntk::is_scheme("icyus")) { n_icyus_unload_font(); n_icyus_load_font(); }
+  changed();
+  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+  if (!Ntk::is_scheme("icyus")) n_icyus_notify();
+}
+
 void N_Icyus::accent(unsigned rgb) {
   ensure_state();
   accent_pinned = true;
@@ -239,6 +256,7 @@ void N_Icyus::accent(unsigned rgb) {
 
 unsigned N_Icyus::accent() {
   ensure_state();
+  if (!accent_pinned && N_Theme::current().accent() >= 0) return (unsigned)N_Theme::current().accent();
   if (!accent_pinned && follow && sys_accent >= 0) return (unsigned)sys_accent;
   if (acc_rgb) return acc_rgb;
   double rgb[3];
@@ -313,7 +331,14 @@ Icyus_Density N_Icyus::density() { ensure_state(); return cur_density; }
 
 // Compact: Icyus's comfortable tokens mapped down. Corners stay small and
 // even (no pills), gaps shrink by about a third, controls to desktop-tool heights.
-int N_Icyus::shape(int t) {
+static int density_shape(int t);
+static int density_space(int t);
+static int density_size(int t);
+int N_Icyus::shape(int t) { return N_Theme::current().shape_px(t, density_shape(t)); }
+int N_Icyus::space(int t) { return N_Theme::current().space_px(t, density_space(t)); }
+int N_Icyus::size(int t) { return N_Theme::current().size_px(t, density_size(t)); }
+
+static int density_shape(int t) {
   ensure_state();
   if (cur_density != ICYUS_DENSITY_COMPACT) return t;
   switch (t) {
@@ -331,13 +356,13 @@ int N_Icyus::shape(int t) {
   }
 }
 
-int N_Icyus::space(int t) {
+static int density_space(int t) {
   ensure_state();
   if (cur_density != ICYUS_DENSITY_COMPACT || t <= 2) return t;
   return (int)(t * 0.7 + 0.5);
 }
 
-int N_Icyus::size(int t) {
+static int density_size(int t) {
   ensure_state();
   if (cur_density != ICYUS_DENSITY_COMPACT) return t;
   switch (t) {
@@ -605,8 +630,14 @@ static const char *saved_fonts[4];
 static bool font_on = false;
 static char family[128];             // the font's family name, read from the file
 
+static void use_family(const char *fam);
+
 void n_icyus_load_font() {
   if (font_on) return;
+  if (const char *own = N_Theme::current().font()) {     // the theme's font: one the system has
+    use_family(own);
+    return;
+  }
 #if NTK_ICYUS_FONTCONFIG
   static int loaded = -1;            // -1 not tried, 0 not found, 1 loaded
   if (loaded < 0) {
@@ -659,23 +690,28 @@ void n_icyus_load_font() {
   strlcpy(family, f, sizeof(family));
 #endif
 #if NTK_ICYUS_FONTCONFIG || defined(_WIN32) || NTK_ICYUS_CORETEXT || NTK_ICYUS_ANDROID
-  static char names[4][160];
-#  ifndef _WIN32
-  static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
-#  endif
-  for (int i = 0; i < 4; i++) {
-#  ifdef _WIN32
-    snprintf(names[i], sizeof(names[i]), "%c%s", " BIP"[i], family);      // how GDI's names are written
-#  else
-    snprintf(names[i], sizeof(names[i]), "%s%s", family, styles[i]);
-#  endif
-    saved_fonts[i] = Ntk::get_font((N_Font)(NTK_HELVETICA + i));
-    Ntk::set_font((N_Font)(NTK_HELVETICA + i), names[i]);
-  }
-  font_on = true;
+  use_family(family);
 #endif
 }
 
+// NTK's four sans-serif fonts become \p fam's regular, bold, italic and bold italic.
+static void use_family(const char *fam) {
+#ifndef _WIN32
+  static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
+#endif
+  for (int i = 0; i < 4; i++) {
+    char name[200];
+#ifdef _WIN32
+    snprintf(name, sizeof(name), "%c%s", " BIP"[i], fam);      // how GDI's names are written
+#else
+    snprintf(name, sizeof(name), "%s%s", fam, styles[i]);
+#endif
+    if (!font_on) saved_fonts[i] = Ntk::get_font((N_Font)(NTK_HELVETICA + i));
+    // (a new copy each time: NTK keeps the pointer, and a theme may change the family)
+    Ntk::set_font((N_Font)(NTK_HELVETICA + i), n_strdup(name));
+  }
+  font_on = true;
+}
 void n_icyus_unload_font() {
   if (!font_on) return;
   for (int i = 0; i < 4; i++) Ntk::set_font((N_Font)(NTK_HELVETICA + i), saved_fonts[i]);

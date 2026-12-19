@@ -169,6 +169,7 @@ set(CPPFILES
   n_icyus_portal.cxx
   n_icyus_windows.cxx
   N_Icyus.cxx
+  N_Theme.cxx
   N_Motion.cxx
   N_Accessible.cxx
   N_Notify.cxx

@@ -26,6 +26,7 @@ target_sources(ntk-tests PRIVATE
   test_rich.cxx
   test_signal.cxx
   test_task.cxx
+  test_theme.cxx
   test_touch.cxx
   test_action.cxx
   test_android.cxx
