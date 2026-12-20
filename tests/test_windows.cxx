@@ -191,7 +191,6 @@ TEST(windows_header_bar) {                                   // a real frame, al
   win.un_maximize();
   CHECK(wait_until([&] { return !win.maximize_active() && win.w() == 400; }, 3));
 }
-#endif
 
 
 // Smooth fills without GDI+ (n_aa_fill.cxx): the same shapes as GDI+ drew, and faster.
@@ -294,3 +293,4 @@ TEST(windows_outlines_are_sharp_when_scaled) {
   }
   Ntk::screen_scale(0, was);
 }
+#endif
