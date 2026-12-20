@@ -220,7 +220,7 @@ static int prev_start(const std::wstring &s, int i, TextUnit u) {
 
 // ------------------------------------------------------------------ providers
 
-static std::map<N_Widget *, int> ids;           // a number for each widget that was asked about
+static std::map<N_Widget *, int> &ids = *new std::map<N_Widget *, int>; // a number for each widget that was asked about; never destroyed, as widgets kept in statics are deleted after it
 static int next_id = 1;
 
 static int id_of(N_Widget *w) {

@@ -40,7 +40,7 @@ static NSString *str(const char *s) { NSString *t = s ? [NSString stringWithUTF8
 @end
 
 typedef std::pair<N_Widget *, int> Key;
-static std::map<Key, NtkObject *> objects;      // each once: VoiceOver compares them
+static std::map<Key, NtkObject *> &objects = *new std::map<Key, NtkObject *>; // each once: VoiceOver compares them; never destroyed, as widgets kept in statics are deleted after it
 static bool active = false;                     // somebody asked
 
 static NtkObject *object(N_Widget *w, int item = -1) {

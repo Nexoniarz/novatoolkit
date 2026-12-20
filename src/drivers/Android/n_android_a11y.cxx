@@ -25,8 +25,8 @@
 #include <vector>
 
 typedef std::pair<N_Widget *, int> Key;           // a widget, and an item in it or -1
-static std::map<Key, int> ids;
-static std::map<int, Key> by_id;
+static std::map<Key, int> &ids = *new std::map<Key, int>; // never destroyed: widgets kept in statics are deleted after it
+static std::map<int, Key> &by_id = *new std::map<int, Key>; // never destroyed: widgets kept in statics are deleted after it
 static int next_id = 1;
 static bool listens = false;
 
