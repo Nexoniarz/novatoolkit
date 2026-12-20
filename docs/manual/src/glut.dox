@@ -19,8 +19,7 @@ may have to alter them slightly to get them to compile without warnings,
 and you may have to rename them to get make to use the C++ compiler.
 
 You must link with the NTK library. Most of \c NTK/glut.H
-is inline functions.  You should take a look at it (and maybe at
-\c test/glpuzzle.cxx in the NTK source) if you are having trouble
+is inline functions.  You should take a look at it if you are having trouble
 porting your GLUT program.
 
 This has been tested with most of the demo programs that come with

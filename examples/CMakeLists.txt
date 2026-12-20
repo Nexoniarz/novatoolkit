@@ -44,10 +44,8 @@ set(SIMPLE_SOURCES
   howto-flex-simple
   howto-menu-with-images
   howto-parse-args
-  howto-remap-numpad-keyboard-keys
   howto-text-over-image-button
   menubar-add
-  nativefilechooser-simple
   nativefilechooser-simple-app
   progress-simple
   screen-reader-check
@@ -57,10 +55,7 @@ set(SIMPLE_SOURCES
   table-as-container
   table-simple
   table-sort
-  table-spreadsheet
   table-spreadsheet-with-keyboard-nav
-  table-with-keynav
-  table-with-right-column-stretch-fit
   table-with-right-click-menu
   tabs-simple
   textdisplay-with-colors
@@ -68,8 +63,6 @@ set(SIMPLE_SOURCES
   texteditor-with-dynamic-colors
   tree-as-container
   tree-custom-draw-items
-  tree-custom-sort
-  tree-of-tables
   tree-simple
   welcome
   header-bar
@@ -94,9 +87,6 @@ set(FLUID_SOURCES
 set(IMAGE_SOURCES
   app-notes
   animgifimage
-  animgifimage-play
-  animgifimage-resize
-  animgifimage-simple
   howto-simple-svg
 )
 
@@ -113,7 +103,6 @@ set(CAIRO_SOURCES
 ############################################################
 
 set(OPENGL_SOURCES
-  OpenGL3-glut-test
   OpenGL3test
 )
 

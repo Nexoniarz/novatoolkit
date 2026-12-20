@@ -21,6 +21,14 @@ means that it only repairs that release: 26.12.01.01.
 - **Colour chooser:** in the Icyus look: rounded picture and brightness bar, round
   handles, the numbers in fields, before and after in one swatch, OK as the main
   action; mode names "0–1", "0–255", "Hex", "HSV".
+- **Demos and examples:** about 35 old FLTK demos and 11 near-duplicate examples
+  removed (the resize and line-style pictures for the manual, XForms, GLUT
+  ports, overlays, X colour names, `N_Pack` and others); the demo launcher is
+  sorted into Widgets, Layout, Windows, Drawing, Events, Showcase and Tutorial.
+  `examples/fluid-callback` stays open now (its window was a temporary).
+- **Exit crash:** a widget kept in a static (FLUID has one) could crash the
+  program on its way out on Windows, macOS, iOS and Android: the screen reader
+  tables it was taken out of were deleted before it. They are never deleted now.
 - **Natural sizes:** `N_Widget::natural_size()` says how big a widget needs to be
   for its label, in the theme's sizes. `N_Flex::fit()` and `fit_all()` give
   children that size, so labels are never cut off; a new theme, density or text

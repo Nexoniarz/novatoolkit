@@ -2,135 +2,103 @@
 
  \page  examples        Example Source Code
 
-The NTK distribution contains over 60 sample applications written
-in, or ported to, NTK. If the NTK archive you received does not
-contain either an 'examples' or 'test' directory, you can download
-the complete NTK distribution from \b https://www.fltk.org/software.php .
+The NTK source contains about 60 demo programs in the \c demos
+directory and about 50 smaller examples in the \c examples directory.
+Both are built with NTK unless you turn them off with
+\c NTK_BUILD_TEST and \c NTK_BUILD_EXAMPLES.
 
-Most of the example programs were created while testing a group of widgets.
-They are not meant to be great achievements in clean C++ programming, but
-merely a test platform to verify the functionality of the NTK library.
-
-Note that extra example programs are also available in an additional
-'examples' directory, but these are \b NOT built automatically when
-you build NTK, unlike those in the 'test' directory shown below.
+The demos test and show off groups of widgets; the examples each show
+one technique in as little code as possible. Start with \c demo, which
+opens every demo from one launcher window.
 
 
 \section example_applications_overview Example Applications: Overview
 
 <table width=100% border=0>
 <tr>
-<td> \ref examples_adjuster        </td>
-<td> \ref examples_animated        </td>
-<td> \ref examples_arc             </td>
-<td> \ref examples_ask             </td>
-<td> \ref examples_bitmap          </td>
-<td> \ref examples_blocks          </td>
+<td> \ref examples_animated          </td>
+<td> \ref examples_arc               </td>
+<td> \ref examples_ask               </td>
+<td> \ref examples_blocks            </td>
+<td> \ref examples_boxtype           </td>
+<td> \ref examples_browser           </td>
 </tr>
 <tr>
-<td> \ref examples_boxtype         </td>
-<td> \ref examples_browser         </td>
-<td> \ref examples_button          </td>
-<td> \ref examples_buttons         </td>
-<td> \ref examples_cairo_test      </td>
-<td> \ref examples_checkers        </td>
+<td> \ref examples_button            </td>
+<td> \ref examples_buttons           </td>
+<td> \ref examples_cairo_test        </td>
+<td> \ref examples_checkers          </td>
+<td> \ref examples_clipboard         </td>
+<td> \ref examples_clock             </td>
 </tr>
 <tr>
-<td> \ref examples_clipboard       </td>
-<td> \ref examples_clock           </td>
-<td> \ref examples_colbrowser      </td>
-<td> \ref examples_color_chooser   </td>
-<td> \ref examples_cube            </td>
-<td> \ref examples_CubeView        </td>
+<td> \ref examples_color_chooser     </td>
+<td> \ref examples_cube              </td>
+<td> \ref examples_CubeView          </td>
+<td> \ref examples_cursor            </td>
+<td> \ref examples_curve             </td>
+<td> \ref examples_demo              </td>
 </tr>
 <tr>
-<td> \ref examples_cursor          </td>
-<td> \ref examples_curve           </td>
-<td> \ref examples_demo            </td>
-<td> \ref examples_device          </td>
-<td> \ref examples_doublebuffer    </td>
-<td> \ref examples_editor          </td>
+<td> \ref examples_device            </td>
+<td> \ref examples_editor            </td>
+<td> \ref examples_file_chooser      </td>
+<td> \ref examples_fonts             </td>
+<td> \ref examples_fullscreen        </td>
+<td> \ref examples_hello             </td>
 </tr>
 <tr>
-<td> \ref examples_fast_slow       </td>
-<td> \ref examples_file_chooser    </td>
-<td> \ref examples_fluid           </td>
-<td> \ref examples_fonts           </td>
-<td> \ref examples_forms           </td>
-<td> \ref examples_fractals        </td>
+<td> \ref examples_help_dialog       </td>
+<td> \ref examples_icon              </td>
+<td> \ref examples_iconize           </td>
+<td> \ref examples_image             </td>
+<td> \ref examples_input             </td>
+<td> \ref examples_input_choice      </td>
 </tr>
 <tr>
-<td> \ref examples_fullscreen      </td>
-<td> \ref examples_gl_overlay      </td>
-<td> \ref examples_glpuzzle        </td>
-<td> \ref examples_hello           </td>
-<td> \ref examples_help_dialog     </td>
-<td> \ref examples_icon            </td>
+<td> \ref examples_keyboard          </td>
+<td> \ref examples_label             </td>
+<td> \ref examples_line_style        </td>
+<td> \ref examples_mandelbrot        </td>
+<td> \ref examples_menubar           </td>
+<td> \ref examples_message           </td>
 </tr>
 <tr>
-<td> \ref examples_iconize         </td>
-<td> \ref examples_image           </td>
-<td> \ref examples_inactive        </td>
-<td> \ref examples_input           </td>
-<td> \ref examples_input_choice    </td>
-<td> \ref examples_keyboard        </td>
+<td> \ref examples_native-filechooser</td>
+<td> \ref examples_navigation        </td>
+<td> \ref examples_offscreen         </td>
+<td> \ref examples_output            </td>
+<td> \ref examples_pixmap_browser    </td>
+<td> \ref examples_preferences       </td>
 </tr>
 <tr>
-<td> \ref examples_label           </td>
-<td> \ref examples_line_style      </td>
-<td> \ref examples_list_visuals    </td>
-<td> \ref examples_mandelbrot      </td>
-<td> \ref examples_menubar         </td>
-<td> \ref examples_message         </td>
+<td> \ref examples_rotated_text      </td>
+<td> \ref examples_scroll            </td>
+<td> \ref examples_shape             </td>
+<td> \ref examples_subwindow         </td>
+<td> \ref examples_sudoku            </td>
+<td> \ref examples_symbols           </td>
 </tr>
 <tr>
-<td> \ref examples_minimum         </td>
-<td> \ref examples_native-filechooser </td>
-<td> \ref examples_navigation      </td>
-<td> \ref examples_offscreen       </td>
-<td> \ref examples_output          </td>
-<td> \ref examples_overlay         </td>
+<td> \ref examples_table             </td>
+<td> \ref examples_tabs              </td>
+<td> \ref examples_threads           </td>
+<td> \ref examples_tile              </td>
+<td> \ref examples_tree              </td>
+<td> \ref examples_unittests         </td>
 </tr>
 <tr>
-<td> \ref examples_pack            </td>
-<td> \ref examples_pixmap          </td>
-<td> \ref examples_pixmap_browser  </td>
-<td> \ref examples_preferences     </td>
-<td> \ref examples_radio           </td>
-<td> \ref examples_resize          </td>
+<td> \ref examples_utf8              </td>
+<td> \ref examples_valuators         </td>
+<td> \ref examples_windowfocus       </td>
+<td> \ref examples_fluid             </td>
+<td> \ref examples_cairo_test_image  </td>
+<td> \ref examples_icon_image        </td>
 </tr>
 <tr>
-<td> \ref examples_resizebox       </td>
-<td> \ref examples_rotated_text    </td>
-<td> \ref examples_scroll          </td>
-<td> \ref examples_shape           </td>
-<td> \ref examples_subwindow       </td>
-<td> \ref examples_sudoku          </td>
-</tr>
-<tr>
-<td> \ref examples_symbols         </td>
-<td> \ref examples_table           </td>
-<td> \ref examples_tabs            </td>
-<td> \ref examples_threads         </td>
-<td> \ref examples_tile            </td>
-<td> \ref examples_tiled_image     </td>
-</tr>
-<tr>
-<td> \ref examples_tree            </td>
-<td> \ref examples_twowin          </td>
-<td> \ref examples_unittests       </td>
-<td> \ref examples_utf8            </td>
-<td> \ref examples_valuators       </td>
-<td> \ref examples_windowfocus     </td>
+<td> \ref examples_unittests_images  </td>
 </tr>
 </table>
-
-
-\subsection examples_adjuster adjuster
-
-\par
-\c adjuster shows a nifty little widget for quickly
-setting values in a great range.
 
 
 \subsection examples_animated animated
@@ -154,14 +122,6 @@ based arc drawing for some fun effects.
 \c ask shows some of NTK's standard dialog boxes. Click
 the correct answers or you may end up in a loop, or you may end
 up in a loop, or you... .
-
-
-\subsection examples_bitmap bitmap
-
-\par
-This simple test shows the use of a single color bitmap as a
-label for a box widget. Bitmaps are stored in the X11 '.bmp'
-file format and can be part of the source code.
 
 
 \subsection examples_blocks blocks
@@ -237,15 +197,6 @@ the N_Clock widget are pretty interesting, explaining
 the use of timeouts and matrix based drawing.
 
 
-\subsection examples_colbrowser colbrowser
-
-\par
-\c colbrowser runs only on X11 systems. It reads
-<i>/usr/lib/X11/rgb.txt</i> to show the color representation
-of every text entry in the file. This is beautiful, but
-only moderately useful unless your UI is written in <i>Motif</i>.
-
-
 \subsection examples_color_chooser color_chooser
 
 \par
@@ -299,17 +250,6 @@ application that continuously displays the textual or graphical content of the s
 clipboard (a.k.a pasteboard on macOS) exercising Ntk::paste().
 
 
-\subsection examples_doublebuffer doublebuffer
-
-\par
-The \c doublebuffer demo shows the difference between a single
-buffered window, which may flicker during a slow redraw, and a
-double buffered window, which never flickers, but uses twice the
-amount of RAM. Some modern OS's double buffer all windows automatically
-to allow transparency and shadows on the desktop. NTK is smart enough
-to not tripple buffer a window in that case.
-
-
 \subsection examples_editor editor
 
 \par
@@ -319,13 +259,6 @@ N_Text_Editor is a complete port of <i>nedit</i> (with permission).
 The \c editor test is almost a full application, showing custom
 syntax highlighting and dialog creation.
 See chapter \ref editor for a tutorial about creating this program.
-
-
-\subsection examples_fast_slow fast_slow
-
-\par
-\c fast_slow shows how an application can use the N_Widget::when()
-setting to receive different kinds of callbacks.
 
 
 \subsection examples_file_chooser file_chooser
@@ -344,22 +277,6 @@ machine still has some pixmap based fonts, the supported sizes will
 be shown in bold face. Only the first 256 fonts will be listed.
 
 
-\subsection examples_forms forms
-
-\par
-\c forms is an XForms program with very few changes.
-Search for "ntk" to find all changes necessary to port to ntk.
-This demo shows the different boxtypes. Note that some
-boxtypes are not appropriate for some objects.
-
-
-\subsection examples_fractals fractals
-
-\par
-\c fractals shows how to mix OpenGL, Glut and NTK code. NTK supports a
-rather large subset of Glut, so that many Glut applications compile just fine.
-
-
 \subsection examples_fullscreen fullscreen
 
 \par
@@ -368,20 +285,6 @@ are popular for games.
 You can toggle the border on/off, switch between single-
 and double-buffered rendering, and take over the entire
 screen. More information in the source code.
-
-
-\subsection examples_gl_overlay gl_overlay
-
-\par
-\c gl_overlay shows OpenGL overlay plane rendering. If no hardware
-overlay plane is available, NTK will simulate it for you.
-
-
-\subsection examples_glpuzzle glpuzzle
-
-\par
-The \c glpuzzle test shows how most Glut source code compiles
-easily under NTK.
 
 
 \subsection examples_hello hello
@@ -427,13 +330,6 @@ lets previous renderings 'shine through', either via true
 transparency or by using screen door transparency (pixelation).
 
 
-\subsection examples_inactive inactive
-
-\par
-\c inactive tests the correct rendering of inactive widgets. To see the
-inactive version of images, you can check out the pixmap or image test.
-
-
 \subsection examples_input input
 
 \par
@@ -477,14 +373,6 @@ Advanced line drawing can be tested with \c line_style.
 Not all platforms support all line styles.
 
 
-\subsection examples_list_visuals list_visuals
-
-\par
-This little app finds all available pixel formats for the current X11
-screen. But since you are now an NTK user, you don't have to worry
-about any of this.
-
-
 \subsection examples_mandelbrot mandelbrot
 
 \par
@@ -507,14 +395,6 @@ arbitrary sub menu depth, and global shortcuts.
 
 \par
 \c message pops up a few of NTK's standard message boxes.
-
-
-\subsection examples_minimum minimum
-
-\par
-The \c minimum test program verifies that the update regions are set
-correctly. In a real life application, the trail would be avoided by
-choosing a smaller label or by setting label clipping differently.
 
 
 \subsection examples_native-filechooser native-filechooser
@@ -546,31 +426,6 @@ multi line mode of the N_Output widget. Fonts can be
 selected from the NTK standard list of fonts.
 
 
-\subsection examples_overlay overlay
-
-\par
-The \c overlay test app shows how easy an NTK window can
-be layered to display cursor and manipulator style elements. This
-example derives a new class from N_Overlay_Window and
-provides a new function to draw custom overlays.
-
-
-\subsection examples_pack pack
-
-\par
-The \c pack test program demonstrates the resizing and repositioning
-of children of the N_Pack group. Putting an N_Pack into an N_Scroll
-is a useful way to create a browser for large sets of data.
-
-
-\subsection examples_pixmap pixmap
-
-\par
-This simple test shows the use of a LUT based pixmap as a label for
-a box widget. Pixmaps are stored in the X11 '.xpm' file format and
-can be part of the source code. Pixmaps support one transparent color.
-
-
 \subsection examples_pixmap_browser pixmap_browser
 
 \par
@@ -586,34 +441,12 @@ just can't remember a thing. This is where the N_Preferences
 come in handy. They remember any kind of data between program launches.
 
 
-\subsection examples_radio radio
-
-\par
-The \c radio tool was created entirely with <i>FLUID</i>. It
-shows some of the available button types and tests radio
-button behavior.
-
-
-\subsection examples_resizebox resizebox
-
-\par
-\c resizebox shows some possible ways of NTK's automatic
-resize behavior.
-
-
 \subsection examples_rotated_text rotated_text
 
 \par
 \c rotated_text shows how text can be rotated, i.e. drawn in any given
 angle. This demo is device specific, for instance it works under X11
 only if configured with Xft.
-
-
-\subsection examples_resize resize
-
-\par
-The \c resize demo tests size and position functions with
-the given window manager.
 
 
 \subsection examples_scroll scroll
@@ -698,24 +531,10 @@ To test correct resizing of subwindows, the widget for region 1 is
 created from an N_Window class.
 
 
-\subsection examples_tiled_image tiled_image
-
-\par
-The \c tiled_image demo uses a small image as the background
-for a window by repeating it over the full size of the widget.
-The window is resizable and shows how the image gets repeated.
-
-
 \subsection examples_tree tree
 
 \par
 The \c tree demo shows the features of the N_Tree widget.
-
-
-\subsection examples_twowin twowin
-
-\par
-The \c twowin program tests focus transfer from one window to another window.
 
 
 \subsection examples_unittests unittests

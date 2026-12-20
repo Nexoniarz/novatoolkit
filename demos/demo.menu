@@ -9,42 +9,43 @@
 # @main indicates the main menu.
 #
 
-@main:Widget\nTests...:@x
-	@x:N_Browser:browser browser.cxx
+@main:Widgets...:@x
+	@x:N_Button:button
 	@x:N_Input:input
 	@x:N_Output:output
-	@x:N_Button:radio
+	@x:N_Input\n_Choice:input_choice
+	@x:N_Browser:browser browser.cxx
 	@x:N_Tabs:tabs
 	@x:N_Tile:tile
 	@x:N_Scroll:scroll
-	@x:N_Pack:pack
 	@x:more...:@xm
+		@xm:Buttons:buttons
 		@xm:N_Menu:menubar
 		@xm:N_Table:table
 		@xm:N_Tree:tree
+		@xm:Valuators:valuators
+		@xm:Wizard:wizard
 
-@main:Window\nTests...:@w
-	@w:overlay:overlay
+@main:Layout...:@l
+	@l:N_Flex:flex_demo
+	@l:N_Grid\ndialog:grid_dialog
+	@l:N_Grid\nalignment:grid_alignment
+
+@main:Windows...:@w
 	@w:subwindow:subwindow
-	@w:double\nbuffer:doublebuffer
 	@w:GL window:cube
-	@w:GL overlay:gl_overlay
 	@w:iconize:iconize
 	@w:fullscreen:fullscreen
-	@w:resizable:resizebox
-	@w:resize:resize
+	@w:focus:windowfocus
 
-@main:Drawing\nTests...:@d
+@main:Drawing...:@d
 	@d:unit tests:unittests
 	@d:Images...:@di
-		@di:N_Bitmap:bitmap
-		@di:N_Pixmap:pixmap
 		@di:N_RGB\n_Image:image
 		@di:N_Shared\n_Image:pixmap_browser
-		@di:N_Tiled\n_Image:tiled_image
 		@di:transparency:animated
-	@d:cursor:cursor
 	@d:labels:label
+	@d:box types:boxtype
 	@d:offscreen:offscreen
 	@d:rotated text:rotated_text
 	@d:n_arc:arc
@@ -53,64 +54,43 @@
 
 @main:Events...:@u
 	@u:navigation:navigation
-	@u:minimum update:minimum
 	@u:keyboard:keyboard
-	@u:fast && slow widgets:fast_slow
-	@u:inactive:inactive
+	@u:key events:handle_keys
+	@u:all events:handle_events
+	@u:cursors:cursor
 
 @main:Tools...:@t
 	@t:Fluid\n(UI design tool):fluid valuators.fl
 	@t:NTK\nRuntime\nOptions:ntk-options
 
-@main:Cool\nDemos...:@e
+@main:Showcase...:@e
 	@e:Mandelbrot:mandelbrot
-	@e:Fractals:fractals
-	@e:Puzzle:glpuzzle
 	@e:Cairo\nSupport:cairo_test
 	@e:Block\nAttack!:blocks
 	@e:Checkers:checkers
 	@e:Sudoku:sudoku
 	@e:Print\nSupport:device
 	@e:Clipboard\nViewer:clipboard
+	@e:Terminal:terminal
 
-@main:Other\nTests...:@o
+@main:Other...:@o
 	@o:File Chooser:file_chooser
 	@o:Native File Chooser:native-filechooser
 	@o:HelpDialog:help_dialog help_dialog.html
-	@o:Input Choice:input_choice
 	@o:Preferences:preferences
 	@o:Threading:threads
-	@o:XForms Emulation:forms
-	@o:Colors and Fonts...:@of
-		@of:X Color\nBrowser:colbrowser rgb.txt
-		@of:Color Chooser:color_chooser
-		@of:Color Contrast:contrast
+	@o:Colours and Fonts...:@of
+		@of:Colour Chooser:color_chooser
+		@of:Colour Contrast:contrast
 		@of:Fonts:fonts
 		@of:UTF-8 Fonts:utf8
 
-@main:Tutorial\nfrom\nManual...:@j
-	@j:ask\n(modified):ask
-	@j:button:button
+@main:Tutorial...:@j
+	@j:ask:ask
+	@j:hello:hello
 	@j:CubeView:CubeView
 	@j:editor:editor editor.cxx
-	@j:hello:hello
 	@j:shape:shape
-
-@main:Images\nfor\nManual...:@i
-	@i:valuators:valuators
-	@i:symbols:symbols
-	@i:buttons:buttons
-	@i:clock:clock
-	@i:popups:message
-	@i:boxtypes:boxtype
-	@i:line styles:line_style_docs
-	@i:Resize Examples\n...:@ir
-		@ir:Example\n1:resize-example1
-		@ir:Example\n2:resize-example2
-		@ir:Example\n3a:resize-example3a
-		@ir:Example\n3b:resize-example3b
-		@ir:Example\n3c:resize-example3c
-		@ir:Example\n4a:resize-example4a
-		@ir:Example\n4b:resize-example4b
-		@ir:Example\n5a:resize-example5a
-		@ir:Example\n5b:resize-example5b
+	@j:clock:clock
+	@j:popups:message
+	@j:symbols:symbols
