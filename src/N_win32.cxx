@@ -66,6 +66,7 @@ void n_cleanup_dc_list(void);
 #include <NTK/n_utf8.h>
 #include <NTK/n_string_functions.h>
 #include <NTK/N_Window.H>
+#include <NTK/N_Input_.H>
 #include <NTK/n_draw.H>
 #include <NTK/Enumerations.H>
 #include <NTK/N_Tooltip.H>
@@ -145,6 +146,12 @@ typedef BOOL(WINAPI *flTypeImmSetCompositionWindow)(HIMC, LPCOMPOSITIONFORM);
 static flTypeImmSetCompositionWindow flImmSetCompositionWindow = 0;
 typedef BOOL(WINAPI *flTypeImmReleaseContext)(HWND, HIMC);
 static flTypeImmReleaseContext flImmReleaseContext = 0;
+typedef LONG(WINAPI *flTypeImmGetCompositionStringW)(HIMC, DWORD, LPVOID, DWORD);
+static flTypeImmGetCompositionStringW flImmGetCompositionStringW = 0;
+typedef BOOL(WINAPI *flTypeImmSetCandidateWindow)(HIMC, LPCANDIDATEFORM);
+static flTypeImmSetCandidateWindow flImmSetCandidateWindow = 0;
+typedef BOOL(WINAPI *flTypeImmNotifyIME)(HIMC, DWORD, DWORD, DWORD);
+static flTypeImmNotifyIME flImmNotifyIME = 0;
 
 static void get_imm_module() {
   s_imm_module = LoadLibrary("IMM32.DLL");
@@ -155,6 +162,9 @@ static void get_imm_module() {
   flImmGetContext = (flTypeImmGetContext)GetProcAddress(s_imm_module, "ImmGetContext");
   flImmSetCompositionWindow = (flTypeImmSetCompositionWindow)GetProcAddress(s_imm_module, "ImmSetCompositionWindow");
   flImmReleaseContext = (flTypeImmReleaseContext)GetProcAddress(s_imm_module, "ImmReleaseContext");
+  flImmGetCompositionStringW = (flTypeImmGetCompositionStringW)GetProcAddress(s_imm_module, "ImmGetCompositionStringW");
+  flImmSetCandidateWindow = (flTypeImmSetCandidateWindow)GetProcAddress(s_imm_module, "ImmSetCandidateWindow");
+  flImmNotifyIME = (flTypeImmNotifyIME)GetProcAddress(s_imm_module, "ImmNotifyIME");
 }
 
 // USE_TRACK_MOUSE - define NO_TRACK_MOUSE if you don't have
@@ -618,6 +628,77 @@ void N_WinAPI_Screen_Driver::disable_im() {
   im_enabled = 0;
 }
 
+// ------------------------------------------------------------------ input methods
+//
+// What an input method (Chinese, Japanese, Korean...) composes is shown in the widget
+// itself, underlined, as on macOS and Wayland, not in a window of the input method's own.
+// It reaches the widget as keyboard events, each one replacing the text of the last
+// (see Ntk::compose()); the finished text replaces it for good.
+
+int N_WinAPI_Screen_Driver::next_marked_length = 0;
+bool N_WinAPI_Screen_Driver::ime_sending = false;
+static bool ime_shown = false;          // composed text is in the focused widget now
+static HWND ime_off_in = 0;             // the input method is off there: a password has focus
+
+// Gives the widget with focus what the input method composes (composing) or has finished.
+void n_win32_ime_text(N_Window *window, const wchar_t *text, int n, bool composing) {
+  if (!window) return;
+  if (!n && !ime_shown && composing) return;          // nothing shown, nothing to take away
+  std::string u((size_t)n * 3 + 1, '\0');
+  int len = n ? (int)n_utf8fromwc(&u[0], (unsigned)u.size(), text, n) : 0;
+  while (window->parent()) window = window->window();
+  int state = Ntk::e_state;
+  Ntk::e_state &= ~(NTK_SHIFT | NTK_CTRL | NTK_ALT | NTK_META);  // no shortcuts in it
+  Ntk::e_text = &u[0];
+  Ntk::e_length = len;
+  Ntk::e_keysym = Ntk::e_original_keysym = 'a';      // a plain key, as Wayland does
+  N_WinAPI_Screen_Driver::next_marked_length = composing ? len : 0;
+  N_WinAPI_Screen_Driver::ime_sending = true;
+  Ntk::handle(NTK_KEYBOARD, window);
+  N_WinAPI_Screen_Driver::ime_sending = false;
+  N_WinAPI_Screen_Driver::next_marked_length = 0;
+  if (!composing) Ntk::compose_state = 0;
+  ime_shown = composing && len > 0;
+  Ntk::e_state = state;
+  Ntk::e_text = (char *)"";
+  Ntk::e_length = 0;
+}
+
+static void ime_composition(HWND hwnd, N_Window *window, LPARAM what) {
+  HIMC himc = flImmGetContext ? flImmGetContext(hwnd) : 0;
+  if (!himc) return;
+  std::wstring s;
+  auto get = [&](DWORD which) {
+    LONG bytes = flImmGetCompositionStringW(himc, which, 0, 0);
+    s.assign(bytes > 0 ? bytes / sizeof(wchar_t) : 0, L'\0');
+    if (bytes > 0) flImmGetCompositionStringW(himc, which, &s[0], bytes);
+  };
+  if (what & GCS_RESULTSTR) {                         // finished (Korean: the next letter may follow)
+    get(GCS_RESULTSTR);
+    n_win32_ime_text(window, s.data(), (int)s.size(), false);
+  }
+  if (what & GCS_COMPSTR) {                           // composing, maybe nothing now
+    get(GCS_COMPSTR);
+    n_win32_ime_text(window, s.data(), (int)s.size(), true);
+  } else if (!(what & GCS_RESULTSTR)) {               // given up
+    n_win32_ime_text(window, L"", 0, true);
+  }
+  flImmReleaseContext(hwnd, himc);
+}
+
+// The input method is off while a password has focus, as in Windows' own password boxes.
+static void ime_for_focus(HWND hwnd) {
+  N_Input_ *in = Ntk::focus() ? dynamic_cast<N_Input_ *>(Ntk::focus()) : 0;
+  bool secret = in && (in->input_type() & NTK_INPUT_TYPE) == NTK_SECRET_INPUT;
+  HWND off = secret ? hwnd : 0;
+  if (off == ime_off_in || !flImmAssociateContextEx) return;
+  if (ime_off_in && im_enabled) flImmAssociateContextEx(ime_off_in, 0, IACE_DEFAULT);
+  if (off) flImmAssociateContextEx(off, 0, 0);
+  ime_off_in = off;
+}
+
+// X, Y: the bottom of the insertion point; size: the text's size. The input method puts
+// its list of choices below that, or above it near the bottom of the screen.
 void N_WinAPI_Screen_Driver::set_spot(int font, int size, int X, int Y, int W, int H, N_Window *win)
 {
   if (!win) return;
@@ -625,22 +706,54 @@ void N_WinAPI_Screen_Driver::set_spot(int font, int size, int X, int Y, int W, i
 
   if (!tw->shown())
     return;
+  ime_for_focus(n_xid(tw));
 
   HIMC himc = flImmGetContext(n_xid(tw));
 
   if (himc) {
-    COMPOSITIONFORM cfs;
     float s = N_Graphics_Driver::default_driver().scale();
+    POINT top = { int(X * s), int((Y - size) * s) }, bottom = { int(X * s), int(Y * s) };
+    MapWindowPoints(n_xid(win), n_xid(tw), &top, 1);
+    MapWindowPoints(n_xid(win), n_xid(tw), &bottom, 1);
+    COMPOSITIONFORM cfs;
     cfs.dwStyle = CFS_POINT;
-    cfs.ptCurrentPos.x = int(X * s);
-    cfs.ptCurrentPos.y = int(Y * s) - int(tw->labelsize() * s);
-    // Attempt to have temporary text entered by input method use scaled font.
-    // Does good, but still not always effective.
-    N_GDI_Font_Descriptor *desc = (N_GDI_Font_Descriptor*)N_Graphics_Driver::default_driver().font_descriptor();
-    if (desc) SelectObject((HDC)N_Graphics_Driver::default_driver().gc(), desc->fid);
-    MapWindowPoints(n_xid(win), n_xid(tw), &cfs.ptCurrentPos, 1);
+    cfs.ptCurrentPos = top;
     flImmSetCompositionWindow(himc, &cfs);
+    if (flImmSetCandidateWindow) {
+      CANDIDATEFORM cf;
+      cf.dwIndex = 0;
+      cf.dwStyle = CFS_EXCLUDE;                       // never over the text being typed
+      cf.ptCurrentPos = top;
+      cf.rcArea.left = top.x;
+      cf.rcArea.top = top.y;
+      cf.rcArea.right = top.x + 1;
+      cf.rcArea.bottom = bottom.y + int(size * s / 4) + 1;
+      flImmSetCandidateWindow(himc, &cf);
+    }
     flImmReleaseContext(n_xid(tw), himc);
+  }
+}
+
+void N_WinAPI_Screen_Driver::reset_spot() {
+  if (ime_off_in && flImmAssociateContextEx) {
+    if (im_enabled) flImmAssociateContextEx(ime_off_in, 0, IACE_DEFAULT);
+    ime_off_in = 0;
+  }
+}
+
+// Focus moves on: what the input method was composing stays where it was, as typed,
+// and the input method lets go of it.
+void N_WinAPI_Screen_Driver::compose_reset() {
+  Ntk::compose_state = 0;
+  next_marked_length = 0;
+  if (!ime_shown) return;
+  ime_shown = false;
+  N_Window *w = Ntk::focus() ? Ntk::focus()->top_window() : 0;
+  HWND hwnd = w && w->shown() ? n_xid(w) : GetFocus();
+  HIMC himc = hwnd && flImmGetContext ? flImmGetContext(hwnd) : 0;
+  if (himc) {
+    if (flImmNotifyIME) flImmNotifyIME(himc, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+    flImmReleaseContext(hwnd, himc);
   }
 }
 
@@ -1587,21 +1700,23 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
       case WM_INPUTLANGCHANGE:
         n_get_codepage();
         break;
+      case WM_IME_SETCONTEXT:          // its text is shown in the widget, not in a window of its own
+        if (wParam) lParam &= ~ISC_SHOWUICOMPOSITIONWINDOW;
+        break;
+      case WM_IME_STARTCOMPOSITION:
+        return 0;
       case WM_IME_COMPOSITION:
-        // if (!n_is_nt4() && lParam & GCS_RESULTCLAUSE) {
-        //   HIMC himc = ImmGetContext(hWnd);
-        //     wlen = ImmGetCompositionStringW(himc, GCS_RESULTSTR,
-        //                                     wbuf, sizeof(wbuf)) / sizeof(short);
-        //     if (wlen < 0) wlen = 0;
-        //       wbuf[wlen] = 0;
-        //       ImmReleaseContext(hWnd, himc);
-        //     }
+        ime_composition(hWnd, window, lParam);
+        return 0;                        // (else Windows sends the finished text again, as WM_IME_CHAR)
+      case WM_IME_ENDCOMPOSITION:
+        n_win32_ime_text(window, L"", 0, true);    // whatever is still shown as composed goes
         break;
 
       case WM_KEYDOWN:
       case WM_SYSKEYDOWN:
       case WM_KEYUP:
       case WM_SYSKEYUP:
+        if (wParam == VK_PROCESSKEY) break;        // a key the input method uses, not for the widget
         // save the keysym until we figure out the characters:
         Ntk::e_keysym = Ntk::e_original_keysym = ms2ntk(wParam, lParam & (1 << 24));
         // Kludge to allow recognizing ctrl+'-' on keyboards with digits in uppercase positions (e.g. French)

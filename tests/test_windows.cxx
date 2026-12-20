@@ -11,6 +11,11 @@ using std::min; using std::max;
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Header_Bar.H>
 #include <NTK/N_Icyus.H>
+#include <NTK/N_Input.H>
+#include <NTK/N_Secret_Input.H>
+#include <NTK/N_Button.H>
+#include <NTK/N_Text_Editor.H>
+#include <NTK/N_Text_Buffer.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_RGB_Image.H>
 #include <NTK/n_draw.H>
@@ -292,5 +297,149 @@ TEST(windows_outlines_are_sharp_when_scaled) {
     }
   }
   Ntk::screen_scale(0, was);
+}
+
+// A dead key (~ on Polish Programmer, ´ ` ^ ¨ on many others) shows nothing by itself;
+// the letter after it is the accented one, and nothing typed before goes.
+TEST(windows_dead_key_keeps_what_was_typed) {
+  N_Double_Window win(300, 100);
+  N_Input in(10, 10, 200, 30);
+  win.end();
+  show(&win);
+  in.take_focus();
+  in.value("ab");
+  in.insert_position(2);
+  HWND h = n_xid(&win);
+  SendMessageW(h, WM_DEADCHAR, L'~', 0x00290001);
+  SendMessageW(h, WM_CHAR, 0x0105, 0x001E0001);              // ą
+  CHECK_EQ(std::string(in.value()), std::string("ab\xC4\x85"));
+  SendMessageW(h, WM_CHAR, L'c', 0x002E0001);
+  CHECK_EQ(std::string(in.value()), std::string("ab\xC4\x85" "c"));
+}
+
+// Input methods (Chinese, Japanese, Korean): what one composes is in the widget, underlined,
+// and each change replaces the last. Given here as Windows' input method window gives it.
+void n_win32_ime_text(N_Window *window, const wchar_t *text, int n, bool composing);   // N_win32.cxx
+#include <imm.h>
+#pragma comment(lib, "imm32.lib")
+
+TEST(windows_input_method_inline) {
+  N_Double_Window win(400, 300, "Typing");
+  N_Input in(10, 10, 300, 30);
+  N_Secret_Input secret(10, 50, 300, 30);
+  N_Button b(10, 90, 100, 30, "OK");
+  N_Text_Editor ed(10, 130, 300, 100);
+  N_Text_Buffer buf;
+  ed.buffer(&buf);
+  win.end();
+  show(&win);
+  in.take_focus();
+  auto ime = [&](const wchar_t *s, bool composing) { n_win32_ime_text(&win, s, (int)wcslen(s), composing); };
+  auto value = [&] { return std::string(in.value()); };
+
+  // Japanese: composed, changed, finished
+  ime(L"\u306B", true);                                       // に
+  CHECK_EQ(value(), std::string("\xE3\x81\xAB"));
+  CHECK_EQ(Ntk::compose_state, 3);                           // marked: underlined, not selected
+  CHECK_EQ(in.mark(), 0);
+  CHECK_EQ(in.insert_position(), 3);
+  ime(L"\u306B\u307B\u3093", true);                           // にほん
+  CHECK_EQ(value(), std::string("\xE3\x81\xAB\xE3\x81\xBB\xE3\x82\x93"));
+  ime(L"\u65E5\u672C", false);                                // 日本
+  CHECK_EQ(value(), std::string("\xE6\x97\xA5\xE6\x9C\xAC"));
+  CHECK_EQ(Ntk::compose_state, 0);
+  CHECK_EQ(in.mark(), in.insert_position());
+
+  // Korean: a letter is finished and the next one started at once
+  in.value("");
+  ime(L"\uD558", true);                                       // 하
+  ime(L"\uD558", false);
+  ime(L"\uB098", true);                                       // 나
+  CHECK_EQ(value(), std::string("\xED\x95\x98\xEB\x82\x98"));
+  CHECK_EQ(Ntk::compose_state, 3);
+  ime(L"\uB098", false);
+  CHECK_EQ(value(), std::string("\xED\x95\x98\xEB\x82\x98"));
+
+  // given up: nothing stays; then Windows' own end of it changes nothing more
+  ime(L"x", true);
+  CHECK_EQ(value(), std::string("\xED\x95\x98\xEB\x82\x98" "x"));
+  ime(L"", true);
+  CHECK_EQ(value(), std::string("\xED\x95\x98\xEB\x82\x98"));
+  SendMessageW(n_xid(&win), WM_IME_ENDCOMPOSITION, 0, 0);
+  CHECK_EQ(value(), std::string("\xED\x95\x98\xEB\x82\x98"));
+
+  // in the middle of the text
+  in.value("ab");
+  in.insert_position(1);
+  ime(L"\u306B", true);
+  CHECK_EQ(value(), std::string("a\xE3\x81\xAB" "b"));
+  ime(L"\u4E8C", false);                                      // 二
+  CHECK_EQ(value(), std::string("a\xE4\xBA\x8C" "b"));
+  CHECK_EQ(in.insert_position(), 4);
+
+  // emoji: two UTF-16 units, one character
+  in.value("");
+  ime(L"\U0001F469\u200D\U0001F4BB", false);                  // 👩‍💻
+  CHECK_EQ(value(), std::string("\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x92\xBB"));
+
+  // the keys the input method uses while composing don't reach the widget
+  in.value("");
+  SendMessageW(n_xid(&win), WM_KEYDOWN, VK_PROCESSKEY, 0x00010001);
+  SendMessageW(n_xid(&win), WM_KEYDOWN, VK_BACK, 0x000E0001);   // (Backspace itself still works)
+  CHECK_EQ(value(), std::string(""));
+
+  // focus moves on while composing: the text stays as typed, nothing is underlined
+  ime(L"\u306B", true);
+  b.take_focus();
+  CHECK_EQ(value(), std::string("\xE3\x81\xAB"));
+  CHECK_EQ(Ntk::compose_state, 0);
+  CHECK_EQ(in.mark(), in.insert_position());
+
+  // the same in an editor
+  buf.text("ab");
+  ed.insert_position(1);
+  ed.take_focus();
+  ime(L"\uD55C", false);                                      // 한
+  ime(L"\uAE00", true);                                       // 글
+  char *t = buf.text();
+  CHECK_EQ(std::string(t), std::string("a\xED\x95\x9C\xEA\xB8\x80" "b"));
+  free(t);
+  CHECK(buf.selected());                                      // what is composed, underlined
+  ime(L"\uAE00", false);
+  t = buf.text();
+  CHECK_EQ(std::string(t), std::string("a\xED\x95\x9C\xEA\xB8\x80" "b"));
+  free(t);
+  CHECK(!buf.selected());
+
+  // the list of choices goes below the insertion point, never over it
+  in.take_focus();
+  in.value("abc");
+  in.insert_position(3);
+  Ntk::flush();
+  HIMC himc = ImmGetContext(n_xid(&win));
+  CHECK(himc != 0);
+  if (himc) {
+    CANDIDATEFORM cf = {};
+    CHECK(ImmGetCandidateWindow(himc, 0, &cf));
+    CHECK_EQ((int)cf.dwStyle, CFS_EXCLUDE);
+    float s = Ntk::screen_scale(0);
+    CHECK(cf.rcArea.top >= int(in.y() * s) - 1);
+    CHECK(cf.rcArea.bottom <= int((in.y() + in.h()) * s) + 2);
+    CHECK(cf.rcArea.left > int(in.x() * s));                  // after "abc"
+    ImmReleaseContext(n_xid(&win), himc);
+  }
+
+  // a password: the input method is off, as in Windows' own password boxes
+  secret.take_focus();
+  Ntk::flush();
+  HIMC off = ImmGetContext(n_xid(&win));
+  CHECK(off == 0);
+  if (off) ImmReleaseContext(n_xid(&win), off);
+  in.take_focus();
+  Ntk::flush();
+  HIMC on = ImmGetContext(n_xid(&win));
+  CHECK(on != 0);
+  if (on) ImmReleaseContext(n_xid(&win), on);
+  ed.buffer(0);
 }
 #endif

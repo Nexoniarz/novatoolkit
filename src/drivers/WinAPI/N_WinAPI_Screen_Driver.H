@@ -66,6 +66,11 @@ public:
   void get_system_colors() NTK_OVERRIDE;
   int dnd(int unused) NTK_OVERRIDE;
   int compose(int &del) NTK_OVERRIDE;
+  // What an input method composes is shown in the widget, underlined (see Ntk::compose()).
+  int has_marked_text() const NTK_OVERRIDE { return 1; }
+  void compose_reset() NTK_OVERRIDE;      // in N_win32.cxx: also ends what the input method composes
+  static int next_marked_length;          // bytes of the text it composes now
+  static bool ime_sending;                // its text is being given to the focused widget
   N_RGB_Image *read_win_rectangle(int X, int Y, int w, int h, N_Window *win, bool may_capture_subwins, bool *did_capture_subwins) NTK_OVERRIDE;
   N_RGB_Image *read_win_rectangle_unscaled(int X, int Y, int w, int h, N_Window *win);
   int get_mouse(int &x, int &y) NTK_OVERRIDE;
@@ -94,6 +99,7 @@ public:
   void clipboard_notify_change() NTK_OVERRIDE;
   // this one is implemented in N_win32.cxx
   void set_spot(int font, int size, int X, int Y, int W, int H, N_Window *win) NTK_OVERRIDE;
+  void reset_spot() NTK_OVERRIDE;
   // these two are implemented in N_get_key_win32.cxx
   int event_key(int) NTK_OVERRIDE;
   int get_key(int) NTK_OVERRIDE;

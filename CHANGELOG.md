@@ -21,6 +21,12 @@ means that it only repairs that release: 26.12.01.01.
 - **Colour chooser:** in the Icyus look: rounded picture and brightness bar, round
   handles, the numbers in fields, before and after in one swatch, OK as the main
   action; mode names "0–1", "0–255", "Hex", "HSV".
+- **Input methods on Windows:** what Chinese, Japanese and Korean input methods
+  compose is now in the field itself, underlined, as on macOS and Wayland, not
+  in a box of their own; the list of choices opens under the insertion point
+  and never covers it. The input method is off in password fields. When focus
+  moves on mid-word, on every platform, the word stays as typed, no longer
+  selected.
 - **Demos and examples:** about 35 old FLTK demos and 11 near-duplicate examples
   removed (the resize and line-style pictures for the manual, XForms, GLUT
   ports, overlays, X colour names, `N_Pack` and others); the demo launcher is

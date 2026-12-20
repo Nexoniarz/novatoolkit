@@ -331,6 +331,11 @@ void N_WinAPI_Screen_Driver::get_system_colors()
 
 
 int N_WinAPI_Screen_Driver::compose(int &del) {
+  if (ime_sending) {           // from the input method: it replaces what it sent before
+    del = Ntk::compose_state;
+    Ntk::compose_state = next_marked_length;
+    return 1;
+  }
   unsigned char ascii = (unsigned char)Ntk::e_text[0];
   /* WARNING: The [AltGr] key on international keyboards sets NTK_CTRL.
    2nd line in condition below asks [AltGr] key (a.k.a. VK_RMENU) not to be down.

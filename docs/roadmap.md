@@ -107,6 +107,11 @@ See [building-apps.md](building-apps.md).
 - [x] Theme bridge: `ntk-theme` writes NTK's colours for GTK and Qt apps
 - [x] Input methods on X11 (tried with Fcitx) and Wayland (tested in sway):
       Chinese, Japanese, Korean, emoji
+- [x] Input methods on Windows: composed text in the widget, underlined; the
+      list of choices under the insertion point; off in passwords
+- [ ] Input methods: the part being converted marked apart from the rest
+      (Japanese clauses), and the cursor inside composed text
+- [ ] Input methods on X11 drawn by NTK (XIM's "on the spot")
 
 ## Platforms ✅
 - [x] Windows: builds with MinGW, tests pass in Wine (`./ntk windows --test`)
