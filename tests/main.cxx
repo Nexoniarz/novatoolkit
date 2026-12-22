@@ -108,7 +108,7 @@ bool wait_until(std::function<bool()> done, double seconds) {
   typedef std::chrono::steady_clock clock;
   clock::time_point end = clock::now() + std::chrono::milliseconds((int)(seconds * 1000));
   while (!done()) {
-    if (clock::now() > end) return false;
+    if (clock::now() > end) { Ntk::wait(0); return done(); }       // timeouts that are due come first
     Ntk::wait(0.01);
   }
   return true;

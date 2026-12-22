@@ -69,7 +69,16 @@ public:
 #  endif
 };
 
+#  if defined(__OBJC__) && defined(__has_feature)
+#    if __has_feature(objc_arc)
+#      define NTK_BRIDGED_XID
+#    endif
+#  endif
+#  ifdef NTK_BRIDGED_XID
+inline Window n_xid(const N_Window* w) { N_X *xTemp = N_X::flx(w); return xTemp ? (__bridge Window)(void*)xTemp->xid : 0; }
+#  else
 inline Window n_xid(const N_Window* w) { N_X *xTemp = N_X::flx(w); return xTemp ? (Window)xTemp->xid : 0; }
+#  endif
 #else
 extern NTK_EXPORT Window n_xid_(const N_Window* w);
 #  define n_xid(w) n_xid_(w)

@@ -73,7 +73,8 @@ EGLDisplay N_Wayland_Gl_Window_Driver::egl_display = EGL_NO_DISPLAY;
 
 N_Wayland_Gl_Window_Driver::N_Wayland_Gl_Window_Driver(N_Gl_Window *win) :
     N_Gl_Window_Driver(win) {
-  if (egl_display == EGL_NO_DISPLAY) init();
+  static bool tried = false;                      // once: it won't be there the next time, either
+  if (egl_display == EGL_NO_DISPLAY && !tried) { tried = true; init(); }
   egl_window = NULL;
   egl_surface = NULL;
   need_swap = false;
@@ -94,12 +95,11 @@ void N_Wayland_Gl_Window_Driver::init() {
 
   if (!n_wl_display()) n_open_display();
   egl_display = eglGetDisplay((EGLNativeDisplayType) n_wl_display());
-  if (egl_display == EGL_NO_DISPLAY) {
-    Ntk::fatal("Can't create egl display\n");
-  }
-
+  // Without a driver there is no OpenGL, and N_Gl_Window::can_do() says so
+  if (egl_display == EGL_NO_DISPLAY) return;
   if (eglInitialize(egl_display, &major, &minor) != EGL_TRUE) {
-    Ntk::fatal("Can't initialise egl display\n");
+    egl_display = EGL_NO_DISPLAY;
+    return;
   }
   //printf("EGL major: %d, minor %d\n", major, minor);
   //eglGetConfigs(egl_display, NULL, 0, &configs_count);
@@ -110,13 +110,14 @@ void N_Wayland_Gl_Window_Driver::init() {
 
 N_Gl_Choice *N_Wayland_Gl_Window_Driver::find(int m, const int *alistp)
 {
+  if (egl_display == EGL_NO_DISPLAY) return NULL;
   m |= NTK_DOUBLE;
   //if (pWindow->parent()) m |= NTK_ALPHA; // CONTROL_LEAKING_SUB_GL_WINDOWS
   N_Wayland_Gl_Choice *g = (N_Wayland_Gl_Choice*)N_Gl_Window_Driver::find_begin(
       m, alistp);
   if (g) return g;
 
-  EGLint n;
+  EGLint n = 0;
   EGLint config_attribs[] = {
     EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
     EGL_RED_SIZE, 8,
@@ -142,7 +143,8 @@ N_Gl_Choice *N_Wayland_Gl_Window_Driver::find(int m, const int *alistp)
     eglChooseConfig(egl_display, config_attribs, &(g->egl_conf), 1, &n);
   }
   if (n == 0) {
-    Ntk::fatal("failed to choose an EGL config\n");
+    delete g;
+    return NULL;
   }
 
   eglGetConfigAttrib(egl_display, g->egl_conf, EGL_MAX_SWAP_INTERVAL, &max_swap_interval);

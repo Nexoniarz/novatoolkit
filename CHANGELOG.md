@@ -30,6 +30,9 @@ means that it only repairs that release: 26.12.01.01.
   (wlr-layer-shell), X11 and Windows. Example: `desktop-panel`.
 - **Fixed:** the designer of 26.12.01 moved the widgets inside groups each time it saved a
   design. Files it saved more than once may need their places put right.
+- **Fixed:** timeouts stopped, or all came at once, when the computer's clock was set.
+- **Fixed:** a program with an OpenGL window ended on Wayland computers without an OpenGL
+  driver. `N_Gl_Window::can_do()` now says false there.
 - **CMake only:** `./ntk` and the Python scripts are gone. `cmake --workflow --preset default`
   builds and tests; `ntk_android_app()` makes Android apps; `ntk-port` is a program.
   See [docs/working-on-ntk.md](docs/working-on-ntk.md).

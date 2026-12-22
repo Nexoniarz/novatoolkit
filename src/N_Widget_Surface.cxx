@@ -80,13 +80,14 @@ void N_Widget_Surface::draw(N_Widget* widget, int delta_x, int delta_y)
     }
 #endif
   }
-  else if (is_window && widget->as_window()->has_own_surface()) {
+  else if (is_window) {                           // Vulkan and Metal
+    drawn_by_plugin = widget->as_window()->has_own_surface();
     if (N_RGB_Image *img = widget->as_window()->own_surface_image(0, 0, widget->w(), widget->h())) {
       img->scale(widget->w(), widget->h(), 0, 1);
       img->draw(0, 0);
       delete img;
+      drawn_by_plugin = 1;
     }
-    drawn_by_plugin = 1;
   }
   if (!drawn_by_plugin) {
     widget->draw();

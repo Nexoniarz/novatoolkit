@@ -37,7 +37,7 @@ else()
   # The search is restricted to the user's PATH (environment).
   find_program(NTK_NUID_HOST
     NAMES nuid nuid.exe
-    PATHS ENV PATH
+    PATHS "${PROJECT_SOURCE_DIR}/build/bin" ENV PATH          # the preset "default" puts it there
     NO_DEFAULT_PATH
     NO_CMAKE_FIND_ROOT_PATH
   )

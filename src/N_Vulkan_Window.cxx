@@ -1171,6 +1171,10 @@ void N_Vulkan_Window::flush() {
   N_Mobile_Screen_Driver::driver()->dirty();
 }
 
-N_RGB_Image *N_Vulkan_Window::own_surface_image(int, int, int, int) { return 0; }
+// For printing: draw() can't be called outside of flush()
+N_RGB_Image *N_Vulkan_Window::own_surface_image(int X, int Y, int W, int H) {
+  bool sub;
+  return shown() ? Ntk::screen_driver()->read_win_rectangle(X, Y, W, H, this, false, &sub) : 0;
+}
 
 #endif

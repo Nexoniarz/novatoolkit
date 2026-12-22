@@ -671,7 +671,7 @@ N_RGB_Image *N_X11_Screen_Driver::read_win_rectangle(int X, int Y, int w, int h,
   if (w < 0) w = - w;
   Window xid;
   if (win && !allow_outside) {
-    if (win->as_double_window()) { // read from the window's offscreen buffer
+    if (win->as_double_window() && N_X11_Window_Driver::driver(win)->other_xid) { // read from the window's offscreen buffer
       xid = N_X11_Window_Driver::driver(win)->other_xid->offscreen();
       win = NULL;
     } else xid = n_xid(win);

@@ -153,9 +153,14 @@ if(NTK_BUILD_TEST) # "OR NTK_BUILD_GAMES" (not yet implemented)
   foreach(game_ ${games_})
     if(NTK_BUILD_SHARED_LIBS)
       set(tgt_ "${game_}-shared")
-      set_target_properties(${tgt_} PROPERTIES RUNTIME_OUTPUT_NAME ${game_})
+      if(TARGET ${tgt_})
+        set_target_properties(${tgt_} PROPERTIES RUNTIME_OUTPUT_NAME ${game_})
+      endif()
     else()
       set(tgt_ ${game_})
+    endif()
+    if(NOT TARGET ${tgt_})                       # it needs NUID, which wasn't found
+      continue()
     endif()
     # note: do NOT "export" games - this could break CMake config files
     install(TARGETS ${tgt_}

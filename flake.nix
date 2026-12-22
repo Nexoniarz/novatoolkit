@@ -25,6 +25,10 @@
           shellHook = ''
             export CCACHE_BASEDIR="$PWD" CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
             export NTK_VULKAN_LIBRARY=${pkgs.vulkan-loader}/lib/libvulkan.so.1     # NixOS has it nowhere else
+            if [ ! -e /run/opengl-driver ]; then           # not NixOS: OpenGL without a graphics card
+              export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
+              export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri GBM_BACKENDS_PATH=${pkgs.mesa}/lib/gbm
+            fi
           '';
         };
       } // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.isx86_64) {

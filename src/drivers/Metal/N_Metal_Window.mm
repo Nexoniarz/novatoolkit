@@ -322,7 +322,7 @@ void N_Metal_Window::flush() {
     if (!p.begin(this)) return;
     p.wait();
     if (!p.view) {
-      NSView *under = [n_mac_xid(this) contentView];
+      NSView *under = [(NSWindow *)n_mac_xid(this) contentView];
       p.view = [[N_Metal_View alloc] initWithFrame:[under bounds]];
       [p.view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
       [p.view setWantsLayer:YES];
@@ -433,6 +433,10 @@ void N_Metal_Window::flush() {
   }
 }
 
-N_RGB_Image *N_Metal_Window::own_surface_image(int, int, int, int) { return 0; }
+// For printing: draw() can't be called outside of flush()
+N_RGB_Image *N_Metal_Window::own_surface_image(int X, int Y, int W, int H) {
+  bool sub;
+  return shown() ? Ntk::screen_driver()->read_win_rectangle(X, Y, W, H, this, false, &sub) : 0;
+}
 
 #endif

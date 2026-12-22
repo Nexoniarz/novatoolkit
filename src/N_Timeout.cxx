@@ -15,6 +15,7 @@
 //     https://www.fltk.org/bugs.php
 //
 
+#include <chrono>
 #include <config.h>
 
 #include "N_Timeout.h"
@@ -64,13 +65,6 @@ static int num_timers = 0;    // DEBUG
  \param offset optional signed offset in seconds added to the current time
  \return this moment in time offset by \p offset as an opaque time stamp
 
- \todo Ntk::system_driver()->gettime() was implemented for the Forms library and
- has a limited resolution (on Windows: milliseconds). On POSIX platforms it uses
- gettimeofday() with microsecond resolution.
- A new function could use a better resolution on Windows with its multimedia
- timers which requires a new dependency: winmm.lib (dll). This could be a future
- improvement, maybe set as a build option or generally (requires Win95 or 98?).
-
  \see Ntk::seconds_since(N_Timestamp& then)
  \see Ntk::seconds_between(N_Timestamp& back, N_Timestamp& further_back)
  \see Ntk::ticks_since(N_Timestamp& then)
@@ -80,7 +74,10 @@ N_Timestamp Ntk::now(double offset) {
   N_Timestamp ts;
   time_t sec;
   int usec;
-  Ntk::system_driver()->gettime(&sec, &usec);
+  // Not the time of day: that jumps when the clock is set, and timeouts would wait for hours
+  long long us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  sec = (time_t)(us / 1000000);
+  usec = (int)(us % 1000000);
   ts.sec = sec;
   ts.usec = usec;
   if (offset) {

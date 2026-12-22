@@ -56,6 +56,10 @@ if(POLICY CMP0096)                               # keep the zeros: 26.12.01
 endif()
 project(NTK VERSION ${_version})
 
+if(WIN32)
+  add_compile_definitions(NOMINMAX)              # else windows.h makes macros of min() and max()
+endif()
+
 #######################################################################
 # include macro and function definitions for general usage
 #######################################################################
