@@ -86,7 +86,7 @@ endfunction(n_debug_var)
 #
 # Example:
 #   n_debug_target(ntk)
-#   n_debug_target(fluid)
+#   n_debug_target(nuid)
 #   n_debug_target(ntk_image)
 #   n_debug_target(ntk::forms)
 #

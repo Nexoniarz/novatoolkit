@@ -22,7 +22,7 @@
 #include <NTK/N_Box.H>
 #include <NTK/N_Pixmap.H>
 #include <NTK/N_RGB_Image.H>
-#include "../tools/fluid/pixmaps/compressed.xpm"
+#include "../tools/nuid/pixmaps/compressed.xpm"
 
 N_Cursor cursor = NTK_CURSOR_DEFAULT;
 

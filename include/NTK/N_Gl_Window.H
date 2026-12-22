@@ -37,16 +37,14 @@ class N_Gl_Window_Driver;
   This works pretty well if your graphics are double buffered, but not
   very well for single-buffered.
 
-  Please note that the NTK drawing and clipping functions
-  will not work inside an N_Gl_Window. All drawing
-  should be done using OpenGL calls exclusively.
+  NTK's drawing and clipping functions work in an N_Gl_Window only between
+  draw_begin() and draw_end(). The scene itself is drawn with OpenGL.
 
   \see \ref opengl_highdpi
 
-  \note NTK 1.4 introduces a driver system for graphic calls. It is now possible
-  to add a selection of widgets to an OpenGL window. The widgets will draw on top
-  of any OpenGL rendering. The number of supported widgets will increase as the
-  driver development improves. Program test/cube.cxx illustrates how to do that.
+  \note Widgets can be put into an OpenGL window. Call N_Gl_Window::draw() at
+  the end of your draw(), and they are drawn on top of the scene, with the system's own
+  drawing. The example gl-cube shows it. See N_Vulkan_Window and N_Metal_Window, too.
 
   \note NTK expects that when an N_Gl_Window is a child of a parent N_Window,
   the child window lies entirely inside its parent window. If that's not the case, what
@@ -213,6 +211,9 @@ public:
   void make_overlay_current();
 
   // Note: Doxygen docs in N_Widget.H to avoid redundancy.
+#ifndef __ANDROID__ // there it is a picture like any other window
+  bool has_own_surface() const NTK_OVERRIDE { return true; }
+#endif
   N_Gl_Window* as_gl_window() NTK_OVERRIDE { return this; }
   N_Gl_Window const* as_gl_window() const NTK_OVERRIDE { return this; }
 

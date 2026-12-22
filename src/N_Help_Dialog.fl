@@ -1,4 +1,4 @@
-# data file for the Ntk User Interface Designer (fluid)
+# data file for the Ntk User Interface Designer (nuid)
 version 1.0405
 header_name {../NTK/N_Help_Dialog.H}
 code_name {.cxx}
@@ -20,8 +20,8 @@ comment {//
 // ========================================================================
 //  DO NOT EDIT NTK/N_Help_Dialog.H and src/N_Help_Dialog.cxx !!!
 // ========================================================================
-//  Please use fluid to change src/N_Help_Dialog.fl interactively
-//  and then use fluid to "write code" or edit and use fluid -c .
+//  Please use nuid to change src/N_Help_Dialog.fl interactively
+//  and then use nuid to "write code" or edit and use nuid -c .
 // ========================================================================
 //
 } {in_source in_header

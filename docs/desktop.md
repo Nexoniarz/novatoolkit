@@ -8,12 +8,12 @@ people who want something else.
 
 | What | How | Notes |
 |---|---|---|
-| Dark mode, accent colour, high contrast, reduced motion | freedesktop portal (`org.freedesktop.appearance`), live | [Icyus](icyus.md#following-the-desktop) |
+| Dark mode, accent colour, high contrast, reduced motion | freedesktop portal (`org.freedesktop.appearance`), live | [ReliefUI](relief.md#following-the-desktop) |
 | File dialogs | the desktop's own, through the portal (`org.freedesktop.portal.FileChooser`) | GNOME's dialog on GNOME, KDE's on KDE; also inside Flatpak |
 | Icons | `N_Icon` reads the desktop's icon theme (freedesktop spec) | `NTK_ICON_THEME` |
 | Notifications | `N_Notify` → `org.freedesktop.Notifications`, with buttons | see below |
 | Screen readers | AT-SPI2 | [Accessibility](accessibility.md) |
-| Font | Mona Sans (Icyus), loaded for the app only | nothing installed on the system |
+| Font | IBM Plex (ReliefUI), loaded for the app only | nothing installed on the system |
 | Display | Wayland and X11, both first-class | `NTK_BACKEND=x11` or `wayland` |
 
 File dialogs fall back in this order when there is no portal: zenity,
@@ -37,7 +37,7 @@ GTK's settings.ini), then Adwaita and hicolor; `NTK_ICON_THEME=Papirus`
 or `N_Icon::theme("Papirus")` picks one. `-symbolic` icons take the text
 colour and follow dark mode; a missing `edit-delete-symbolic` falls back to
 `edit-delete`, then `edit` (as in GTK). `N_Icon::add_folder()` adds the
-app's own icons. Under Icyus a label's image and text get an 8 px gap.
+app's own icons. Under ReliefUI a label's image and text get an 8 px gap.
 
 ## Notifications
 
@@ -74,12 +74,35 @@ bar.end();
 ```
 
 The desktop still moves and resizes the window, so snapping to edges works.
-Try it: `./ntk run header-bar`.
+Try it: `build/bin/examples/header-bar`.
+
+## Panels, docks, launchers
+
+`N_Shell_Window` is part of the desktop instead of an app's window. It has no title bar and
+is on all workspaces.
+
+```cpp
+#include <NTK/N_Shell_Window.H>
+
+N_Shell_Window *panel = new N_Shell_Window(800, 40, "Panel");
+panel->edges(N_Shell_Window::EDGE_TOP | N_Shell_Window::EDGE_LEFT | N_Shell_Window::EDGE_RIGHT);
+panel->reserve(40);                                       // other windows stay out of here
+```
+
+`layer()` says what it is above (`BACKGROUND`, `BOTTOM`, `TOP`, `OVERLAY`), `keyboard()` whether
+it gets the keys, `gap()` how far from the edges it is. Example: `desktop-panel`.
+
+| Where | How |
+|---|---|
+| Wayland | wlr-layer-shell: Sway, Hyprland, KDE, labwc, COSMIC. **Not GNOME**, which leaves this to its extensions |
+| X11 | dock and strut hints, any window manager |
+| Windows | an app bar |
+| macOS, phones | only a window without borders at that place; `N_Shell_Window::native()` is false |
 
 ## GTK and Qt apps in NTK's colours
 
 ```sh
-./ntk theme --mode dark --accent 3584e4 my-theme
+build/bin/ntk-theme --theme dark --accent 3584e4 my-theme
 ```
 
 writes a GTK 3/4 stylesheet, a KDE colour scheme and one for qt5ct/qt6ct into
@@ -95,25 +118,34 @@ files may hold your own settings.
 | File dialogs | Windows' own |
 | Notifications | `N_Notify`, in the notification area. No buttons: the callback gets `"default"` |
 | Screen readers | [UI Automation](accessibility.md) |
-| Font | NTK Sans if the app brings it: put `NTKSans-Regular.ttf`, `NTKSans-Bold.ttf` and `OFL-NTKSans.txt` from `third_party/fonts/ntk-sans` beside the program or into `fonts\` there. It is Mona Sans, made fit for Windows' way to draw letters. Else the system font |
+| Font | IBM Plex if the app brings it: put the files of `third_party/fonts/ibm-plex` beside the program or into `fonts\` there. Else the system font |
+| Drawing | Direct2D and DirectWrite; GDI on a Windows 7 without its platform update |
+| Touch and pens | Windows 8 and newer |
 
 The tests run in Wine and on a real Windows.
 
 ## macOS
 
-Native file dialogs and the system font. The rest is on the [roadmap](roadmap.md).
+Native file dialogs, dark mode, contrast, notifications, VoiceOver. IBM Plex if the app
+brings it in its `Resources`.
 
 ## Environment variables
 
 | Variable | Does |
 |---|---|
 | `NTK_BACKEND=x11\|wayland` | which display system to use |
-| `NTK_SCHEME=icyus\|none\|gtk+\|plastic\|gleam\|oxy` | the look (`none`: classic) |
-| `NTK_ICYUS_ACCENT=#rrggbb` | accent colour |
-| `NTK_ICYUS_MODE=light\|dark\|…` | light, dark, contrast, black |
-| `NTK_ICYUS_FOLLOW_SYSTEM=0` | ignore the desktop's appearance settings |
+| `NTK_SCHEME=relief\|none\|gtk+\|plastic\|gleam\|oxy` | the look (`none`: classic) |
+| `NTK_RELIEF_THEME=oled\|dark\|light` | the theme |
+| `NTK_RELIEF_ACCENT=blue\|#rrggbb\|system` | accent colour: ReliefUI's, any, or the desktop's |
+| `NTK_RELIEF_CONTRAST=1` | stronger text and lines |
+| `NTK_RELIEF_DENSITY=compact` | smaller controls |
+| `NTK_RELIEF_FONTS=folder` | where IBM Plex is |
+| `NTK_RELIEF_FOLLOW_SYSTEM=0` | ignore the desktop's appearance settings |
 | `NTK_REDUCED_MOTION=1` | no animations |
 | `NTK_MOTION_SCALE=10` | animations ten times slower (for looking at them) |
+| `NTK_D2D=off` | Windows: draw with GDI |
+| `NTK_VULKAN_DEVICE=name` | which graphics card `N_Vulkan_Window` takes |
+| `NTK_VULKAN_DEBUG=1` | Vulkan's own checks, if they are installed |
 | `NTK_A11Y=1\|0` | screen-reader support always on / off |
 | `NTK_FILE_CHOOSER=portal\|zenity\|kdialog\|gtk\|ntk` | which file dialog |
 | `NTK_SCALING_FACTOR=1.5` | interface scale |

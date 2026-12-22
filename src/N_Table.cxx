@@ -17,7 +17,7 @@
 //
 
 #include <NTK/N_Table.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/N_Image_Surface.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
@@ -1210,10 +1210,10 @@ void N_Table::_redraw_cell(TableContext context, int r, int c) {
   if ( r < 0 || c < 0 ) return;
   int X,Y,W,H;
   find_cell(context, r, c, X, Y, W, H); // find positions of cell
-  int was = n_icyus_cell;
-  n_icyus_cell = context == CONTEXT_CELL ? N_ICYUS_CELL : N_ICYUS_HEADER_CELL;
+  int was = n_relief_cell;
+  n_relief_cell = context == CONTEXT_CELL ? N_RELIEF_CELL : N_RELIEF_HEADER_CELL;
   draw_cell(context, r, c, X, Y, W, H); // call users' function to draw it
-  n_icyus_cell = was;
+  n_relief_cell = was;
 }
 
 extern std::string *n_draw_record;       // n_draw.cxx: collects what is drawn

@@ -22,7 +22,7 @@ What was considered:
 
 *2026-12-15*
 
-NTK does not track FLTK. The code was converted once (`scripts/import-fltk.py`)
+NTK does not track FLTK. The code was converted once (its rules live on in `tools/ntk-port/`)
 and is NTK's own code from then on. FLTK fixes can still be ported by hand
 when useful.
 
@@ -109,39 +109,34 @@ take effect (`~/.config/gtk-4.0/gtk.css`) may hold the user's own rules.
 Widgets in NTK have fixed sizes. Text that grows alone would be cut off, so the
 desktop's text size is part of the interface's scale.
 
-## Blur is there, but Icyus doesn't use it
+## Blur is there, but NTK's look doesn't use it
 
 *2026-12-15*
 
-Icyus says "no glass or blur", so nothing in NTK's own look is see-through. Apps
+ReliefUI has no glass, so nothing in NTK's own look is see-through. Apps
 can ask for it: `N_Window::blur_behind()`, `N_Glass`. What lies behind a window
 only the desktop can blur (KWin, and compositors with `ext-background-effect-v1`);
 elsewhere `background_opacity()` alone is hard to read, so apps should ask
 `translucent()` and keep it high.
 
-## NTK's look is Icyus
-NTK's default look is [Icyus](https://github.com/Nexoniarz/Icyus), the
-project owner's own design system, not a new style made up for NTK. Icyus
-already has a tested colour system (one accent, OKLCH tonal palettes, light,
-dark, contrast and black modes, contrast checks) and clear rules for shape,
-motion and type. NTK apps and Icyus web pages then look like one family.
+## NTK's look is ReliefUI
 
-- **Icyus is the source of truth.** Its tokens are read by
-  `scripts/icyus-sync.py` into generated files; they are never edited by hand.
-  The colour maths in `src/N_Icyus.cxx` is a direct port of Icyus's and must
-  give the same colours (checked: all 210 palette colours match).
-- **Classic schemes stay.** `none`, `gtk+`, `gleam`, `oxy`, `plastic` still work.
-- **Where NTK differs from Icyus.** Fields and lists use
-  `surface-container-lowest` with a thin rim, not `surface-container-highest`:
-  desktop windows are full of them, and grey boxes looked disabled. Buttons are
-  pills only from 28px height. Arrows are chevrons.
+*2026-12-21*
+
+NTK's default look is [ReliefUI](https://github.com/Nexoniarz/ReliefUI), the
+project owner's own design system. It took the place of Icyus, their first
+one. A key looks like something to press and a well like something to fill, which a
+flat look has to say with colour. So colour is free to mean state.
+
+- **ReliefUI is the source of truth.** Its tokens are read by
+  `cmake/relief-sync.cmake` into generated files; they are never edited by hand.
+- **Icyus is gone**, names and all, without a second scheme to keep alive. The classic
+  schemes stay: `none`, `gtk+`, `gleam`, `oxy`, `plastic`.
+- **The desktop's accent isn't taken by default.** ReliefUI's own is no colour.
 - **Text isn't hinted.** Hinting moved letters to whole pixels, so the gaps
   between them were uneven. This is for every scheme.
-- **Licences.** Icyus is Apache-2.0 and belongs to the NTK project owner, who
-  chose to use it here. Mona Sans is SIL OFL 1.1 and ships unchanged with its
-  licence in `third_party/fonts/mona-sans/`.
-  For Windows it is changed (one weight a file, hints), so it has to have
-  another name: NTK Sans, in `third_party/fonts/ntk-sans/`.
+- **Licences.** ReliefUI is Apache-2.0. IBM Plex is SIL OFL 1.1 and ships unchanged
+  with its licence in `third_party/fonts/ibm-plex/`.
 
 ## Android: one view, NTK's own windows in it
 
@@ -153,7 +148,7 @@ motion and type. NTK apps and Icyus web pages then look like one family.
 - **The on-screen keyboard edits a copy** of the text, with Android's own
   rules, and NTK gets the difference. Suggestions and autocorrect then work in
   every field.
-- **No Gradle.** A script calls the SDK's tools; an app needs nothing else.
+- **No Gradle.** CMake calls the SDK's tools; an app needs nothing else.
 
 ## iOS: Android's windows, macOS's drawing
 
@@ -165,7 +160,7 @@ motion and type. NTK apps and Icyus web pages then look like one family.
 - **The program's entry is NTK's.** UIKit wants the first thread for itself, so
   the linker starts `n_ios_start()`, which calls the app's `main()` in another
   one. Apps stay the same on every system.
-- **No OpenGL.** Apple wants it gone, and Metal would be another API.
+- **No OpenGL.** Apple wants it gone; there is Metal instead.
 
 ## Versions are dates
 
@@ -175,3 +170,61 @@ only repairs it gets a fourth part, 26.12.01.01; nobody sees that part otherwise
 - A date says how old a version is. "0.3" or "2.1" says nothing about that.
 - The number is in `include/NTK/Enumerations.H` only; CMake reads it there.
 - Shared libraries of the same `YY.MM.VV` fit each other.
+
+## Windows draws with Direct2D
+
+*2026-12-21*
+
+GDI knows no transparency and no smooth edges; GDI+ does, slowly, and Microsoft
+stopped working on it. Direct2D and DirectWrite do both, and are in every Windows
+since 7 with its platform update.
+
+- It draws into a GDI bitmap (`ID2D1DCRenderTarget`), so that windows, printing and
+  programs that ask for an `HDC` work as before.
+- GDI stays for printing, and where Direct2D can't start.
+- `n_win32_gc()` gives the `HDC`: Direct2D has to finish what it has drawn before
+  others draw there. The variable `n_gc` can't know that.
+
+## 3D windows get a layer with the widgets
+
+*2026-12-21*
+
+FLTK drew widgets in an OpenGL window with OpenGL commands of 1992, which don't
+exist in OpenGL ES, in core profiles, or in Vulkan and Metal. NTK draws them with the
+system's own drawing into a transparent picture (`src/N_Layer.cxx`) and lays it over the
+scene. It is the same for OpenGL, Vulkan and Metal, and text looks as it does
+everywhere else.
+
+Vulkan isn't there on macOS and iOS: it would need MoltenVK to be shipped with every
+app. `N_Metal_Window` is its sister, with the same functions.
+
+## Fingers are a mouse that knows more
+
+*2026-12-21*
+
+A finger or a pen sends `NTK_PUSH`, `NTK_DRAG` and `NTK_RELEASE`, so that every widget
+works. `event_pointer()`, `event_pressure()` and `event_tilt_x()` say the rest to those
+who ask. There are no events for single fingers: what two fingers mean is a zoom or
+a scroll, and the same code (`src/n_touch.cxx`) decides it on every system.
+
+## CMake is the only build system
+
+*2026-12-22*
+
+`./ntk` and its Python scripts are gone. `CMakePresets.json` has the builds, ctest
+starts the tests with their desktops, phones or Wine, `ntk_android_app()` makes Android
+apps, and `ntk-port` is a program like the others. There is one thing to learn, and most
+people know it. Shell scripts are left where a test needs a desktop around it (`tests/*.sh`).
+
+## NUID is one window and keeps `.fl`
+
+FLUID opened a window for each design, list and property panel. NUID puts them side by side,
+so nothing gets lost behind something else. The file format and the generated code stay as they
+were: old designs open, and builds that ran `fluid -c` run `nuid -c`. New things are new
+properties or widget names in the same format.
+
+## Parts of a desktop are windows
+
+`N_Shell_Window` takes its layers, edges and reserved space from wlr-layer-shell, the most
+exact of the systems, and translates them for X11 and Windows. It is an ordinary
+`N_Double_Window` otherwise, so every widget works in it.

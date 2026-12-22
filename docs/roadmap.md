@@ -1,53 +1,31 @@
 # Roadmap
 
-All of this is in **26.12.01**, NTK's first version; the list under
-[Later](#later) isn't. How versions are named: [decisions](decisions.md#versions-are-dates).
+What has a tick is done; the list under [Later](#later) is for some day. How versions are named: [decisions](decisions.md#versions-are-dates).
 
 ## Foundation ✅
 - [x] Hard fork of FLTK 1.4.5, every name changed to NTK
 - [x] New source layout
-- [x] CMake-only build, Nix dev shell, `./ntk` command
+- [x] CMake-only build, Nix dev shell, presets, ctest
 - [x] Builds cleanly; verified on X11 and Wayland
 - [x] First NTK fix: Wayland crash with weston-style compositors
 - [x] Documentation
 
-## Modern look (Icyus) ✅
-NTK's look is [Icyus](https://github.com/Nexoniarz/Icyus), our design system.
-See [icyus.md](icyus.md).
-- [x] New default scheme **"icyus"**: flat surfaces with a thin rim, pill
-      buttons, soft-cornered fields, card corners on big panels
-- [x] Colour system ported from Icyus: one accent colour, every colour made
-      from it (OKLCH tonal palettes), matching Icyus exactly
-- [x] Modes: light, dark, light-contrast, dark-contrast, dark-black,
-      dark-contrast-black (`N_Icyus::mode()`, `NTK_ICYUS_MODE`)
-- [x] Icyus tokens generated from the Icyus repo (`scripts/icyus-sync.py`)
-- [x] Mona Sans font on Linux/BSD (loaded for the app only)
-- [x] Icyus check boxes, radio buttons, switches (light buttons), sliders
-- [x] Hover and press state layers on buttons; focus ring in the signal colour
-- [x] Gallery example: `./ntk run icyus-gallery`
-- [x] Follow the desktop on Linux/BSD: dark mode, accent, contrast, reduced
-      motion, live (freedesktop portal)
-- [x] Follow the desktop on Windows: dark mode, accent, contrast, animations,
-      text size; dark title bars
-- [x] Mona Sans on Windows, as the hinted NTK Sans (apps bring the files along)
-- [x] Both on macOS
-- [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
-      selection, tooltips
-- [x] Icyus tabs
-- [x] Icyus counter, spinner, input choice, tree
-- [x] Icyus drawing for dial, roller, adjuster
-- [x] Icyus drawing for `N_Table` headers
-- [x] Live colour roles; button styles (`N_Icyus::style()`)
-- [x] Motion: `N_Motion` springs and fades; buttons, switches, checks,
-      radios, nav, toasts; reduced motion respected
-- [x] Elevation shadows (cards, toasts); shadows drawn under neighbours
+## Modern look (ReliefUI) ✅
+NTK's look is [ReliefUI](https://github.com/Nexoniarz/ReliefUI), our design system.
+See [relief.md](relief.md). It replaced Icyus.
+- [x] New default scheme **"relief"**: keys, planes and wells, for every widget
+- [x] Themes: oled, dark, light; six accents or any colour; high contrast; two densities
+- [x] Tokens generated from the ReliefUI repo (`cmake/relief-sync.cmake`)
+- [x] IBM Plex on every system
+- [x] Follow the desktop, live, on Linux/BSD, Windows and macOS: dark mode, contrast,
+      reduced motion, text size; the accent when asked
+- [x] Live colour roles; button styles (`N_Relief::style()`)
+- [x] Motion (`N_Motion`); reduced motion respected
 - [x] Translucent windows, blur, glass panels (`N_Window::blur_behind()`, `N_Glass`)
-- [x] Transparency on macOS and Android
-- [x] Transparency inside windows on Windows
-- [x] Shadows for menus and tooltips
+- [x] Shadows for menus, tooltips and floating cards
 - [x] Focus rings only after keyboard use (focus-visible)
-- [x] Looked at in scale 1.5 (X11) and 2 (Wayland)
 - [x] Wayland's fractional-scale protocol: sharp at 1.25 and the like
+- [x] Gallery examples: `relief-gallery`, `relief-widgets`
 
 ## Accessibility ✅
 NTK apps should be usable with a screen reader, keyboard only, and high contrast.
@@ -75,11 +53,11 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Notifications on Windows (without buttons)
 - [x] Notifications on macOS and Android
 - [x] Header bar: `N_Header_Bar`, a title bar with controls
-- [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`
+- [x] Dialogs in the ReliefUI style (message, confirm, input); `n_message_danger()`
 - [x] Adaptive layouts (window gets narrow → layout changes): `N_Split_View`
 - [x] Toasts over any background
 - [x] The desktop's file dialog by default (portal on Linux/BSD; native on Windows/macOS)
-- [x] NTK's own file chooser in the Icyus style (the fallback)
+- [x] NTK's own file chooser in the ReliefUI style (the fallback)
 
 ## App building blocks ✅
 See [building-apps.md](building-apps.md).
@@ -109,23 +87,34 @@ See [building-apps.md](building-apps.md).
       Chinese, Japanese, Korean, emoji
 
 ## Platforms ✅
-- [x] Windows: builds with MinGW, tests pass in Wine (`./ntk windows --test`)
+- [x] Windows: builds with MinGW, tests pass in Wine (preset `windows`)
 - [x] Windows: builds with Visual Studio, tests run on a real Windows (GitHub)
 - [x] macOS: tests pass on a real Mac (GitHub)
 - [x] BSD: tests pass on FreeBSD, X11 and Wayland
 - [x] Touch: taps, scrolling with a fling, long press
-- [x] Android: new backend, `./ntk android` (tests pass in the emulator)
+- [x] Android: new backend, `ntk_android_app()` (tests pass in the emulator)
 - [x] ... on a real phone (Galaxy S22, Android 16: all tests pass)
 - [x] ... OpenGL ES 3, with widgets on top
 - [x] iOS: new backend, tests pass in the iPhone simulator (GitHub)
+- [x] Windows draws with Direct2D and DirectWrite
+- [x] Touch and pens (pressure, tilt, eraser) on X11, Wayland, Windows, macOS (pens),
+      Android and iOS
+- [x] OpenGL with widgets on top everywhere but iOS; Vulkan on Linux, BSD, Windows and Android
+- [ ] Metal on macOS and iOS: written, to be tried on a Mac
+- [ ] Try on real devices: pens and touch on Windows, the Pencil, Vulkan on a phone
 - [x] Versions are dates: 26.12.01
+
+## NUID, the studio ✅
+- [x] One window, new layout, preview at device sizes
+- [x] Starting points: computer, phone, tablet, parts of a desktop
+- [x] NTK's own widgets, `N_Shell_Window`
 
 ## Later
 - More C++ modernization of the API where it helps (std::string, RAII),
   without breaking simple code
 - Shared libraries by default
-- [x] `ntk port`: turns FLTK app code into NTK code
-- [x] Automated test suite (`./ntk test`, headless, X11 and Wayland)
+- [x] `ntk-port`: turns FLTK app code into NTK code
+- [x] Automated test suite (ctest, headless, X11 and Wayland)
 - [x] CI: GitHub Actions, Linux and Wine on every push; a real Windows and
       macOS by hand
 - [x] ... its first run, and what macOS and Visual Studio found

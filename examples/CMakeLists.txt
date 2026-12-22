@@ -52,6 +52,7 @@ set(SIMPLE_SOURCES
   progress-simple
   screen-reader-check
   see-through
+  sketch
   shapedwindow
   simple-terminal
   table-as-container
@@ -73,17 +74,18 @@ set(SIMPLE_SOURCES
   tree-simple
   welcome
   header-bar
-  icyus-gallery
-  icyus-widgets
+  desktop-panel
+  relief-gallery
+  relief-widgets
   wizard-simple
 )
 
 ############################################################
-# simple FLUID examples w/o extra libs
+# simple NUID examples w/o extra libs
 ############################################################
 
-set(FLUID_SOURCES
-  fluid-callback
+set(NUID_SOURCES
+  nuid-callback
 )
 
 ############################################################
@@ -125,10 +127,10 @@ foreach(src ${SIMPLE_SOURCES})
 endforeach(src)
 
 ############################################################
-# create FLUID example programs
+# create NUID example programs
 ############################################################
 
-foreach(src ${FLUID_SOURCES})
+foreach(src ${NUID_SOURCES})
   n_create_example(${src} ${src}.fl ntk::ntk)
 endforeach(src)
 
@@ -151,6 +153,16 @@ endforeach(src)
 # OpenGL with shaders, also on Android. Windows' own OpenGL functions end before them.
 if(NTK_USE_GL AND NOT WIN32)
   n_create_example(gl-cube gl-cube.cxx ntk::gl)
+endif()
+
+if(NTK_USE_METAL)
+  set_source_files_properties(metal-cube.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+  n_create_example(metal-cube metal-cube.mm ntk::metal)
+endif()
+
+if(NTK_USE_VULKAN)
+  n_create_example(vulkan-cube vulkan-cube.cxx ntk::vulkan)
+  target_include_directories(vulkan-cube PRIVATE ${NTK_VULKAN_INCLUDE_DIR})
 endif()
 
 ############################################################

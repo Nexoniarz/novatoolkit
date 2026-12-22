@@ -1,0 +1,1683 @@
+# data file for the Ntk User Interface Designer (nuid)
+version 1.0401
+header_name {.h}
+code_name {.cxx}
+snap {
+  ver 1
+  current_suite {NUID (based on NTK)}
+  current_preset 0
+  suite {
+    name {NUID (based on NTK)}
+    preset { 1
+      15 15 15 15 0 0
+      10 10 10 10 0 0
+      25 25
+      20 10 4 20 4 8
+      0 14 0 14
+    }
+    preset { 1
+      10 10 10 10 0 0
+      10 10 10 10 0 0
+      20 20
+      20 10 5 20 5 5
+      0 11 0 11
+    }
+    preset { 1
+      10 10 10 10 0 0
+      10 10 10 10 0 0
+      18 18
+      16 8 2 16 4 2
+      0 10 0 10
+    }
+  }
+}
+comment {//
+// Setting and shell dialogs for NovaToolkit (NTK).
+//
+// Copyright 1998-2023 by Bill Spitzak and others.
+//
+// This library is free software. Distribution and use rights are outlined in
+// the file "COPYING" which should have been included with this file.  If this
+// file is missing or damaged, see the license at:
+//
+//     https://www.fltk.org/COPYING.php
+//
+// Please see the following page on how to report bugs and issues:
+//
+//     https://www.fltk.org/bugs.php
+//
+} {in_source in_header
+}
+
+decl {\#include "nuid.h"} {public global
+}
+
+decl {\#include "undo.h"} {private global
+}
+
+decl {\#include "widget_browser.h"} {public global
+}
+
+decl {\#include "Fd_Snap_Action.h"} {public global
+}
+
+decl {\#include "shell_command.h"} {public global
+}
+
+decl {\#include <NTK/N_Text_Buffer.H>} {public local
+}
+
+decl {\#include <NTK/N_Text_Display.H>} {public local
+}
+
+decl {\#include "nuid_filename.h"} {public local
+}
+
+decl {\#include <NTK/n_string_functions.h>} {public local
+}
+
+decl {\#include <NTK/N_Scheme_Choice.H>} {public local
+}
+
+decl {\#include <NTK/N_Preferences.H>} {private global
+}
+
+decl {\#include <NTK/N_Tooltip.H>} {private global
+}
+
+decl {\#include <NTK/n_ask.H>} {private global
+}
+
+decl {\#include <string.h>} {private global
+}
+
+decl {\#include "../../src/flstring.h"} {private global
+}
+
+decl {void init_scheme(void);} {
+  comment {// initialize the scheme from preferences} public global
+}
+
+decl {extern struct N_Menu_Item *dbmanager_item;} {public local
+}
+
+decl {extern void i18n_cb(N_Choice *,void *);} {public local
+}
+
+decl {void scheme_cb(N_Scheme_Choice *, void *);} {public local
+}
+
+decl {int w_settings_shell_list_selected;} {public local
+}
+
+Function {make_script_panel()} {open
+} {
+  N_Window script_panel {
+    label {Shell Script Editor}
+    callback {if (Ntk::event()==NTK_SHORTCUT && Ntk::event_key()==NTK_Escape)
+  return; // ignore Escape
+script_panel->hide(); // otherwise hide..} open
+    xywh {993 431 702 243} type Double labelsize 13 resizable
+    code0 {o->size_range(200, 150);} modal visible
+  } {
+    N_Text_Editor script_input {
+      xywh {13 14 676 175} box DOWN_BOX labelsize 13 when 13 textfont 4 textsize 13 resizable
+      code0 {script_input->buffer(new N_Text_Buffer);}
+    }
+    N_Group {} {
+      callback propagate_load open
+      xywh {13 202 676 28} labelsize 13
+    } {
+      N_Return_Button script_panel_ok {
+        label OK
+        xywh {520 202 78 28} labelsize 13 hotspot
+      }
+      N_Button script_panel_cancel {
+        label Cancel
+        xywh {611 202 78 28} labelsize 13
+      }
+      N_Box {} {
+        xywh {13 202 494 28} labelsize 13 resizable
+      }
+    }
+  }
+  code {// Enable line numbers
+script_input->linenumber_width(60);
+script_input->linenumber_size(script_input->N_Text_Display::textsize());} {}
+}
+
+Function {make_settings_window()} {open
+} {
+  N_Window settings_window {
+    label {NUID Settings} open
+    xywh {510 489 442 783} type Double align 80 resizable size_range {442 783 0 0} visible
+  } {
+    N_Tabs w_settings_tabs {
+      callback {propagate_load(o, v);} open
+      xywh {13 14 416 715} selection_color 12 labelsize 13 labelcolor 255 resizable
+    } {
+      N_Group w_settings_general_tab {
+        label General open selected
+        scale_image {36 24} image {icons/general_64.png} compress_image 1 xywh {13 81 416 648} labelsize 13 resizable
+      } {
+        N_Group {} {
+          callback {propagate_load(o, v);} open
+          xywh {156 105 169 34}
+        } {
+          N_Choice scheme_choice {
+            label {Scheme: }
+            callback scheme_cb open
+            xywh {156 105 156 34} down_box BORDER_BOX labelfont 1 labelsize 13
+            code0 {init_scheme();}
+            class N_Scheme_Choice
+          } {}
+          N_Box {} {
+            xywh {312 105 13 34} hide resizable
+          }
+        }
+        N_Box {} {
+          label {Options: }
+          xywh {156 155 0 27} labelfont 1 labelsize 13 align 4
+        }
+        N_Check_Button tooltips_button {
+          label {Show Tooltips}
+          callback {N_Tooltip::enable(tooltips_button->value());
+nuid_prefs.set("show_tooltips", tooltips_button->value());}
+          xywh {156 155 260 27} down_box DOWN_BOX labelsize 13
+          code0 {int b;}
+          code1 {nuid_prefs.get("show_tooltips", b, 1);}
+          code2 {tooltips_button->value(b);}
+          code3 {N_Tooltip::enable(b);}
+        }
+        N_Check_Button completion_button {
+          label {Show Completion Dialogs}
+          callback {nuid_prefs.set("show_completion_dialogs", completion_button->value());}
+          xywh {156 182 260 27} down_box DOWN_BOX labelsize 13
+          code0 {int b;}
+          code1 {nuid_prefs.get("show_completion_dialogs", b, 1);}
+          code2 {completion_button->value(b);}
+        }
+        N_Check_Button openlast_button {
+          label {Open Previous File on Startup}
+          callback {nuid_prefs.set("open_previous_file", openlast_button->value());}
+          xywh {156 209 260 27} down_box DOWN_BOX labelsize 13
+          code0 {int b;}
+          code1 {nuid_prefs.get("open_previous_file", b, 0);}
+          code2 {openlast_button->value(b);}
+        }
+        N_Check_Button prevpos_button {
+          label {Remember Window Positions}
+          callback {nuid_prefs.set("prev_window_pos", prevpos_button->value());}
+          xywh {156 236 260 27} down_box DOWN_BOX labelsize 13
+          code0 {int b;}
+          code1 {nuid_prefs.get("prev_window_pos", b, 1);}
+          code2 {prevpos_button->value(b);}
+        }
+        N_Check_Button show_comments_button {
+          label {Show Comments in Browser}
+          callback {show_comments = show_comments_button->value();
+nuid_prefs.set("show_comments", show_comments);
+redraw_browser();}
+          xywh {156 263 260 27} down_box DOWN_BOX labelsize 13
+          code1 {nuid_prefs.get("show_comments", show_comments, 1);}
+          code2 {show_comments_button->value(show_comments);}
+        }
+        N_Group {} {
+          callback {propagate_load(o, v);} open
+          xywh {156 304 65 27}
+        } {
+          N_Spinner recent_spinner {
+            label {\# Recent Files:}
+            callback {nuid_prefs.set("recent_files", recent_spinner->value());
+load_history();}
+            xywh {156 304 52 27} labelfont 1 labelsize 13 when 1 maximum 10 textsize 13
+            code0 {int c;}
+            code1 {nuid_prefs.get("recent_files", c, 5);}
+            code2 {recent_spinner->maximum(10);}
+            code3 {recent_spinner->value(c);}
+          }
+          N_Box {} {
+            xywh {208 304 13 27} hide resizable
+          }
+        }
+        N_Check_Button use_external_editor_button {
+          label {Use for Code Nodes}
+          callback {G_use_external_editor = use_external_editor_button->value();
+nuid_prefs.set("use_external_editor", G_use_external_editor);
+redraw_browser();}
+          xywh {156 371 260 27} down_box DOWN_BOX labelsize 13
+          code1 {nuid_prefs.get("use_external_editor", G_use_external_editor, 0);}
+          code2 {use_external_editor_button->value(G_use_external_editor);}
+        }
+        N_Input editor_command_input {
+          label {External Editor:}
+          callback {strncpy(G_external_editor_command, editor_command_input->value(), sizeof(G_external_editor_command)-1);
+G_external_editor_command[sizeof(G_external_editor_command)-1] = 0;
+nuid_prefs.set("external_editor_command", G_external_editor_command);
+redraw_browser();}
+          tooltip {The editor command to open your external text editor.
+Include any necessary flags to ensure your editor does not background itself.
+Examples:
+    gvim -f
+    gedit
+ emacs} xywh {156 344 260 27} labelfont 1 labelsize 13 when 1 textfont 4 textsize 13
+          code1 {nuid_prefs.get("external_editor_command", G_external_editor_command, "", sizeof(G_external_editor_command)-1);}
+          code2 {editor_command_input->value(G_external_editor_command);}
+        }
+        N_Box {} {
+          label {Overlays: }
+          xywh {156 405 0 27} labelfont 1 labelsize 13 align 4
+        }
+        N_Check_Button guides_button {
+          label {Show Positioning Guides}
+          callback toggle_guides_cb
+          tooltip {show guides that help to position and resize widgets and enable snapping} xywh {156 405 260 27} down_box DOWN_BOX labelsize 13
+          code0 {o->value(show_guides);}
+        }
+        N_Check_Button restricted_button {
+          label {Show Restricted Areas}
+          callback toggle_restricted_cb
+          tooltip {show overlapping and out of bounds areas, show unfilled areas in N_Pack groups} xywh {156 432 260 27} down_box DOWN_BOX labelsize 13
+          code0 {o->value(show_restricted);}
+        }
+        N_Check_Button ghosted_outline_button {
+          label {Show Ghosted Group Outlines}
+          callback toggle_ghosted_outline_cb
+          tooltip {groups with no box type or flat boxtypes without contrast will be rendered with a dim outline in the editing window only} xywh {156 459 260 27} down_box DOWN_BOX labelsize 13
+          code0 {o->value(show_ghosted_outline);}
+        }
+        N_Box {} {
+          xywh {156 716 260 13} hide resizable
+        }
+      }
+      N_Group w_settings_project_tab {
+        label Project
+        callback {propagate_load(o, v);} open
+        scale_image {36 24} image {icons/document_64.png} compress_image 1 xywh {13 81 416 648} labelsize 13 hide
+      } {
+        N_Group {} {open
+          xywh {130 105 286 41}
+        } {
+          N_Box {} {
+            label {Use "name.ext" to set a file name
+or just ".ext" to set extension.}
+            xywh {130 105 273 41} labelsize 13 align 148
+          }
+          N_Box {} {
+            xywh {403 105 13 41} hide resizable
+          }
+        }
+        N_Input header_file_input {
+          label {Header File:}
+          user_data 1 user_data_type {void*}
+          callback {if (v == LOAD) {
+  o->value(g_project.header_file_name.c_str());
+} else {
+  if (strcmp(g_project.header_file_name.c_str(), o->value())) {
+    g_project.header_file_name = o->value();
+    set_modflag(1);
+  }
+}}
+          tooltip {The name of the generated header file.} xywh {130 151 286 27} box THIN_DOWN_BOX labelfont 1 labelsize 13 when 1 textfont 4 textsize 13
+        }
+        N_Input code_file_input {
+          label {Code File:}
+          user_data 1 user_data_type {void*}
+          callback {if (v == LOAD) {
+  o->value(g_project.code_file_name.c_str());
+} else {
+  if (strcmp(g_project.code_file_name.c_str(), o->value())) {
+    g_project.code_file_name = o->value();
+    set_modflag(1);
+  }
+}}
+          tooltip {The name of the generated code file.} xywh {130 185 286 27} box THIN_DOWN_BOX labelfont 1 labelsize 13 when 1 textfont 4 textsize 13
+        }
+        N_Check_Button include_H_from_C_button {
+          label {Include Header from Code}
+          callback {if (v == LOAD) {
+  o->value(g_project.include_H_from_C);
+} else {
+  if (g_project.include_H_from_C != o->value()) {
+    set_modflag(1);
+    g_project.include_H_from_C = o->value();
+  }
+}}
+          tooltip {Include the header file from the code file.} xywh {130 219 286 27} down_box DOWN_BOX labelsize 13
+        }
+        N_Box {} {
+          label {Options: }
+          xywh {130 277 0 27} labelfont 1 labelsize 13 align 4
+        }
+        N_Check_Button use_FL_COMMAND_button {
+          label {Menu shortcuts use NTK_COMMAND}
+          callback {if (v == LOAD) {
+  o->value(g_project.use_FL_COMMAND);
+} else {
+  if (g_project.use_FL_COMMAND != o->value()) {
+    set_modflag(1);
+    g_project.use_FL_COMMAND = o->value();
+  }
+}}
+          tooltip {Replace NTK_CTRL and NTK_META with NTK_COMMAND when generating menu shortcuts} xywh {130 277 286 27} down_box DOWN_BOX labelsize 13
+        }
+        N_Check_Button utf8_in_src_button {
+          label {allow Unicode UTF-8 in source code}
+          callback {if (v == LOAD) {
+  o->value(g_project.utf8_in_src);
+} else {
+  if (g_project.utf8_in_src != o->value()) {
+    set_modflag(1);
+    g_project.utf8_in_src = o->value();
+  }
+}}
+          tooltip {For older compilers, characters outside of the printable ASCII range are escaped using octal notation `\\0123`. If this option is checked, NUID will write UTF-8 characters unchanged.} xywh {130 310 286 28} down_box DOWN_BOX labelsize 13
+        }
+        N_Check_Button avoid_early_includes_button {
+          label {avoid early include of Ntk.H}
+          callback {if (v == LOAD) {
+  o->value(g_project.avoid_early_includes);
+} else {
+  if (g_project.avoid_early_includes != o->value()) {
+    set_modflag(1);
+    g_project.avoid_early_includes = o->value();
+  }
+}}
+          tooltip {Do not emit \#include <NTK//Ntk.H> until it is needed by another include file.} xywh {130 344 286 27} down_box DOWN_BOX labelsize 13
+        }
+        N_Box {} {
+          label {Experimental: }
+          xywh {130 382 0 27} labelfont 1 labelsize 13 align 4 hide
+        }
+        N_Check_Button w_proj_mergeback {
+          label {generate MergeBack data}
+          callback {if (v == LOAD) {
+  o->value(g_project.write_mergeback_data);
+} else {
+  if (g_project.write_mergeback_data != o->value()) {
+    set_modflag(1);
+    g_project.write_mergeback_data = o->value();
+  }
+}}
+          comment {// Matt: disabled}
+          tooltip {MergeBack is a feature under construction that allows changes in code files to be merged back into the project file. Checking this option will generate additional data in code and project files.} xywh {130 382 286 27} down_box DOWN_BOX labelsize 13 hide
+        }
+        N_Box {} {
+          xywh {130 716 286 13} hide resizable
+        }
+      }
+      N_Group w_settings_layout_tab {
+        label Layout
+        callback {propagate_load(o, v);} open
+        scale_image {36 24} image {icons/layout_64.png} compress_image 1 xywh {13 81 416 648} labelsize 13 hide
+      } {
+        N_Box {} {
+          label {Layout:}
+          xywh {32 105 78 33} labelfont 1 labelsize 13 align 24
+        }
+        N_Choice layout_choice {
+          callback {if (v == LOAD) {
+    o->value(g_layout_list.current_suite());
+  } else {
+    int index = o->value();
+    g_layout_list.current_suite(index);
+    g_layout_list.update_dialogs();
+  }}
+          xywh {110 105 244 33} down_box BORDER_BOX
+        } {
+          MenuItem {} {
+            label NTK
+            xywh {0 0 40 27}
+          }
+          MenuItem {} {
+            label Grid
+            xywh {0 0 40 27}
+          }
+        }
+        N_Button {} {
+          label {+}
+          callback {// Clone the current layout suite
+
+if (v == LOAD) return;
+
+N_String old_name = "Copy of ";
+old_name.append(g_layout_list[g_layout_list.current_suite()].name_);
+const char *new_name = n_input("Enter a name for the new layout:", old_name.c_str());
+if (new_name == NULL)
+  return;
+
+g_layout_list.add(new_name);
+g_layout_list.update_dialogs();}
+          xywh {354 105 31 33}
+        }
+        N_Menu_Button w_layout_menu {
+          callback {if (v == LOAD) {
+  Fd_Layout_Suite &suite = g_layout_list[g_layout_list.current_suite()];
+  if (suite.storage_ == FD_STORE_INTERNAL) {
+    w_layout_menu_rename->deactivate();
+    for (int i=1; i<4; i++) w_layout_menu_storage[i]->deactivate();
+    w_layout_menu_delete->deactivate();
+  } else {
+    w_layout_menu_rename->activate();
+    for (int i=1; i<4; i++) w_layout_menu_storage[i]->activate();
+    w_layout_menu_delete->activate();
+  }
+  w_layout_menu_storage[suite.storage_]->setonly();
+}} open
+          xywh {385 105 31 33}
+        } {
+          MenuItem w_layout_menu_rename {
+            label {Rename...}
+            callback {// Rename the current layout suite
+
+N_String old_name = g_layout_list[g_layout_list.current_suite()].name_;
+const char *new_name = n_input("Enter a new name for the layout:", old_name.c_str());
+if (new_name == NULL)
+  return;
+
+g_layout_list.rename(new_name);
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27} divider
+          }
+          MenuItem {w_layout_menu_storage[0]} {
+            label {@fd_beaker  NUID Built-In}
+            callback {Fd_Layout_Suite &suite = g_layout_list[g_layout_list.current_suite()];
+suite.storage(FD_STORE_INTERNAL);
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27} type Radio deactivate
+          }
+          MenuItem {w_layout_menu_storage[1]} {
+            label {@fd_user  User Preference}
+            callback {Fd_Layout_Suite &suite = g_layout_list[g_layout_list.current_suite()];
+suite.storage(FD_STORE_USER);
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27} type Radio
+          }
+          MenuItem {w_layout_menu_storage[2]} {
+            label {@fd_project  Store in .fl Project File}
+            callback {Fd_Layout_Suite &suite = g_layout_list[g_layout_list.current_suite()];
+suite.storage(FD_STORE_PROJECT);
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27} type Radio
+          }
+          MenuItem {w_layout_menu_storage[3]} {
+            label {@fd_file  Store in External File}
+            callback {Fd_Layout_Suite &suite = g_layout_list[g_layout_list.current_suite()];
+suite.storage(FD_STORE_FILE);
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27} type Radio divider
+          }
+          MenuItem w_layout_menu_load {
+            label {Load...}
+            callback {// Give the user a file chooser and load that file
+N_Native_File_Chooser fnfc;
+fnfc.title("Load Layout Settings:");
+fnfc.type(N_Native_File_Chooser::BROWSE_FILE);
+fnfc.options(N_Native_File_Chooser::USE_FILTER_EXT);
+fnfc.filter("NUID Layouts\\t*.fll\\n");
+if (fnfc.show() != 0) return;
+const char *new_filename = fnfc.filename();
+if (!new_filename) return;
+g_layout_list.load(new_filename);
+//g_layout_list.current_suite(n);
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27}
+          }
+          MenuItem w_layout_menu_save {
+            label {Save...}
+            callback {// Give the user a file chooser with a suggested name
+  N_Native_File_Chooser fnfc;
+  fnfc.title("Save Layout Settings:");
+  fnfc.type(N_Native_File_Chooser::BROWSE_SAVE_FILE);
+  fnfc.options(N_Native_File_Chooser::SAVEAS_CONFIRM | N_Native_File_Chooser::USE_FILTER_EXT);
+  fnfc.filter("NUID Layouts\\t*.fll\\n");
+  N_String filename = g_layout_list.filename_;
+  fnfc.directory(n_filename_path(filename).c_str());
+  fnfc.preset_file(n_filename_name(filename).c_str());
+  if (fnfc.show() != 0) return;
+  const char *new_filename = fnfc.filename();
+  if (!new_filename) return;
+  g_layout_list.filename_ = new_filename;
+  g_layout_list.save(new_filename);}
+            xywh {0 0 40 27} divider
+            code0 {\#include <NTK/N_Native_File_Chooser.H>}
+          }
+          MenuItem w_layout_menu_delete {
+            label Delete
+            callback {// remove the current suite
+
+g_layout_list.remove(g_layout_list.current_suite());
+g_layout_list.update_dialogs();}
+            xywh {0 0 40 27}
+          }
+        }
+        N_Box {} {
+          label {Preset:}
+          xywh {32 144 78 27} labelfont 1 labelsize 13 align 24
+        }
+        N_Group {} {
+          callback propagate_load open
+          xywh {110 144 306 27} labelsize 13
+        } {
+          N_Button {preset_choice[0]} {
+            label Application
+            user_data 0 user_data_type long
+            callback edit_layout_preset_cb
+            xywh {110 144 102 27} type Radio value 1 selection_color 45 labelsize 13 compact 1
+          }
+          N_Button {preset_choice[1]} {
+            label Dialog
+            user_data 1 user_data_type long
+            callback edit_layout_preset_cb
+            xywh {212 144 103 27} type Radio selection_color 45 labelsize 13 compact 1
+          }
+          N_Button {preset_choice[2]} {
+            label Toolbox
+            user_data 2 user_data_type long
+            callback edit_layout_preset_cb
+            xywh {315 144 101 27} type Radio selection_color 45 labelsize 13 compact 1
+          }
+        }
+        N_Box {} {
+          label {---- Window ----}
+          xywh {110 178 306 27} labelfont 1 labelsize 13 align 20
+        }
+        N_Box {} {
+          label {Margins:}
+          xywh {32 225 78 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          label {Left:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->left_window_margin);
+} else {
+  layout->left_window_margin = (int)o->value();
+}}
+          xywh {110 225 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Top:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->top_window_margin);
+} else {
+  layout->top_window_margin = (int)o->value();
+}}
+          xywh {188 225 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Right:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->right_window_margin);
+} else {
+  layout->right_window_margin = (int)o->value();
+}}
+          xywh {266 225 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Bottom:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->bottom_window_margin);
+} else {
+  layout->bottom_window_margin = (int)o->value();
+}}
+          xywh {344 225 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Box {} {
+          label {Grid:}
+          xywh {42 271 68 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          label {Horizontal:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->window_grid_x);
+} else {
+  layout->window_grid_x = (int)o->value();
+}}
+          xywh {110 271 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Vertical:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->window_grid_y);
+} else {
+  layout->window_grid_y = (int)o->value();
+}}
+          xywh {188 271 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Box {} {
+          label {---- Group ----}
+          xywh {110 305 306 27} labelfont 1 labelsize 13 align 20
+        }
+        N_Box {} {
+          label {Margins:}
+          xywh {32 352 78 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          label {Left:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->left_group_margin);
+} else {
+  layout->left_group_margin = (int)o->value();
+}}
+          xywh {110 352 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Top:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->top_group_margin);
+} else {
+  layout->top_group_margin = (int)o->value();
+}}
+          xywh {188 352 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Right:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->right_group_margin);
+} else {
+  layout->right_group_margin = (int)o->value();
+}}
+          xywh {266 352 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Bottom:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->bottom_group_margin);
+} else {
+  layout->bottom_group_margin = (int)o->value();
+}}
+          xywh {344 352 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Box {} {
+          label {Grid:}
+          xywh {42 398 68 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          label {Horizontal:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->group_grid_x);
+} else {
+  layout->group_grid_x = (int)o->value();
+}}
+          xywh {110 398 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Vertical:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->group_grid_y);
+} else {
+  layout->group_grid_y = (int)o->value();
+}}
+          xywh {188 398 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Box {} {
+          label {---- Tabs ----}
+          xywh {110 432 306 27} labelfont 1 labelsize 13 align 20
+        }
+        N_Box {} {
+          label {Margins:}
+          xywh {32 479 78 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          label {Top:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->top_tabs_margin);
+} else {
+  layout->top_tabs_margin = (int)o->value();
+}}
+          xywh {110 479 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Bottom:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->bottom_tabs_margin);
+} else {
+  layout->bottom_tabs_margin = (int)o->value();
+}}
+          xywh {188 479 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Box {} {
+          label {---- Widget ----}
+          xywh {110 513 306 27} labelfont 1 labelsize 13 align 20
+        }
+        N_Box {} {
+          label {Horizontal:}
+          xywh {32 560 78 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          label {Minimum:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->widget_min_w);
+} else {
+  layout->widget_min_w = (int)o->value();
+}}
+          xywh {110 559 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Increment:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->widget_inc_w);
+} else {
+  layout->widget_inc_w = (int)o->value();
+}}
+          xywh {188 559 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          label {Gap:}
+          callback {if (v == LOAD) {
+  o->value((double)layout->widget_gap_x);
+} else {
+  layout->widget_gap_x = (int)o->value();
+}}
+          xywh {266 559 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Box {} {
+          label {Vertical:}
+          xywh {42 594 68 27} labelsize 13 align 24
+        }
+        N_Value_Input {} {
+          callback {if (v == LOAD) {
+  o->value((double)layout->widget_min_h);
+} else {
+  layout->widget_min_h = (int)o->value();
+}}
+          xywh {110 594 72 27} labelsize 13 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          callback {if (v == LOAD) {
+  o->value((double)layout->widget_inc_h);
+} else {
+  layout->widget_inc_h = (int)o->value();
+}}
+          xywh {188 594 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Value_Input {} {
+          callback {if (v == LOAD) {
+  o->value((double)layout->widget_gap_y);
+} else {
+  layout->widget_gap_y = (int)o->value();
+}}
+          xywh {266 594 72 27} labelsize 13 align 5 maximum 32767 step 1 textsize 13
+        }
+        N_Group {} {
+          label {Label Font:}
+          callback propagate_load open
+          xywh {110 628 262 27} labelsize 13 align 4
+        } {
+          N_Choice {} {
+            callback {if (v == LOAD) {
+  o->value(layout->labelfont+1);
+} else {
+  layout->labelfont = (int)o->value()-1;
+}} open
+            tooltip {The style of the label text.} xywh {110 628 196 27} box THIN_UP_BOX down_box BORDER_BOX labelfont 1 labelsize 13 textsize 13 resizable
+            code0 {extern N_Menu_Item fontmenu_w_default[];}
+            code1 {o->menu(fontmenu_w_default);}
+          } {}
+          N_Value_Input {} {
+            callback {if (v == LOAD) {
+  o->value(layout->labelsize);
+} else {
+  layout->labelsize = (int)o->value();
+}}
+            tooltip {The size of the label text.} xywh {306 628 64 27} labelsize 13 minimum 1 maximum 1000 step 1 value 14 textsize 13
+          }
+        }
+        N_Group {} {
+          label {Text Font:}
+          callback propagate_load open
+          xywh {110 662 260 26} labelsize 13 align 4
+        } {
+          N_Choice {} {
+            callback {if (v == LOAD) {
+  o->value(layout->textfont+1);
+} else {
+  layout->textfont = (int)o->value()-1;
+}} open
+            tooltip {The value text style.} xywh {110 662 196 26} box DOWN_BOX down_box BORDER_BOX labelfont 1 labelsize 13 textsize 13
+            code0 {extern N_Menu_Item fontmenu_w_default[];}
+            code1 {o->menu(fontmenu_w_default);}
+          } {}
+          N_Value_Input {} {
+            callback {if (v == LOAD) {
+  o->value(layout->textsize);
+} else {
+  layout->textsize = (int)o->value();
+}}
+            tooltip {The value text size.} xywh {306 662 64 26} labelsize 13 maximum 1000 step 1 value 14 textsize 13
+          }
+        }
+        N_Box {} {
+          xywh {422 722 7 7} hide resizable
+        }
+      }
+      N_Group w_settings_shell_tab {
+        label Shell
+        callback propagate_load open
+        scale_image {36 24} image {icons/shell_64.png} compress_image 1 xywh {13 81 416 648} labelsize 13 hide
+      } {
+        N_Group {} {
+          callback propagate_load open
+          xywh {13 122 416 178}
+        } {
+          N_Browser w_settings_shell_list {
+            label {Shell
+command
+list:}
+            callback {if (v == LOAD) {
+  // load from g_shell_config
+  if (g_shell_config) {
+    o->clear();
+    w_settings_shell_list_selected = 0;
+    for (int i=0; i<g_shell_config->list_size; i++) {
+      Fd_Shell_Command *cmd = g_shell_config->list[i];
+      o->add(cmd->name.c_str());
+      if (cmd->storage == FD_STORE_USER)
+        o->icon(i+1, w_settings_shell_fd_user->image());
+      else if (cmd->storage == FD_STORE_PROJECT)
+        o->icon(i+1, w_settings_shell_fd_project->image());
+    }
+  }
+} else {
+//  int prev_selected = w_settings_shell_list_selected;
+  w_settings_shell_list_selected = 0;
+  int selected = w_settings_shell_list->value();
+  if (selected) {
+    if (w_settings_shell_list->selected(selected))
+      w_settings_shell_list_selected = selected;
+  }
+  w_settings_shell_cmd->do_callback(w_settings_shell_cmd, LOAD);
+  w_settings_shell_toolbox->do_callback(w_settings_shell_toolbox, LOAD);
+}}
+            xywh {130 122 286 148} type Multi labelfont 1 labelsize 13 align 4 textsize 14 resizable
+          }
+          N_Group w_settings_shell_toolbox {
+            callback {if (v==LOAD) {
+  propagate_load(o, v);
+}} open
+            xywh {130 270 286 30}
+          } {
+            N_Button {} {
+              label {+}
+              callback {if (v != LOAD) {
+  int selected = w_settings_shell_list_selected;
+  Fd_Shell_Command *cmd = new Fd_Shell_Command("new shell command");
+  g_shell_config->insert(selected, cmd);
+  w_settings_shell_list->insert(selected+1, cmd->name.c_str());
+  w_settings_shell_list->deselect();
+  w_settings_shell_list->value(selected+1);
+  if (cmd->storage == FD_STORE_USER) {
+    w_settings_shell_list->icon(selected+1, w_settings_shell_fd_user->image());
+  } else if (cmd->storage == FD_STORE_PROJECT) {
+    w_settings_shell_list->icon(selected+1, w_settings_shell_fd_project->image());
+    set_modflag(1);
+  }
+  w_settings_shell_list->do_callback();
+  w_settings_shell_cmd->do_callback(w_settings_shell_cmd, LOAD);
+  w_settings_shell_toolbox->do_callback(w_settings_shell_toolbox, LOAD);
+  g_shell_config->rebuild_shell_menu();
+}}
+              tooltip {insert a new shell command into the list after the selected command} xywh {130 270 31 30} labelfont 1 labelsize 13
+            }
+            N_Button w_settings_shell_dup {
+              label {++}
+              callback {int selected = w_settings_shell_list_selected;
+if (v==LOAD) {
+  if (selected) {
+    o->activate();
+  } else {
+    o->deactivate();
+  }
+} else {
+  if (!selected) return;
+  Fd_Shell_Command *cmd = new Fd_Shell_Command(g_shell_config->list[selected-1]);
+  g_shell_config->insert(selected, cmd);
+  w_settings_shell_list->insert(selected+1, cmd->name.c_str());
+  w_settings_shell_list->deselect();
+  w_settings_shell_list->value(selected+1);
+  if (cmd->storage == FD_STORE_USER) {
+    w_settings_shell_list->icon(selected+1, w_settings_shell_fd_user->image());
+  } else if (cmd->storage == FD_STORE_PROJECT) {
+    w_settings_shell_list->icon(selected+1, w_settings_shell_fd_project->image());
+    set_modflag(1);
+  }
+  w_settings_shell_list->do_callback();
+  w_settings_shell_cmd->do_callback(w_settings_shell_cmd, LOAD);
+  w_settings_shell_toolbox->do_callback(w_settings_shell_toolbox, LOAD);
+  g_shell_config->rebuild_shell_menu();
+}}
+              tooltip {duplicate the selected shell command and insert it into the list} xywh {161 270 31 30} labelfont 1 labelsize 13 deactivate
+            }
+            N_Button w_settings_shell_remove {
+              label DEL
+              callback {int selected = w_settings_shell_list_selected;
+if (v==LOAD) {
+  if (selected) {
+    o->activate();
+  } else {
+    o->deactivate();
+  }
+} else {
+  if (!selected) return;
+  int ret = n_choice("Delete the shell command\\n\\"%s\\"?\\n\\nThis can not be undone.",
+    "Delete", "Cancel", NULL, g_shell_config->list[selected-1]->name.c_str());
+  if (ret==1) return;
+  if (g_shell_config->at(selected-1)->storage == FD_STORE_PROJECT) set_modflag(1);
+  g_shell_config->remove(selected-1);
+  w_settings_shell_list->remove(selected);
+  if (selected <= w_settings_shell_list->size())
+    w_settings_shell_list->value(selected);
+  else
+    w_settings_shell_list->value(0);
+  w_settings_shell_list->do_callback();
+  w_settings_shell_cmd->do_callback(w_settings_shell_cmd, LOAD);
+  w_settings_shell_toolbox->do_callback(w_settings_shell_toolbox, LOAD);
+  g_shell_config->rebuild_shell_menu();
+}}
+              tooltip {remove the selected shell command - this can not be undone} xywh {192 270 32 30} labelsize 13 deactivate
+            }
+            N_Menu_Button w_settings_shell_menu {open
+              xywh {224 270 31 30} labelsize 13 textsize 13
+            } {
+              MenuItem {} {
+                label {Import...}
+                callback {if (v != LOAD)
+  Fd_Shell_Command_List::import_from_file();}
+                tooltip {import shell commands from an external file} xywh {117 122 130 26} labelsize 13
+              }
+              MenuItem {} {
+                label {Export selected...}
+                callback {if (v != LOAD)
+  Fd_Shell_Command_List::export_selected();}
+                tooltip {export selected shell commands to an external file} xywh {13 14 130 26} labelsize 13
+              }
+              MenuItem {} {
+                label {Example Scripts:}
+                xywh {26 27 130 27} labelfont 1 labelsize 13 hide deactivate
+              }
+              MenuItem {} {
+                label {Compile with ntk-config}
+                xywh {39 40 130 28} labelsize 13 hide
+              }
+              MenuItem {} {
+                label {Build and run}
+                xywh {52 54 130 27} labelsize 13 hide
+              }
+              MenuItem {} {
+                label {Build with Xcode on macOS}
+                xywh {65 68 130 26} labelsize 13 hide
+              }
+              MenuItem {} {
+                label {Build with CMake}
+                xywh {78 81 130 27} labelsize 13 hide
+              }
+            }
+            N_Box {} {
+              xywh {329 270 17 30} hide resizable
+            }
+            N_Button {} {
+              label T
+              callback {if (v!=LOAD) show_terminal_window();}
+              tooltip {show terminal window} xywh {320 270 31 30} labelfont 5 labelsize 13
+            }
+            N_Button w_settings_shell_play {
+              label Run
+              callback {int selected = w_settings_shell_list_selected;
+if (v==LOAD) {
+  if (selected) {
+    o->activate();
+  } else {
+    o->deactivate();
+  }
+} else {
+  if (!selected) return;
+  Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+  cmd->run();
+}}
+              tooltip {run the selected shell command} xywh {351 270 65 30} labelsize 13 deactivate
+            }
+          }
+        }
+        N_Group w_settings_shell_cmd {
+          callback {if (v==LOAD) {
+  int selected = w_settings_shell_list_selected;
+  if (selected) {
+    o->activate();
+  } else {
+    o->deactivate();
+  }
+  propagate_load(o, v);
+}} open
+          xywh {13 317 416 393} resizable
+        } {
+          N_Input {} {
+            label {Name:}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->name.c_str());
+  } else {
+    o->value("");
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    cmd->name = o->value();
+    w_settings_shell_list->text(selected, o->value());
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {file the shell command under this name in the shell command list} xywh {130 332 286 27} labelfont 1 labelsize 13 when 13 textfont 4 textsize 13
+          }
+          N_Input {} {
+            label {Menu Label:}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->label.c_str());
+  } else {
+    o->value("");
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    cmd->label = o->value();
+    cmd->update_shell_menu();
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {label text for the Shell menu in the main menu bar} xywh {130 367 286 27} labelfont 1 labelsize 13 textfont 4 textsize 13
+          }
+          N_Group {} {
+            callback {propagate_load(o, v);} open
+            xywh {130 401 182 96}
+          } {
+            N_Button {} {
+              label Shortcut
+              callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->shortcut);
+    //o->default_value(o->value());
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    cmd->shortcut = o->value();
+    cmd->update_shell_menu();
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+              tooltip {an optional keyboard shortcut to run this shell command} xywh {130 401 169 27} labelsize 13 align 16
+              code0 {\#include <NTK/N_Shortcut_Button.H>}
+              class N_Shortcut_Button
+            }
+            N_Choice {} {
+              label {Store:}
+              callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    Fd_Tool_Store ts = g_shell_config->list[selected-1]->storage;
+    o->value(o->find_item_with_argument((long)ts));
+  } else {
+    o->value(o->find_item_with_argument((long)FD_STORE_USER));
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    Fd_Tool_Store ts = (Fd_Tool_Store)(o->mvalue()->argument());
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+    cmd->storage = ts;
+    //w_settings_shell_list->text(selected, cmd->name.c_str());
+    if (cmd->storage == FD_STORE_USER)
+      w_settings_shell_list->icon(selected, w_settings_shell_fd_user->image());
+    else if (cmd->storage == FD_STORE_PROJECT)
+      w_settings_shell_list->icon(selected, w_settings_shell_fd_project->image());
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}} open
+              tooltip {store this shell command as a user setting or save it with the .fl project file} xywh {130 435 169 27} down_box BORDER_BOX labelfont 1 labelsize 13 textsize 13
+            } {
+              MenuItem {} {
+                label {@fd_user User Setting}
+                user_data FD_STORE_USER user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+              MenuItem {} {
+                label {@fd_project Project File}
+                user_data FD_STORE_PROJECT user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+            }
+            N_Choice {} {
+              label {Condition:}
+              callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    int cond = g_shell_config->list[selected-1]->condition;
+    o->value(o->find_item_with_argument(cond));
+  } else {
+    o->value(o->find_item_with_argument(0));
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int cond = (int)(o->mvalue()->argument());
+    cmd->condition = cond;
+    g_shell_config->rebuild_shell_menu();
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}} open
+              tooltip {add this command to the main menu bar only if this condition is true} xywh {130 470 169 27} down_box BORDER_BOX labelfont 1 labelsize 13 textsize 13
+            } {
+              MenuItem {} {
+                label {all platforms}
+                user_data {Fd_Shell_Command::ALWAYS} user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+              MenuItem {} {
+                label {Windows only}
+                user_data {Fd_Shell_Command::WIN_ONLY} user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+              MenuItem {} {
+                label {Linux only}
+                user_data {Fd_Shell_Command::UX_ONLY} user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+              MenuItem {} {
+                label {macOS only}
+                user_data {Fd_Shell_Command::MAC_ONLY} user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+              MenuItem {} {
+                label {Linux and macOS}
+                user_data {Fd_Shell_Command::MAC_AND_UX_ONLY} user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+              MenuItem {} {
+                label {don't use}
+                user_data {Fd_Shell_Command::NEVER} user_data_type long
+                xywh {0 0 130 27} labelsize 13
+              }
+            }
+            N_Box {} {
+              xywh {299 401 13 96} hide resizable
+            }
+          }
+          N_Input {} {
+            label {Label:}
+            callback {if (v == LOAD) {
+//  o->value(g_shell_command.c_str());
+} else {
+//  g_shell_command = o->value();
+}}
+            xywh {299 470 117 27} labelfont 1 labelsize 13 textfont 4 textsize 13 hide
+          }
+          N_Group {} {
+            callback propagate_load open
+            xywh {130 504 286 108} resizable
+          } {
+            N_Text_Editor w_settings_shell_command {
+              label {Shell script:}
+              callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->buffer()->text(g_shell_config->list[selected-1]->command.c_str());
+  } else {
+    o->buffer()->text("");
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    cmd->command = o->buffer()->text();
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+              xywh {130 504 255 108} labelfont 1 labelsize 13 align 4 textfont 4 textsize 13 resizable
+              code0 {o->buffer(new N_Text_Buffer);}
+            }
+            N_Group {} {open
+              xywh {385 504 31 108}
+            } {
+              N_Menu_Button w_settings_shell_text_macros {
+                callback {const N_Menu_Item *mi = o->mvalue();
+if (mi) {
+  char buffer[256];
+  n_strlcpy(buffer, mi->label(), 255);
+  int n = (int)strlen(buffer)-1;
+  if (buffer[n]=='@') buffer[n] = 0;
+  char *word = buffer;
+  if (word[0]=='@') word++;
+  if (w_settings_shell_command->buffer()->selected()) {
+    int start = 0, end = 0;
+    w_settings_shell_command->buffer()->selection_position(&start, &end);
+    w_settings_shell_command->buffer()->replace(start, end, word);
+  } else {
+    int pos = w_settings_shell_command->insert_position();
+    w_settings_shell_command->buffer()->insert(pos, word);
+  }
+  w_settings_shell_command->do_callback(w_settings_shell_command, (void*)NULL);
+}} open
+                tooltip {a list of text replacements available for the shell script} xywh {385 504 31 29} labelsize 13 textsize 13
+              } {
+                MenuItem {} {
+                  label {@@BASENAME@@}
+                  xywh {104 108 130 27} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@PROJECTFILE_PATH@@}
+                  xywh {0 0 130 27} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@PROJECTFILE_NAME@@}
+                  xywh {13 14 130 26} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@CODEFILE_PATH@@}
+                  xywh {26 27 130 27} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@CODEFILE_NAME@@}
+                  xywh {39 40 130 28} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@HEADERFILE_PATH@@}
+                  xywh {52 54 130 27} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@HEADERFILE_NAME@@}
+                  xywh {65 68 130 26} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@TEXTFILE_PATH@@}
+                  xywh {78 81 130 27} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@TEXTFILE_NAME@@}
+                  xywh {91 94 130 28} labelfont 4 labelsize 13
+                }
+                MenuItem {} {
+                  label {@@NTK_CONFIG@@}
+                  comment {Not yet implemented}
+                  xywh {91 94 130 28} labelfont 4 labelsize 13 hide
+                }
+                MenuItem {} {
+                  label {@@TMPDIR@@}
+                  xywh {91 94 130 28} labelfont 4 labelsize 13
+                }
+              }
+              N_Button {} {
+                label {@+1fd_zoom}
+                callback {if (!script_panel) make_script_panel();
+script_input->buffer()->text(w_settings_shell_command->buffer()->text());
+script_panel->show();
+
+for (;;) {
+  N_Widget* w = Ntk::readqueue();
+  if (w == script_panel_cancel) goto BREAK2;
+  else if (w == script_panel_ok) break;
+  else if (!w) Ntk::wait();
+}
+
+w_settings_shell_command->buffer()->text(script_input->buffer()->text());
+w_settings_shell_command->do_callback();
+BREAK2:
+script_panel->hide();}
+                tooltip {open the big code editor} xywh {385 533 31 30} labelsize 13
+              }
+              N_Box {} {
+                xywh {385 563 31 13} hide resizable
+              }
+            }
+          }
+          N_Check_Button {} {
+            label {save .fl project file}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->flags & Fd_Shell_Command::SAVE_PROJECT);
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int v = o->value();
+    if (v) {
+      cmd->flags |= Fd_Shell_Command::SAVE_PROJECT;
+    } else {
+      cmd->flags &= ~Fd_Shell_Command::SAVE_PROJECT;
+    }
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {save the project to the .fl file before running the command} xywh {130 618 143 27} down_box DOWN_BOX labelsize 13
+          }
+          N_Check_Button {} {
+            label {save source code}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->flags & Fd_Shell_Command::SAVE_SOURCECODE);
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int v = o->value();
+    if (v) {
+      cmd->flags |= Fd_Shell_Command::SAVE_SOURCECODE;
+    } else {
+      cmd->flags &= ~Fd_Shell_Command::SAVE_SOURCECODE;
+    }
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {generate the source code and header file before running the command} xywh {130 645 143 26} down_box DOWN_BOX labelsize 13
+          }
+          N_Check_Button {} {
+            label {save i18n strings}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->flags & Fd_Shell_Command::SAVE_STRINGS);
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int v = o->value();
+    if (v) {
+      cmd->flags |= Fd_Shell_Command::SAVE_STRINGS;
+    } else {
+      cmd->flags &= ~Fd_Shell_Command::SAVE_STRINGS;
+    }
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {save the internationalisation strings before running the command} xywh {130 672 143 27} down_box DOWN_BOX labelsize 13
+          }
+          N_Check_Button {} {
+            label {show terminal}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(!(g_shell_config->list[selected-1]->flags & Fd_Shell_Command::DONT_SHOW_TERMINAL));
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int v = o->value();
+    if (!v) {
+      cmd->flags |= Fd_Shell_Command::DONT_SHOW_TERMINAL;
+    } else {
+      cmd->flags &= ~Fd_Shell_Command::DONT_SHOW_TERMINAL;
+    }
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {show the terminal window when launching this script} xywh {278 618 138 27} down_box DOWN_BOX labelsize 13
+          }
+          N_Check_Button {} {
+            label {clear terminal}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->flags & Fd_Shell_Command::CLEAR_TERMINAL);
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int v = o->value();
+    if (v) {
+      cmd->flags |= Fd_Shell_Command::CLEAR_TERMINAL;
+    } else {
+      cmd->flags &= ~Fd_Shell_Command::CLEAR_TERMINAL;
+    }
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {clear the teminal window before running this script} xywh {278 645 138 26} down_box DOWN_BOX labelsize 13
+          }
+          N_Check_Button {} {
+            label {clear term history}
+            callback {int selected = w_settings_shell_list_selected;
+if (v == LOAD) {
+  if (selected) {
+    o->value(g_shell_config->list[selected-1]->flags & Fd_Shell_Command::CLEAR_HISTORY);
+  } else {
+    o->value(0);
+  }
+} else {
+  if (selected) {
+    Fd_Shell_Command *cmd = g_shell_config->list[selected-1];
+    int v = o->value();
+    if (v) {
+      cmd->flags |= Fd_Shell_Command::CLEAR_HISTORY;
+    } else {
+      cmd->flags &= ~Fd_Shell_Command::CLEAR_HISTORY;
+    }
+    if (cmd->storage == FD_STORE_PROJECT) set_modflag(1);
+  }
+}}
+            tooltip {clear the teminal history in the terminal window} xywh {278 672 138 26} down_box DOWN_BOX labelsize 13
+          }
+        }
+        N_Box w_settings_shell_fd_project {
+          image {pixmaps/fd_project.png} compress_image 1 bind_image 1 bind_deimage 1 xywh {26 94 21 21} labelsize 13 hide deactivate
+          code0 {o->image()->scale(16, 16);}
+        }
+        N_Box w_settings_shell_fd_user {
+          image {pixmaps/fd_user.png} compress_image 1 bind_image 1 bind_deimage 1 xywh {26 94 21 21} labelsize 13 hide deactivate
+          code0 {o->image()->scale(16, 16);}
+        }
+      }
+      N_Group w_settings_i18n_tab {
+        label Locale
+        callback {propagate_load(o, v);} open
+        scale_image {36 24} image {icons/language_64.png} compress_image 1 xywh {13 81 416 648} labelsize 13 hide
+      } {
+        N_Group {} {
+          callback propagate_load open
+          xywh {130 105 221 27}
+        } {
+          N_Choice i18n_type_chooser {
+            label {i18n Library:}
+            callback i18n_type_cb open
+            tooltip {Type of internationalization to use.} xywh {130 105 208 27} box THIN_UP_BOX down_box BORDER_BOX labelsize 13 textsize 13
+          } {
+            MenuItem {} {
+              label None
+              xywh {0 -15 130 27} labelsize 13
+            }
+            MenuItem {} {
+              label {GNU gettext}
+              xywh {0 -15 130 27} labelsize 13
+            }
+            MenuItem {} {
+              label {POSIX catgets}
+              xywh {0 -15 130 27} labelsize 13
+            }
+          }
+          N_Box {} {
+            xywh {338 105 13 27} hide resizable
+          }
+        }
+        N_Group i18n_gnu_group {
+          callback {propagate_load(o, v);} open
+          xywh {130 139 286 128}
+        } {
+          N_Input i18n_gnu_include_input {
+            label {\#include:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_gnu_include.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_gnu_include = o->value();
+  set_modflag(1);
+}}
+            tooltip {The include file for internationalization.} xywh {130 139 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+          N_Input i18n_gnu_conditional_input {
+            label {Conditional:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_gnu_conditional.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_gnu_conditional = o->value();
+  set_modflag(1);
+}}
+            tooltip {only include the header file if this preprocessor macro is defined, for example NTK_GETTEXT_FOUND} xywh {130 173 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+          N_Input i18n_gnu_function_input {
+            label {Function:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_gnu_function.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_gnu_function = o->value();
+  set_modflag(1);
+}}
+            tooltip {The function to call to translate labels and tooltips, usually "gettext" or "_"} xywh {130 207 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+          N_Input i18n_gnu_static_function_input {
+            label {Static Function:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_gnu_static_function.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_gnu_static_function = o->value();
+  set_modflag(1);
+}}
+            tooltip {function to call to translate static text, The function to call to internationalize labels and tooltips, usually "gettext_noop" or "N_"} xywh {130 240 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+        }
+        N_Group i18n_posix_group {
+          callback {propagate_load(o, v);} open
+          xywh {130 139 286 128} hide
+        } {
+          N_Input i18n_pos_include_input {
+            label {\#include:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_pos_include.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_pos_include = o->value();
+  set_modflag(1);
+}}
+            tooltip {The include file for internationalization.} xywh {130 139 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+          N_Input i18n_pos_conditional_input {
+            label {Conditional:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_pos_conditional.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_pos_conditional = o->value();
+  set_modflag(1);
+}}
+            tooltip {only include the header file if this preprocessor macro is defined, for example NTK_GETTEXT_FOUND} xywh {130 173 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+          N_Input i18n_pos_file_input {
+            label {Catalog:}
+            callback {if (v == LOAD) {
+  o->value(g_project.i18n_pos_file.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_pos_file = o->value();
+  set_modflag(1);
+}}
+            tooltip {The name of the message catalog.} xywh {130 207 286 27} box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+          }
+          N_Group {} {
+            callback {propagate_load(o, v);} open
+            xywh {130 240 117 27}
+          } {
+            N_Input i18n_pos_set_input {
+              label {Set:}
+              callback {if (v == LOAD) {
+  o->value(g_project.i18n_pos_set.c_str());
+} else {
+  undo_checkpoint();
+  g_project.i18n_pos_set = o->value();
+  set_modflag(1);
+}}
+              tooltip {The message set number.} xywh {130 240 104 27} type Int box THIN_DOWN_BOX labelsize 13 textfont 4 textsize 13
+            }
+            N_Box {} {
+              xywh {234 240 13 27} hide resizable
+            }
+          }
+        }
+        N_Box {} {
+          xywh {130 716 286 13} hide resizable
+        }
+      }
+    }
+    N_Group {} {open
+      xywh {13 742 416 28}
+    } {
+      N_Button {} {
+        label Close
+        callback {if (g_shell_config)
+  g_shell_config->write(nuid_prefs, FD_STORE_USER);
+g_layout_list.write(nuid_prefs, FD_STORE_USER);
+settings_window->hide();}
+        tooltip {Close this dialog.} xywh {299 742 130 28} labelsize 13
+      }
+      N_Box {} {
+        xywh {286 742 13 28} hide resizable
+      }
+    }
+  }
+  code {w_settings_tabs->do_callback(w_settings_tabs, LOAD);} {}
+}
+
+Function {make_shell_window()} {open
+} {
+  N_Window shell_run_window {
+    label {Shell Command Output} open
+    xywh {1000 788 721 581} type Double align 80 resizable visible
+  } {
+    N_Terminal shell_run_terminal {
+      xywh {13 14 695 506} resizable
+      code0 {shell_run_terminal->ansi(1);}
+      code1 {shell_run_terminal->history_lines(1000);}
+    }
+    N_Group {} {open
+      xywh {13 533 695 34}
+    } {
+      N_Button {} {
+        label Clear
+        callback {// clear screen, clear scrollback, home cursor
+shell_run_terminal->append("\\033[2J\\033[3J\\033[H");}
+        xywh {13 533 122 34}
+      }
+      N_Box {} {
+        xywh {135 533 443 34} hide resizable
+      }
+      N_Return_Button shell_run_button {
+        label Close
+        callback {N_Preferences pos(nuid_prefs, "shell_run_Window_pos");
+pos.set("x", shell_run_window->x());
+pos.set("y", shell_run_window->y());
+pos.set("w", shell_run_window->w());
+pos.set("h", shell_run_window->h());
+shell_run_window->hide();}
+        xywh {578 533 130 34}
+      }
+    }
+  }
+}
+
+decl {N_Menu_Item *w_layout_menu_storage[4];} {private global
+}

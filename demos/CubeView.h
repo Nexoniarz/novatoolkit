@@ -29,11 +29,11 @@
 #endif
 
 // Note to editor: the following code can and should be copied
-// to the fluid tutorial in 'documentation/src/fluid.dox'
+// to the nuid tutorial in 'documentation/src/nuid.dox'
 // *without* '#if HAVE_GL' preprocessor statements, leaving
 // only those parts where the condition is true.
 
-// [\code in documentation/src/fluid.dox]
+// [\code in documentation/src/nuid.dox]
 #include <NTK/Ntk.H>
 #if HAVE_GL
 #include <NTK/N_Gl_Window.H>
@@ -120,6 +120,6 @@ private:
   float boxv6[3]; float boxv7[3];
 };
 
-// [\endcode in documentation/src/fluid.dox]
+// [\endcode in documentation/src/nuid.dox]
 
 #endif // CUBEVIEW_H

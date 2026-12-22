@@ -47,8 +47,6 @@ class N_WinAPI_Gl_Window_Driver : public N_Gl_Window_Driver {
   void gl_bitmap_font(N_Font_Descriptor *n_fontsize) NTK_OVERRIDE;
   void get_list(N_Font_Descriptor *fd, int r) NTK_OVERRIDE;
   int genlistsize() NTK_OVERRIDE;
-  void switch_to_GL1() NTK_OVERRIDE;
-  void switch_back() NTK_OVERRIDE;
 #if HAVE_GL_OVERLAY
   void gl_hide_before(void *& overlay) NTK_OVERRIDE;
   int can_do_overlay() NTK_OVERRIDE;

@@ -25,7 +25,8 @@
 #define N_Gl_Window_Driver_H
 
 #include <NTK/N_Gl_Window.H>
-#include <NTK/gl.h> // for GLint
+#include <NTK/gl.h>
+#include "N_Layer.H"
 
 class N_Gl_Choice;
 class N_Font_Descriptor;
@@ -35,7 +36,6 @@ class N_Font_Descriptor;
  */
 class N_Gl_Window_Driver {
 protected:
-  GLint current_prog;
   N_Gl_Window *pWindow;
 public:
   static N_Window* cached_window;
@@ -54,7 +54,7 @@ public:
   void* overlay() {return pWindow->overlay;}
   void draw_overlay() {pWindow->draw_overlay();}
 
-  N_Gl_Window_Driver(N_Gl_Window *win) : pWindow(win) {current_prog=0;}
+  N_Gl_Window_Driver(N_Gl_Window *win) : pWindow(win) {}
   virtual ~N_Gl_Window_Driver() {}
   static N_Gl_Window_Driver *newGlWindowDriver(N_Gl_Window *w);
   static N_Gl_Window_Driver *global();
@@ -107,8 +107,11 @@ public:
   // true means the platform uses glScissor() to make sure GL subwindows
   // don't leak outside their parent window
   virtual bool need_scissor() { return false; }
-  virtual void switch_to_GL1();
-  virtual void switch_back();
+  // where there is another context for what needs OpenGL 1 (macOS)
+  virtual void switch_to_GL1() {}
+  virtual void switch_back() {}
+  N_Layer layer;                                  // the widgets
+  void draw_layer(int x, int y, int w, int h);
 };
 
 #endif /* N_Gl_Window_Driver_H */

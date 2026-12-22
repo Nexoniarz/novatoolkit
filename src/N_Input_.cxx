@@ -14,11 +14,12 @@
 //     https://www.fltk.org/bugs.php
 //
 
-#include "n_icyus.h"
+#include "n_relief.h"
 #include "n_line_layout.h"
 #include <limits.h>
 #include <NTK/Ntk.H>
 #include <NTK/N_Input_.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Window.H>
 #include "N_Screen_Driver.H"
 #include <NTK/n_draw.H>
@@ -1281,6 +1282,7 @@ int N_Input_::handletext(int event, int X, int Y, int W, int H) {
     return 1;
 
   case NTK_FOCUS:
+    if (N_Relief::active() && box() == NTK_DOWN_BOX) redraw();     // its ring
     n_set_spot(textfont(), textsize(), x(), y(), w(), h(), window());
     if (mark_ == position_) {
       minimal_update(size()+1);
@@ -1289,6 +1291,7 @@ int N_Input_::handletext(int event, int X, int Y, int W, int H) {
     return 1;
 
   case NTK_UNFOCUS:
+    if (N_Relief::active() && box() == NTK_DOWN_BOX) redraw();
     if (active_r() && window()) window()->cursor(NTK_CURSOR_DEFAULT);
     if (mark_ == position_) {
       if (!(damage()&NTK_DAMAGE_EXPOSE)) {minimal_update(position_); erase_cursor_only = 1;}

@@ -4,7 +4,7 @@
 //      Menu bars can be created several ways. Using add() allows
 //      dynamically creating a menubar using a 'pathname' syntax.
 //      Use if you're creating items dynamically, or if you're making
-//      menubars by hand (as opposed to using fluid), as it's easier
+//      menubars by hand (as opposed to using nuid), as it's easier
 //      to type and read.
 //
 //      In this case we're using one callback for all items,

@@ -8,19 +8,19 @@
 //
 
 #include <NTK/N_Popover.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Tooltip.H>
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include "N_Window_Driver.H"
 
-#define GAP (N_Icyus::space(ICYUS_SPACE_1))           // between the anchor and the popover
+#define GAP (N_Relief::space(4))           // between the anchor and the popover
 
 N_Popover *N_Popover::open_ = 0;
 
 N_Popover::N_Popover(int W, int H) : N_Menu_Window(W, H) {
-  color(N_Icyus::color(ICYUS_SURFACE_CONTAINER));
+  color(N_Relief::color(RELIEF_KEY));
   box(NTK_FLAT_BOX);
   set_menu_window();
   clear_border();
@@ -29,7 +29,7 @@ N_Popover::N_Popover(int W, int H) : N_Menu_Window(W, H) {
 N_Popover::~N_Popover() { closed.clear(); hide(); }
 
 void N_Popover::draw() {
-  if (damage() & ~NTK_DAMAGE_CHILD) n_icyus_popup_box(this, color());
+  if (damage() & ~NTK_DAMAGE_CHILD) n_relief_popup_box(this, color());
   draw_children();
 }
 

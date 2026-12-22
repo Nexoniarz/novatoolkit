@@ -26,14 +26,16 @@
 #endif // NTK_USE_CAIRO
 
 #include <NTK/N_Tooltip.H>
+#include <NTK/N_Shell_Window.H>
+#include <X11/Xatom.h>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_ask.H>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
 #if NTK_USE_CAIRO
-#  include <NTK/N_Icyus.H>
-#  include "../../n_icyus.h"
+#  include <NTK/N_Relief.H>
+#  include "../../n_relief.h"
 #  include <X11/Xutil.h>
 #  include <X11/extensions/shape.h>
 #endif
@@ -215,12 +217,12 @@ void N_X11_Window_Driver::popup_shadow(double radius, int level) {
   if (!can_shape) return;
   double s = Ntk::screen_driver()->scale(screen_num());
   int W = (int)(pWindow->w() * s), H = (int)(pWindow->h() * s);
-  bool dark = N_Icyus::is_dark();
-  if (shadow_ && W == shadow_w_ && H == shadow_h_ && dark == shadow_dark_) return;
+  int theme = N_Relief::theme();
+  if (shadow_ && W == shadow_w_ && H == shadow_h_ && theme == shadow_theme_) return;
   drop_shadow();
   if (W < 1 || H < 1) return;
   std::vector<unsigned> px;
-  n_icyus_shadow_pixels(W, H, level, radius, s, shadow_pad_, px);
+  n_relief_shadow_pixels(W, H, level, radius, s, shadow_pad_, px);
   int w = W + 2 * shadow_pad_, h = H + 2 * shadow_pad_;
   XVisualInfo *v = argb_visual();
   Window root = RootWindow(n_display, n_screen);
@@ -247,7 +249,7 @@ void N_X11_Window_Driver::popup_shadow(double radius, int level) {
     unsigned long o = (unsigned long)(pWindow->opacity() * 0xffffffffu);
     XChangeProperty(n_display, shadow_, op, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&o, 1);
   }
-  shadow_w_ = W; shadow_h_ = H; shadow_dark_ = dark;
+  shadow_w_ = W; shadow_h_ = H; shadow_theme_ = theme;
   XWindowChanges c;
   c.sibling = n_xid(pWindow);
   c.stack_mode = Below;
@@ -688,7 +690,7 @@ void N_X11_Window_Driver::makeWindow()
 {
 #if NTK_USE_CAIRO
   translucent_ = false;
-  if (wants_translucency() && !pWindow->as_gl_window() && composited()) {
+  if (wants_translucency() && !pWindow->has_own_surface() && composited()) {
     if (pWindow->parent()) translucent_ = false;      // only the desktop blends windows
     else if (XVisualInfo *v = argb_visual()) {
       translucent_ = true;
@@ -746,4 +748,55 @@ void N_X11_Window_Driver::resize_after_screen_change(void *data) {
 
 n_uintptr_t N_X11_Window_Driver::os_id() {
   return n_xid(pWindow);
+}
+
+// N_Shell_Window: tells the window manager what this is and which edge it needs. The
+// place is up to us.
+bool N_X11_Window_Driver::shell_window() {
+  N_Shell_Window *shell = dynamic_cast<N_Shell_Window *>(pWindow);
+  if (!shell || !shown() || pWindow->parent()) return false;
+  Window xid = n_xid(pWindow);
+  auto atom = [](const char *name) { return XInternAtom(n_display, name, False); };
+  auto set = [&](const char *name, Atom type, const long *v, int n) {
+    XChangeProperty(n_display, xid, atom(name), type, 32, PropModeReplace, (const unsigned char *)v, n);
+  };
+
+  // docks don't get the keyboard from most window managers
+  bool typed = shell->keyboard() != N_Shell_Window::KEYBOARD_NEVER;
+  long type = atom(shell->layer() == N_Shell_Window::BACKGROUND ? "_NET_WM_WINDOW_TYPE_DESKTOP" :
+                   typed || shell->layer() == N_Shell_Window::BOTTOM ? "_NET_WM_WINDOW_TYPE_UTILITY" :
+                   shell->layer() == N_Shell_Window::OVERLAY && !shell->reserve() ? "_NET_WM_WINDOW_TYPE_NOTIFICATION" :
+                   "_NET_WM_WINDOW_TYPE_DOCK");
+  set("_NET_WM_WINDOW_TYPE", XA_ATOM, &type, 1);
+  long state[4] = { (long)atom("_NET_WM_STATE_STICKY"), (long)atom("_NET_WM_STATE_SKIP_TASKBAR"),
+    (long)atom("_NET_WM_STATE_SKIP_PAGER"),
+    (long)atom(shell->layer() < N_Shell_Window::TOP ? "_NET_WM_STATE_BELOW" : "_NET_WM_STATE_ABOVE") };
+  set("_NET_WM_STATE", XA_ATOM, state, 4);
+  long everywhere = 0xffffffffL;
+  set("_NET_WM_DESKTOP", XA_CARDINAL, &everywhere, 1);
+
+  // what is kept free is measured from the edge of all screens together
+  long strut[12] = { 0 };
+  int edge = shell->reserved_edge();
+  if (edge && shell->reserve() > 0) {
+    int n = shell->screen() < 0 || shell->screen() >= Ntk::screen_count() ? 0 : shell->screen();
+    int X, Y, W, H, right = 0, bottom = 0;
+    for (int i = 0; i < Ntk::screen_count(); i++) {
+      Ntk::screen_xywh(X, Y, W, H, i);
+      if (X + W > right) right = X + W;
+      if (Y + H > bottom) bottom = Y + H;
+    }
+    Ntk::screen_xywh(X, Y, W, H, n);
+    float s = Ntk::screen_scale(n);
+    int r = shell->reserve();
+    int i = edge == N_Shell_Window::EDGE_LEFT ? 0 : edge == N_Shell_Window::EDGE_RIGHT ? 1 : edge == N_Shell_Window::EDGE_TOP ? 2 : 3;
+    int size[4] = { X + shell->gap_left() + r, right - X - W + shell->gap_right() + r,
+                    Y + shell->gap_top() + r, bottom - Y - H + shell->gap_bottom() + r };
+    strut[i] = long(size[i] * s);
+    strut[4 + 2 * i] = long((i < 2 ? Y : X) * s);
+    strut[5 + 2 * i] = long((i < 2 ? Y + H : X + W) * s) - 1;
+  }
+  set("_NET_WM_STRUT_PARTIAL", XA_CARDINAL, strut, 12);
+  set("_NET_WM_STRUT", XA_CARDINAL, strut, 4);
+  return false;
 }

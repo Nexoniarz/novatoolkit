@@ -55,6 +55,8 @@ void n_cleanup_dc_list(void);
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
 #include "N_Window_Driver.H"
+#include "n_touch.h"
+#include "drivers/WinAPI/n_win32_pointer.h"
 #include "N_Screen_Driver.H"
 #include "N_Timeout.h"
 #include "print_button.h"
@@ -73,6 +75,7 @@ void n_cleanup_dc_list(void);
 #include <NTK/N_Image_Surface.H>
 #include "flstring.h"
 #include "drivers/GDI/N_Font.H"
+#include "drivers/Direct2D/N_D2D_Graphics_Driver.H"
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
@@ -542,7 +545,7 @@ void N_WinAPI_Screen_Driver::update_scaling_capability() {
   }
 }
 
-extern float n_text_scale;                     // in N_Icyus.cxx: the system's text size
+extern float n_text_scale;                     // in N_Relief.cxx: the system's text size
 
 void N_WinAPI_Screen_Driver::desktop_scale_factor() {
   typedef HRESULT(WINAPI * GetDpiForMonitor_type)(HMONITOR, int, UINT *, UINT *);
@@ -585,9 +588,7 @@ public:
     // to work around it anyway.
     if (clipboard_wnd != NULL)
       n_clipboard_notify_untarget(clipboard_wnd);
-#if USE_GDIPLUS
-    N_GDIplus_Graphics_Driver::shutdown();
-#endif
+    N_D2D_Graphics_Driver::shutdown();
   }
 };
 static N_Win32_At_Exit win32_at_exit;
@@ -1090,6 +1091,7 @@ HWND n_capture;
 static int mouse_event(N_Window *window, int what, int button,
                        WPARAM wParam, LPARAM lParam) {
   static int px, py, pmx, pmy;
+  n_pointer_now(NTK_POINTER_MOUSE);
   POINT pt;
   float scale = Ntk::screen_driver()->scale(window->screen_num());
   Ntk::e_x = pt.x = (signed short)LOWORD(lParam);
@@ -1301,8 +1303,8 @@ bool N_WinAPI_Window_Driver::user_resize(int edges) {
   return edges > 0 && edges < 11 && part[edges] && press_frame(n_xid(pWindow), part[edges]);
 }
 
-void n_icyus_windows_changed();                 // n_icyus_windows.cxx
-void n_icyus_windows_dress(N_Window *);
+void n_relief_windows_changed();                 // n_relief_windows.cxx
+void n_relief_windows_dress(N_Window *);
 void n_windows_cloak(HWND h, bool on);
 // in n_uia.cxx: screen readers
 extern bool n_uia_get_object(N_Window *win, WPARAM wp, LPARAM lp, LRESULT *result);
@@ -1465,6 +1467,10 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         window->clear_damage();
         return 0;
       } // case WM_PAINT
+
+      case 0x0245: case 0x0246: case 0x0247: case 0x024A: case 0x024C:   // WM_POINTER...
+        if (n_win32_pointer(hWnd, uMsg, wParam)) return 0;
+        break;
 
       case WM_LBUTTONDOWN:
         mouse_event(window, 0, 1, wParam, lParam);
@@ -1916,7 +1922,7 @@ content  key    keyboard layout
 
       case WM_SETTINGCHANGE:
       case 0x0320: // WM_DWMCOLORIZATIONCOLORCHANGED: the accent colour
-        n_icyus_windows_changed();
+        n_relief_windows_changed();
         break;
 
       case WM_DISPLAYCHANGE: {// when screen configuration (number, size, position) changes
@@ -2471,7 +2477,7 @@ void N_WinAPI_Window_Driver::makeWindow() {
   N_X::first = x;
 
   set_icons();
-  n_icyus_windows_dress(w);
+  n_relief_windows_dress(w);
   if (has_header_bar())                          // it was created before we could answer WM_NCCALCSIZE
     SetWindowPos((HWND)x->xid, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 

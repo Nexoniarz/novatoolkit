@@ -379,7 +379,7 @@ void n_draw(
       callthis(linebuf,buflen,xpos,ypos-desc);
 
       if (underline_at && underline_at >= linebuf && underline_at < (linebuf + buflen)) {
-        if (callthis == (void (*)(const char*,int,int,int))n_draw && Ntk::is_scheme("icyus")) {
+        if (callthis == (void (*)(const char*,int,int,int))n_draw && Ntk::is_scheme("relief")) {
           // a line exactly as wide as its letter; '_' is not
           double ux = n_width(linebuf, (int)(underline_at - linebuf));
           double uw = n_width(underline_at, n_utf8len1(*underline_at));

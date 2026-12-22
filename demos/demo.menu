@@ -59,7 +59,7 @@
 	@u:inactive:inactive
 
 @main:Tools...:@t
-	@t:Fluid\n(UI design tool):fluid valuators.fl
+	@t:NUID\n(UI design tool):nuid valuators.fl
 	@t:NTK\nRuntime\nOptions:ntk-options
 
 @main:Cool\nDemos...:@e

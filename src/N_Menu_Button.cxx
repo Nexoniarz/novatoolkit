@@ -18,6 +18,9 @@
 #include <NTK/N_Menu_Button.H>
 #include <NTK/N_Rect.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Relief.H>
+#include <NTK/N_Motion.H>
+#include "n_relief.h"
 #include "N_Window_Driver.H"
 
 
@@ -26,6 +29,21 @@ N_Menu_Button* N_Menu_Button::pressed_menu_button_ = NULL;
 
 void N_Menu_Button::draw() {
   if (!box() || type()) return;
+
+  if (N_Relief::active() && box() == NTK_UP_BOX) {         // a key with a chevron; down while its menu is open
+    int lip = n_relief_lip(h()), in = h() < 24 ? 6 : 10;
+    bool act = active_r() != 0;
+    double down = pressed_menu_button_ == this ? 1 : 0;
+    double hover = N_Motion::value(this, 0, act && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_STATE);
+    n_relief_key(x(), y(), w(), h(), -1, color(), down, act, lip, hover);
+    int ty = y() + (int)down * lip, aw = label() || image() ? 14 : w() - 2 * in;
+    draw_label(n_rtl ? x() + in + aw : x() + in - 3, ty, w() - 2 * in - aw + 3, h() - lip);
+    n_draw_arrow(N_Rect(n_rtl ? x() + in : x() + w() - in - aw, ty, aw, h() - lip), NTK_ARROW_SINGLE, NTK_ORIENT_DOWN,
+                 act ? N_Relief::color(RELIEF_TEXT_MUTED) : n_inactive(N_Relief::color(RELIEF_TEXT_MUTED)));
+    if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+      n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
+    return;
+  }
 
   // calculate position and size of virtual "arrow box" (choice button)
 
@@ -83,6 +101,7 @@ int N_Menu_Button::handle(int e) {
   switch (e) {
   case NTK_ENTER: /* FALLTHROUGH */
   case NTK_LEAVE:
+    if (box() == NTK_UP_BOX && N_Relief::active()) redraw();
     return (box() && !type()) ? 1 : 0;
   case NTK_PUSH:
     if (!box()) {

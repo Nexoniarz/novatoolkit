@@ -1,6 +1,6 @@
 //
 // ntk-tests: runs NTK's automated tests. ntk-tests [name...] runs those whose
-// names contain one of the words.
+// names contain one of the words; without any, NTK_TESTS="word word" does the same.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -11,6 +11,9 @@
 #include <windows.h>
 #endif
 #include <chrono>
+#include <sstream>
+#include <stdlib.h>
+#include <vector>
 #include <stdio.h>
 #include <string.h>
 
@@ -131,11 +134,16 @@ int main(int argc, char **argv) {
   n_mobile_fill_screen(false);                   // the tests want the sizes they ask for
 #endif
   setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0
-  Ntk::scheme("icyus");
+  Ntk::scheme("relief");
+  std::vector<std::string> words(argv + 1, argv + argc);
+  if (words.empty() && getenv("NTK_TESTS")) {
+    std::istringstream all(getenv("NTK_TESTS"));
+    for (std::string w; all >> w;) words.push_back(w);
+  }
   int ran = 0, bad = 0;
   for (Test *t = first; t; t = t->next) {
-    bool wanted = argc < 2;
-    for (int i = 1; i < argc; i++) if (strstr(t->name, argv[i])) wanted = true;
+    bool wanted = words.empty();
+    for (size_t i = 0; i < words.size(); i++) if (strstr(t->name, words[i].c_str())) wanted = true;
     if (!wanted) continue;
     int before = failures;
 #ifdef _WIN32

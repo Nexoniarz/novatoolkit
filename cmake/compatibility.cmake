@@ -48,7 +48,7 @@
 #
 # Input:
 #
-# - TARGET: target to add link directories to, e.g. fluid
+# - TARGET: target to add link directories to, e.g. nuid
 #
 # - SCOPE: one of <INTERFACE|PUBLIC|PRIVATE> (see CMake docs)
 #
@@ -62,7 +62,7 @@
 #
 # Example:
 #
-#   n_target_link_directories(fluid PRIVATE "${PKG_CAIRO_LIBRARY_DIRS}")
+#   n_target_link_directories(nuid PRIVATE "${PKG_CAIRO_LIBRARY_DIRS}")
 #
 #   In this example 'PKG_CAIRO_LIBRARY_DIRS' is platform dependent and
 #   can be an empty list.

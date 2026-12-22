@@ -245,15 +245,3 @@ n_select_palette(void)
 }
 
 #endif
-
-#if USE_GDIPLUS
-void N_GDIplus_Graphics_Driver::color(uchar r, uchar g, uchar b) {
-  N_GDI_Graphics_Driver::color(r, g, b);
-  gdiplus_color_.SetFromCOLORREF(n_RGB());
-}
-
-void N_GDIplus_Graphics_Driver::color(N_Color i) {
-  N_GDI_Graphics_Driver::color(i);
-  gdiplus_color_.SetFromCOLORREF(n_RGB());
-}
-#endif // USE_GDIPLUS

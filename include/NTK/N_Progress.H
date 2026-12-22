@@ -40,6 +40,8 @@ class NTK_EXPORT N_Progress : public N_Widget {
         maximum_;
   bool  busy_;          // indeterminate: no value, keeps moving
   double phase_;        // where the moving part is (0..1)
+  int flow_;            // the value has just risen (1) or fallen (-1): stripes run
+  double settle_;       // for so many seconds more
   static void tick_(void *);
 
   protected:
@@ -67,7 +69,7 @@ class NTK_EXPORT N_Progress : public N_Widget {
   float minimum() const { return (minimum_); }
 
   /** Sets the current value in the progress widget.  */
-  void  value(float v) { value_ = v; redraw(); }
+  void  value(float v);
   /** Gets the current value in the progress widget.  */
   float value() const { return (value_); }
 };

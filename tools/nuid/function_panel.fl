@@ -1,0 +1,590 @@
+# data file for the Ntk User Interface Designer (nuid)
+version 1.0401
+header_name {.h}
+code_name {.cxx}
+snap {
+  ver 1
+  current_suite NTK
+  current_preset 1
+}
+comment {//
+// Code dialogs for NovaToolkit (NTK).
+//
+// Copyright 1998-2023 by Bill Spitzak and others.
+//
+// This library is free software. Distribution and use rights are outlined in
+// the file "COPYING" which should have been included with this file.  If this
+// file is missing or damaged, see the license at:
+//
+//     https://www.fltk.org/COPYING.php
+//
+// Please see the following page on how to report bugs and issues:
+//
+//     https://www.fltk.org/bugs.php
+//
+} {in_source in_header
+}
+
+decl {\#include "nuid.h"} {private local
+}
+
+decl {\#include "custom_widgets.h"} {private global
+}
+
+decl {\#include "pixmaps.h"} {private local
+}
+
+decl {\#include "factory.h"} {private local
+}
+
+decl {\#include "N_Type.h"} {private local
+}
+
+decl {\#include "widget_browser.h"} {private local
+}
+
+decl {\#include "undo.h"} {private local
+}
+
+Function {use_tab_navigation(int, N_Text_Editor*)} {
+  comment {Allow widget navigation on text fields with Tab.} private return_type int
+} {
+  code {return 0;} {}
+}
+
+Function {make_function_panel()} {open
+} {
+  N_Window function_panel {
+    label {Function/Method Properties}
+    xywh {702 564 446 314} type Double align 80 resizable modal visible
+  } {
+    N_Group {} {open
+      xywh {13 14 351 26}
+    } {
+      N_Choice f_public_member_choice {open
+        tooltip {Change member access attribute.} xywh {13 14 97 26} down_box BORDER_BOX labelsize 13 when 1 textsize 13
+      } {
+        MenuItem {} {
+          label private
+          user_data 0 user_data_type long
+          xywh {6 7 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label public
+          user_data 1 user_data_type long
+          xywh {6 7 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label protected
+          user_data 2 user_data_type long
+          xywh {6 7 130 27} labelsize 13
+        }
+      }
+      N_Choice f_public_choice {open
+        tooltip {Change widget accessibility.} xywh {13 14 97 26} down_box BORDER_BOX labelsize 13 when 1 textsize 13
+      } {
+        MenuItem {} {
+          label static
+          user_data 0 user_data_type long
+          xywh {20 20 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label global
+          user_data 1 user_data_type long
+          xywh {20 20 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label local
+          user_data 2 user_data_type long
+          xywh {20 20 130 27} labelsize 13
+        }
+      }
+      N_Light_Button f_c_button {
+        label {C declaration}
+        tooltip {Declare with a C interface instead of C++.} xywh {124 14 156 26} labelsize 13
+      }
+      N_Box {} {
+        xywh {306 14 58 26} resizable
+      }
+    }
+    N_Input f_name_input {
+      label {Name(args): (blank for main())}
+      tooltip {The name of the function or method.} xywh {13 68 416 26} labelfont 1 labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Input f_return_type_input {
+      label {Return Type: (blank to return outermost widget)}
+      tooltip {The return type of the function or method.} xywh {13 122 416 26} labelfont 1 labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Text_Editor f_comment_input {
+      label {Comment:}
+      tooltip {Function comment in Doxygen format} xywh {13 169 416 87} box DOWN_BOX labelfont 1 labelsize 13 align 5 textfont 4 textsize 13 resizable
+      code0 {f_comment_input->buffer(new N_Text_Buffer());}
+      code1 {f_comment_input->add_key_binding(NTK_Tab, 0, use_tab_navigation);}
+    }
+    N_Group {} {open
+      xywh {13 270 416 27}
+    } {
+      N_Return_Button f_panel_ok {
+        label OK
+        tooltip {Apply the changes.} xywh {286 270 65 27} labelsize 13 hotspot
+      }
+      N_Button f_panel_cancel {
+        label Cancel
+        tooltip {Cancel the changes.} xywh {364 270 65 27} labelsize 13
+      }
+      N_Box {} {
+        xywh {13 270 267 27} resizable
+      }
+    }
+  }
+}
+
+Function {make_code_panel()} {open
+} {
+  N_Window code_panel {
+    label {Code Properties}
+    callback {if (Ntk::event()==NTK_SHORTCUT && Ntk::event_key()==NTK_Escape)
+  return; // ignore Escape
+code_panel->hide(); // otherwise hide..}
+    xywh {701 765 702 243} type Double labelsize 13 hide resizable
+    code0 {o->size_range(200, 150);} modal
+  } {
+    N_Text_Editor code_input {
+      xywh {13 14 676 175} box DOWN_BOX labelsize 13 textfont 4 textsize 13 resizable
+      code0 {o->when(NTK_WHEN_ENTER_KEY_CHANGED|NTK_WHEN_RELEASE);}
+      code1 {\#include "CodeEditor.h"}
+      class CodeEditor
+    }
+    N_Group {} {open
+      xywh {13 202 676 28} labelsize 13
+    } {
+      N_Return_Button code_panel_ok {
+        label OK
+        xywh {520 202 78 28} labelsize 13 hotspot
+      }
+      N_Button code_panel_cancel {
+        label Cancel
+        xywh {611 202 78 28} labelsize 13
+      }
+      N_Box {} {
+        xywh {13 202 494 28} labelsize 13 resizable
+      }
+    }
+  }
+  code {// Enable line numbers
+code_input->linenumber_width(60);
+code_input->linenumber_size(code_input->N_Text_Display::textsize());} {}
+}
+
+Function {make_codeblock_panel()} {open
+} {
+  N_Window codeblock_panel {
+    label {Code Block Properties}
+    xywh {1048 992 390 156} type Double labelsize 13 hide resizable
+    code0 {o->size_range(o->w(), o->h(), Ntk::w(), o->h());} modal
+  } {
+    N_Input code_before_input {
+      label {Conditional code block}
+      tooltip {\#ifdef or similar conditional code block.} xywh {13 20 364 27} labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Input code_after_input {
+      label {"{...child code...}" is inserted here}
+      tooltip {\#endif or similar conditional code block.} xywh {13 74 364 27} labelsize 13 align 5 when 0 textfont 4 textsize 13 resizable
+    }
+    N_Group {} {open
+      xywh {13 115 364 27}
+    } {
+      N_Return_Button codeblock_panel_ok {
+        label OK
+        xywh {208 115 78 27} labelsize 13 hotspot
+      }
+      N_Button codeblock_panel_cancel {
+        label Cancel
+        xywh {299 115 78 27} shortcut 0xff1b labelsize 13
+      }
+      N_Box {} {
+        xywh {13 115 182 27} resizable
+      }
+    }
+  }
+}
+
+Function {make_declblock_panel()} {open
+} {
+  N_Window declblock_panel {
+    label {Declaration Block Properties} open
+    xywh {838 610 390 479} type Double labelsize 13 align 80 resizable
+    code0 {o->size_range(o->w(), o->h(), Ntk::w(), o->h());} modal size_range {390 479 0 0} visible
+  } {
+    N_Input declblock_before_input {
+      label {Start Code:}
+      tooltip {\#ifdef or similar conditional declaration block.} xywh {13 31 364 27} labelfont 1 labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Box {} {
+      label {"\\n...child code...\\n" is inserted here}
+      xywh {13 65 364 27} labelsize 13
+    }
+    N_Input declblock_after_input {
+      label {End Code:}
+      tooltip {\#endif or similar declaration code block.} xywh {13 108 364 27} labelfont 1 labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Group {} {open
+      xywh {13 142 364 162}
+    } {
+      N_Box {} {
+        label {Enclose code generated by children in source file:}
+        xywh {13 142 351 27} labelsize 13 align 20
+      }
+      N_Check_Button declblock_code_source {
+        label implementations
+        xywh {26 169 338 27} down_box DOWN_BOX labelsize 13
+      }
+      N_Check_Button declblock_static_source {
+        label {static initializations and callbacks}
+        xywh {26 196 338 27} down_box DOWN_BOX labelsize 13
+      }
+      N_Box {} {
+        label {Enclose code in header file:}
+        xywh {13 223 351 27} labelsize 13 align 20
+      }
+      N_Check_Button declblock_code_header {
+        label {forward declarations}
+        xywh {26 250 338 27} down_box DOWN_BOX labelsize 13
+      }
+      N_Check_Button declblock_static_header {
+        label {preprecessor and callback declarations}
+        xywh {26 277 338 27} down_box DOWN_BOX labelsize 13
+      }
+      N_Box {} {
+        xywh {364 142 13 162} labelsize 13 hide resizable
+      }
+    }
+    N_Text_Editor declblock_comment_input {
+      label {Comment:}
+      tooltip {Declaration comment in Doxygen format} xywh {13 327 364 87} box DOWN_BOX labelfont 1 labelsize 13 align 5 textfont 4 textsize 13 resizable
+      code0 {declblock_comment_input->buffer(new N_Text_Buffer());}
+      code1 {declblock_comment_input->add_key_binding(NTK_Tab, 0, use_tab_navigation);}
+    }
+    N_Group {} {
+      xywh {13 433 364 27}
+    } {
+      N_Return_Button declblock_panel_ok {
+        label OK
+        xywh {208 433 78 27} labelsize 13 hotspot
+      }
+      N_Button declblock_panel_cancel {
+        label Cancel
+        xywh {299 433 78 27} shortcut 0xff1b labelsize 13
+      }
+      N_Box {} {
+        xywh {13 433 182 27} resizable
+      }
+    }
+  }
+}
+
+Function {make_decl_panel()} {open
+} {
+  N_Window decl_panel {
+    label {Declaration Properties}
+    xywh {646 834 446 354} type Double align 80 resizable size_range {446 354 0 0} visible
+  } {
+    N_Group {} {
+      xywh {13 14 351 26}
+    } {
+      N_Box {} {
+        xywh {260 14 104 26} resizable
+      }
+      N_Choice decl_choice {
+        xywh {13 14 241 26} down_box BORDER_BOX labelsize 13 textsize 13
+      } {
+        MenuItem {} {
+          label {in source file only}
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {in header file only}
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {"static" in source file}
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {in source and "extern" in header}
+          xywh {0 0 130 27} labelsize 13
+        }
+      }
+      N_Choice decl_class_choice {
+        xywh {13 14 97 26} down_box BORDER_BOX labelsize 13 textsize 13
+      } {
+        MenuItem {} {
+          label private
+          xywh {13 14 130 26} labelsize 13
+        }
+        MenuItem {} {
+          label public
+          xywh {13 14 130 26} labelsize 13
+        }
+        MenuItem {} {
+          label protected
+          xywh {13 14 130 26} labelsize 13
+        }
+      }
+    }
+    N_Tile {} {open
+      xywh {13 54 416 243} resizable
+      code2 {o->size_range(0, 320, 100);}
+      code3 {o->size_range(1, 320, 60);}
+    } {
+      N_Group {} {open
+        xywh {13 54 416 135} box FLAT_BOX resizable
+      } {
+        N_Text_Editor decl_input {
+          label {This can be any declaration, like "int x;", an external symbol like "extern int foo();", a \#directive like "\#include <foo.h>", a comment like "//foo" or "/*foo*/", or typedef like "typedef char byte;" or "using std::list;".}
+          xywh {13 54 416 61} labelsize 13 align 134 resizable
+          code0 {\#include "CodeEditor.h"}
+          class CodeEditor
+        }
+        N_Box {} {
+          xywh {26 188 390 1} box BORDER_FRAME color 43
+        }
+      }
+      N_Group {} {open
+        xywh {13 189 416 108} box FLAT_BOX
+      } {
+        N_Text_Editor decl_comment_input {
+          label {Comment:}
+          tooltip {Declaration comment in Doxygen format} xywh {13 209 416 87} box DOWN_BOX labelfont 1 labelsize 13 align 5 textfont 4 textsize 13 resizable
+          code0 {decl_comment_input->buffer(new N_Text_Buffer());}
+          code1 {decl_comment_input->add_key_binding(NTK_Tab, 0, use_tab_navigation);}
+        }
+      }
+    }
+    N_Group {} {open
+      xywh {13 310 416 28}
+    } {
+      N_Return_Button decl_panel_ok {
+        label OK
+        xywh {260 310 78 28} labelsize 13 hotspot
+      }
+      N_Button decl_panel_cancel {
+        label Cancel
+        xywh {351 310 78 28} shortcut 0xff1b labelsize 13
+      }
+      N_Box {} {
+        xywh {13 310 241 28} resizable
+      }
+    }
+  }
+}
+
+Function {make_data_panel()} {open
+} {
+  N_Window data_panel {
+    label {Inline Data Properties}
+    xywh {737 516 446 356} type Double align 80 resizable size_range {446 320 0 0} visible
+  } {
+    N_Group {} {open
+      xywh {13 14 416 64}
+    } {
+      N_Box {} {
+        xywh {374 14 55 26} resizable
+      }
+      N_Choice data_choice {open
+        xywh {13 14 241 26} down_box BORDER_BOX labelsize 13 textsize 13
+      } {
+        MenuItem {} {
+          label {in source file only}
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {in header file only}
+          xywh {0 0 130 27} labelsize 13 hide
+        }
+        MenuItem {} {
+          label {"static" in source file}
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {in source and "extern" in header}
+          xywh {0 0 130 27} labelsize 13
+        }
+      }
+      N_Choice data_class_choice {open
+        xywh {13 14 97 26} down_box BORDER_BOX labelsize 13 textsize 13
+      } {
+        MenuItem {} {
+          label private
+          xywh {13 14 130 26} labelsize 13
+        }
+        MenuItem {} {
+          label public
+          xywh {13 14 130 26} labelsize 13
+        }
+        MenuItem {} {
+          label protected
+          xywh {13 14 130 26} labelsize 13
+        }
+      }
+      N_Choice data_mode {open
+        tooltip {text mode generates a "const char*" and a trailing NUL, compressed mode uses zlib to generate a binary block} xywh {13 51 241 27} down_box BORDER_BOX labelsize 13 textsize 13
+      } {
+        MenuItem {} {
+          label {binary mode}
+          user_data 0 user_data_type long
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {text mode}
+          user_data 1 user_data_type long
+          xywh {0 0 130 27} labelsize 13
+        }
+        MenuItem {} {
+          label {compressed binary}
+          user_data 2 user_data_type long
+          xywh {0 0 130 27} labelsize 13
+        }
+      }
+    }
+    N_Input data_input {
+      label {Variable Name:}
+      tooltip {Inline Data variables are declared "const unsigned char []" in binary mode and "const char*" in text mode.} xywh {13 105 416 27} labelfont 1 labelsize 13 align 133 when 0 textfont 4 textsize 13
+    }
+    N_Input data_filename {
+      label {Filename:}
+      tooltip {Name and path of file that will be inlined.} xywh {13 157 364 27} labelfont 1 labelsize 13 align 133 when 0 textfont 4 textsize 13
+    }
+    N_Button data_filebrowser {
+      label {@fileopen}
+      xywh {377 157 52 27} labelcolor 134
+    }
+    N_Text_Editor data_comment_input {
+      label {Comment:}
+      tooltip {Declaration comment in Doxygen format} xywh {13 211 416 87} box DOWN_BOX labelfont 1 labelsize 13 align 5 textfont 4 textsize 13 resizable
+      code0 {data_comment_input->buffer(new N_Text_Buffer());}
+      code1 {data_comment_input->add_key_binding(NTK_Tab, 0, use_tab_navigation);}
+    }
+    N_Group {} {open
+      xywh {13 312 416 27}
+    } {
+      N_Return_Button data_panel_ok {
+        label OK
+        xywh {260 312 78 27} labelsize 13 hotspot
+      }
+      N_Button data_panel_cancel {
+        label Cancel
+        xywh {351 312 78 27} shortcut 0xff1b labelsize 13
+      }
+      N_Box {} {
+        xywh {13 312 241 27} resizable
+      }
+    }
+  }
+}
+
+Function {make_class_panel()} {open
+} {
+  N_Window class_panel {
+    label {Class Properties}
+    xywh {1034 455 444 265} type Double labelsize 13 hide resizable modal size_range {446 254 0 0}
+  } {
+    N_Group {} {open
+      xywh {13 14 364 26} hide
+    } {
+      N_Light_Button c_public_button {
+        label public
+        tooltip {Make the class publicly accessible.} xywh {13 14 78 26} labelsize 13 when 0 hide
+      }
+      N_Box {} {
+        xywh {104 14 273 26} resizable
+      }
+    }
+    N_Input c_name_input {
+      label {Name:}
+      tooltip {Name of class.} xywh {13 27 416 27} labelfont 1 labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Input c_subclass_input {
+      label {Subclass of (text between : and \{)}
+      tooltip {Name of subclass.} xywh {13 74 416 27} labelfont 1 labelsize 13 align 5 when 0 textfont 4 textsize 13
+    }
+    N_Text_Editor c_comment_input {
+      label {Comment:}
+      tooltip {Class comment in Doxygen format} xywh {13 122 416 87} box DOWN_BOX labelfont 1 labelsize 13 align 5 textfont 4 textsize 13 resizable
+      code0 {c_comment_input->buffer(new N_Text_Buffer());}
+      code1 {c_comment_input->add_key_binding(NTK_Tab, 0, use_tab_navigation);}
+    }
+    N_Group {} {open
+      xywh {13 223 416 27}
+    } {
+      N_Return_Button c_panel_ok {
+        label OK
+        xywh {260 223 78 27} labelsize 13 hotspot
+      }
+      N_Button c_panel_cancel {
+        label Cancel
+        xywh {351 223 78 27} shortcut 0xff1b labelsize 13
+      }
+      N_Box {} {
+        xywh {13 223 241 27} resizable
+      }
+    }
+  }
+}
+
+Function {make_comment_panel()} {open
+} {
+  N_Window comment_panel {
+    label {Comment Properties}
+    xywh {675 505 715 378} type Double labelsize 13 hide resizable
+    code0 {o->size_range(320, 180);} modal
+  } {
+    N_Text_Editor comment_input {
+      xywh {143 14 559 310} box DOWN_BOX labelsize 13 textfont 4 textsize 13 textcolor 58 resizable
+      code0 {o->when(NTK_WHEN_ENTER_KEY_CHANGED|NTK_WHEN_RELEASE);}
+      code1 {o->buffer(new N_Text_Buffer());}
+    }
+    N_Group {} {open
+      xywh {143 338 559 26} labelsize 13
+    } {
+      N_Return_Button comment_panel_ok {
+        label OK
+        xywh {481 338 104 26} labelsize 13 hotspot
+      }
+      N_Button comment_panel_cancel {
+        label Cancel
+        xywh {598 338 104 26} shortcut 0xff1b labelsize 13
+      }
+      N_Box {} {
+        xywh {143 338 325 26} labelsize 13 resizable
+      }
+    }
+    N_Group {} {open
+      xywh {13 14 117 328} labelsize 13
+    } {
+      N_Light_Button comment_in_source {
+        label {In Source}
+        tooltip {Put the comment into the source (.cxx) file.} xywh {13 14 117 26} labelsize 13 when 0
+      }
+      N_Light_Button comment_in_header {
+        label {In Header}
+        tooltip {Put the comment into the header (.h) file.} xywh {13 54 117 27} labelsize 13 when 0
+      }
+      N_Menu_Button comment_predefined {
+        label Predefined open
+        xywh {13 94 117 28} labelsize 13 textsize 13
+      } {}
+      N_Button comment_load {
+        label {Import...}
+        xywh {13 135 117 27} labelsize 13
+      }
+      N_Box {} {
+        xywh {13 178 117 164} labelsize 13 resizable
+      }
+    }
+  }
+}
+
+comment {
+//} {in_source in_header
+}

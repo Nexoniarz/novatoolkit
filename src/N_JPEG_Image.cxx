@@ -107,7 +107,7 @@ N_JPEG_Image::N_JPEG_Image(const char *filename)
 /**
  \brief The constructor loads the JPEG image from memory.
 
- Construct an image from a block of memory inside the application. Fluid offers
+ Construct an image from a block of memory inside the application. NUID offers
  "binary Data" chunks as a great way to add image data into the C++ source code.
  name_png can be NULL. If a name is given, the image is added to the list of
  shared images (see: N_Shared_Image) and will be available by that name.

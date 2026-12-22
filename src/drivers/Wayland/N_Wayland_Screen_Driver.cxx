@@ -17,6 +17,7 @@
 #include "N_Wayland_Screen_Driver.H"
 #include "../../n_a11y.h"
 #include "../../n_field.h"
+#include "../../n_touch.h"
 #include <NTK/N_Accessible.H>
 #include <string>
 #include "N_Wayland_Window_Driver.H"
@@ -48,11 +49,16 @@
 #include "ext-background-effect-client-protocol.h"
 #endif
 #include "ntk-kde-blur-client-protocol.h"
+#include "wlr-layer-shell-client-protocol.h"
 #if HAVE_FRACTIONAL_SCALE
 #  include "fractional-scale-v1-client-protocol.h"
 #  include "viewporter-client-protocol.h"
 #  include "xdg-output-unstable-v1-client-protocol.h"
 #endif
+#if HAVE_TABLET
+#  include "tablet-v2-client-protocol.h"
+#endif
+#include <math.h>
 #include <assert.h>
 #include <sys/mman.h>
 #include <poll.h>
@@ -141,12 +147,24 @@ void N_Wayland_Screen_Driver::do_set_cursor(
   struct wl_buffer *buffer;
   const int scale = seat->pointer_scale;
 
-  if (!seat->cursor_theme || !seat->wl_pointer)
+  if (!seat->cursor_theme)
     return;
 
   if (!wl_cursor) wl_cursor = seat->default_cursor;
+  if (!wl_cursor) return;
   image = wl_cursor->images[0];
   buffer = wl_cursor_image_get_buffer(image);
+#if HAVE_TABLET
+  if (seat->pen && seat->pen_cursor) {            // a pen has its own
+    zwp_tablet_tool_v2_set_cursor(seat->pen, seat->pen_serial, seat->pen_cursor,
+                                  image->hotspot_x / scale, image->hotspot_y / scale);
+    wl_surface_attach(seat->pen_cursor, buffer, 0, 0);
+    wl_surface_set_buffer_scale(seat->pen_cursor, scale);
+    wl_surface_damage_buffer(seat->pen_cursor, 0, 0, image->width, image->height);
+    wl_surface_commit(seat->pen_cursor);
+  }
+#endif
+  if (!seat->wl_pointer) return;
   wl_pointer_set_cursor(seat->wl_pointer, seat->pointer_enter_serial,
             seat->cursor_surface,
             image->hotspot_x / scale,
@@ -166,8 +184,8 @@ static int px, py;
 
 static void set_event_xy(N_Window *win) {
   // turn off is_click if enough time or mouse movement has passed:
-  if (abs(Ntk::e_x_root-px)+abs(Ntk::e_y_root-py) > 3 ||
-      wld_event_time >= ptime+1000) {
+  if (!n_fingers() && (abs(Ntk::e_x_root-px)+abs(Ntk::e_y_root-py) > 3 ||
+      wld_event_time >= ptime+1000)) {
     Ntk::e_is_click = 0;
 //fprintf(stderr, "Ntk::e_is_click = 0\n");
   }
@@ -1159,6 +1177,212 @@ void N_Wayland_Screen_Driver::disable_im() {
 }
 
 
+// ------------------------------------------------------------------ fingers
+
+// The place in NTK's units, and which window it is for
+static N_Window *touch_place(struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y, double &X, double &Y) {
+  N_Window *win = surface ? N_Wayland_Window_Driver::surface_to_window(surface) : NULL;
+  if (!win) return NULL;
+  int dx = 0, dy = 0;
+  while (win->parent()) { dx += win->x(); dy += win->y(); win = win->window(); }
+  if (!win->shown()) return NULL;
+  float f = Ntk::screen_scale(win->screen_num());
+  X = wl_fixed_to_double(x) / f + dx + win->x();
+  Y = wl_fixed_to_double(y) / f + dy + win->y();
+  int *offset = N_Window_Driver::menu_offset_y(win);
+  if (offset) Y -= *offset;
+  // as for the mouse: elsewhere than the menu, or the window that opened it, is outside
+  N_Window *menu = N_Window_Driver::menu_parent(NULL);
+  if ((Ntk::grab() && !Ntk::grab()->menu_window() && Ntk::grab() != win) || (menu && !win->menu_window() && win != menu))
+    X = 1000000;
+  n_touch_keys = Ntk::e_state & (NTK_SHIFT | NTK_CTRL | NTK_ALT | NTK_META | NTK_CAPS_LOCK | NTK_NUM_LOCK);
+  return win;
+}
+
+static void touch_down(void *data, struct wl_touch *, uint32_t serial, uint32_t time,
+                       struct wl_surface *surface, int32_t id, wl_fixed_t x, wl_fixed_t y) {
+  struct N_Wayland_Screen_Driver::seat *seat = (struct N_Wayland_Screen_Driver::seat *)data;
+  if (n_fingers() && seat->touch_focus != surface) return;       // one window at a time
+  double X, Y;
+  N_Window *win = touch_place(surface, x, y, X, Y);
+  if (!win) return;                               // a title bar: libdecor's
+  seat->serial = serial;
+  seat->touch_focus = surface;
+  wld_event_time = time;
+  n_touch_in = win;
+  n_finger(id, N_FINGER_DOWN, X, Y, time / 1000.);
+}
+
+static void touch_motion(void *data, struct wl_touch *, uint32_t time, int32_t id, wl_fixed_t x, wl_fixed_t y) {
+  struct N_Wayland_Screen_Driver::seat *seat = (struct N_Wayland_Screen_Driver::seat *)data;
+  if (!n_fingers()) return;
+  double X, Y;
+  if (!touch_place(seat->touch_focus, x, y, X, Y)) { n_fingers_cancel(); return; }
+  wld_event_time = time;
+  n_finger(id, N_FINGER_MOVE, X, Y, time / 1000.);
+}
+
+static void touch_up(void *data, struct wl_touch *, uint32_t serial, uint32_t time, int32_t id) {
+  struct N_Wayland_Screen_Driver::seat *seat = (struct N_Wayland_Screen_Driver::seat *)data;
+  if (!n_fingers()) return;
+  if (!seat->touch_focus) { n_fingers_cancel(); return; }        // the window went meanwhile
+  seat->serial = serial;
+  wld_event_time = time;
+  n_finger_up(id, time / 1000.);
+  if (!n_fingers()) seat->touch_focus = NULL;
+}
+
+static void touch_frame(void *, struct wl_touch *) {}
+static void touch_cancel(void *, struct wl_touch *) { n_fingers_cancel(); }
+
+static const struct wl_touch_listener touch_listener = {
+  touch_down, touch_up, touch_motion, touch_frame, touch_cancel
+};
+
+// ------------------------------------------------------------------ pens
+
+#if HAVE_TABLET
+// What the pen does arrives in pieces; "frame" says that they are together.
+struct Pen {
+  struct N_Wayland_Screen_Driver::seat *seat;
+  bool gone;                                      // left in this frame
+  int kind;                                       // NTK_POINTER_PEN or _ERASER
+  wl_fixed_t x, y;
+  double pressure, tilt_x, tilt_y;
+  bool has_pressure, tip, moved;
+  int button, want;                               // which one is down, and should be
+};
+
+static void pen_type(void *data, struct zwp_tablet_tool_v2 *, uint32_t type) {
+  ((Pen *)data)->kind = type == ZWP_TABLET_TOOL_V2_TYPE_ERASER ? NTK_POINTER_ERASER :
+    type == ZWP_TABLET_TOOL_V2_TYPE_FINGER || type == ZWP_TABLET_TOOL_V2_TYPE_MOUSE || type == ZWP_TABLET_TOOL_V2_TYPE_LENS ?
+    NTK_POINTER_MOUSE : NTK_POINTER_PEN;
+}
+static void pen_serial(void *, struct zwp_tablet_tool_v2 *, uint32_t, uint32_t) {}
+static void pen_wacom(void *, struct zwp_tablet_tool_v2 *, uint32_t, uint32_t) {}
+static void pen_capability(void *data, struct zwp_tablet_tool_v2 *, uint32_t what) {
+  if (what == ZWP_TABLET_TOOL_V2_CAPABILITY_PRESSURE) ((Pen *)data)->has_pressure = true;
+}
+static void pen_done(void *, struct zwp_tablet_tool_v2 *) {}
+
+static void pen_out(void *data, struct zwp_tablet_tool_v2 *) {
+  Pen *pen = (Pen *)data;
+  pen->want = 0;
+  pen->tip = false;
+  pen->pressure = 0;
+  pen->gone = true;
+}
+static void pen_removed(void *data, struct zwp_tablet_tool_v2 *tool) {
+  Pen *pen = (Pen *)data;
+  if (pen->seat->pen == tool) pen->seat->pen = NULL;
+  zwp_tablet_tool_v2_destroy(tool);
+  delete pen;
+}
+static void pen_in(void *data, struct zwp_tablet_tool_v2 *tool, uint32_t serial,
+                   struct zwp_tablet_v2 *, struct wl_surface *surface) {
+  Pen *pen = (Pen *)data;
+  struct N_Wayland_Screen_Driver::seat *seat = pen->seat;
+  N_Window *win = surface ? N_Wayland_Window_Driver::surface_to_window(surface) : NULL;
+  if (!win) return;
+  pen->gone = false;
+  seat->pen_surface = surface;
+  seat->pen = tool;
+  seat->pen_serial = seat->serial = serial;
+  if (!seat->cursor_theme) { if (!seat->pointer_scale) seat->pointer_scale = 1; init_cursors(seat); }
+  if (!seat->pen_cursor)
+    seat->pen_cursor = wl_compositor_create_surface(((N_Wayland_Screen_Driver *)Ntk::screen_driver())->wl_compositor);
+  N_Wayland_Screen_Driver::do_set_cursor(seat, n_wl_xid(win)->custom_cursor ? n_wl_xid(win)->custom_cursor->wl_cursor : NULL);
+}
+static void pen_down(void *data, struct zwp_tablet_tool_v2 *, uint32_t serial) {
+  Pen *pen = (Pen *)data;
+  pen->seat->serial = serial;
+  pen->tip = true;
+  if (!pen->want) pen->want = 1;
+}
+static void pen_up(void *data, struct zwp_tablet_tool_v2 *) {
+  Pen *pen = (Pen *)data;
+  pen->tip = false;
+  if (pen->want == 1) pen->want = 0;
+}
+static void pen_motion(void *data, struct zwp_tablet_tool_v2 *, wl_fixed_t x, wl_fixed_t y) {
+  Pen *pen = (Pen *)data;
+  pen->x = x; pen->y = y; pen->moved = true;
+}
+static void pen_pressure(void *data, struct zwp_tablet_tool_v2 *, uint32_t p) {
+  Pen *pen = (Pen *)data;
+  pen->has_pressure = pen->moved = true;
+  pen->pressure = p / 65535.;
+}
+static void pen_distance(void *, struct zwp_tablet_tool_v2 *, uint32_t) {}
+static void pen_tilt(void *data, struct zwp_tablet_tool_v2 *, wl_fixed_t x, wl_fixed_t y) {
+  Pen *pen = (Pen *)data;
+  pen->tilt_x = wl_fixed_to_double(x);
+  pen->tilt_y = wl_fixed_to_double(y);
+  pen->moved = true;
+}
+static void pen_rotation(void *, struct zwp_tablet_tool_v2 *, wl_fixed_t) {}
+static void pen_slider(void *, struct zwp_tablet_tool_v2 *, int32_t) {}
+static void pen_wheel(void *, struct zwp_tablet_tool_v2 *, wl_fixed_t, int32_t) {}
+static void pen_button(void *data, struct zwp_tablet_tool_v2 *, uint32_t serial, uint32_t button, uint32_t state) {
+  Pen *pen = (Pen *)data;
+  int b = button == BTN_STYLUS || button == BTN_RIGHT ? 3 : button == BTN_STYLUS2 || button == BTN_MIDDLE ? 2 : button == BTN_LEFT ? 1 : 0;
+  if (!b) return;
+  pen->seat->serial = serial;
+  if (state == ZWP_TABLET_TOOL_V2_BUTTON_STATE_PRESSED) pen->want = b;
+  else if (pen->want == b) pen->want = pen->button == 1 && pen->tip ? 1 : 0;
+}
+
+static void pen_frame(void *data, struct zwp_tablet_tool_v2 *tool, uint32_t time) {
+  Pen *pen = (Pen *)data;
+  struct N_Wayland_Screen_Driver::seat *seat = pen->seat;
+  if (seat->pen != tool) return;
+  double X = 0, Y = 0;
+  bool gone = pen->gone, here = touch_place(seat->pen_surface, pen->x, pen->y, X, Y) != NULL;
+  // Anything may happen in the callbacks, even this tool may go: all is noted before
+  int x = (int)floor(X), y = (int)floor(Y), was = pen->button, now = here ? pen->want : 0;
+  bool moved = pen->moved;
+  double p = pen->has_pressure && pen->kind != NTK_POINTER_MOUSE ? pen->pressure : 1;
+  pen->moved = pen->gone = false;
+  pen->button = now;
+  if (!here) pen->want = 0;
+  if (gone) seat->pen = NULL;
+  if (here) {
+    wld_event_time = time;
+    n_touch_in = N_Wayland_Window_Driver::surface_to_window(seat->pen_surface)->top_window();
+    n_pointer_is a_pen(pen->kind, p, pen->tilt_x, pen->tilt_y);
+    if (moved) n_pen(NTK_MOVE, x, y, 0, 0, time / 1000.);
+    if (was && was != now) n_pen(NTK_RELEASE, x, y, was, 0, time / 1000.);
+    if (now && was != now) n_pen(NTK_PUSH, x, y, now, 0, time / 1000.);
+    if (gone) n_pen_away();
+  }
+  if (gone && !seat->pen) seat->pen_surface = NULL;
+}
+
+static const struct zwp_tablet_tool_v2_listener pen_listener = {
+  pen_type, pen_serial, pen_wacom, pen_capability, pen_done, pen_removed, pen_in, pen_out, pen_down, pen_up,
+  pen_motion, pen_pressure, pen_distance, pen_tilt, pen_rotation, pen_slider, pen_wheel, pen_button, pen_frame
+};
+
+static void tablet_added(void *, struct zwp_tablet_seat_v2 *, struct zwp_tablet_v2 *) {}
+static void tablet_tool_added(void *data, struct zwp_tablet_seat_v2 *, struct zwp_tablet_tool_v2 *tool) {
+  Pen *pen = new Pen();
+  pen->seat = (struct N_Wayland_Screen_Driver::seat *)data;
+  pen->kind = NTK_POINTER_PEN;
+  zwp_tablet_tool_v2_add_listener(tool, &pen_listener, pen);
+}
+static void tablet_pad_added(void *, struct zwp_tablet_seat_v2 *, struct zwp_tablet_pad_v2 *pad) {
+  zwp_tablet_pad_v2_destroy(pad);                 // its buttons are the desktop's
+}
+static const struct zwp_tablet_seat_v2_listener tablet_seat_listener = { tablet_added, tablet_tool_added, tablet_pad_added };
+
+static void want_tablets(struct N_Wayland_Screen_Driver::seat *seat) {
+  if (!seat || !seat->tablets || !seat->wl_seat || seat->tablet_seat) return;
+  seat->tablet_seat = zwp_tablet_manager_v2_get_tablet_seat(seat->tablets, seat->wl_seat);
+  zwp_tablet_seat_v2_add_listener(seat->tablet_seat, &tablet_seat_listener, seat);
+}
+#endif // HAVE_TABLET
+
+
 static void seat_capabilities(void *data, struct wl_seat *wl_seat, uint32_t capabilities)
 {
   struct N_Wayland_Screen_Driver::seat *seat =
@@ -1171,6 +1395,15 @@ static void seat_capabilities(void *data, struct wl_seat *wl_seat, uint32_t capa
   } else if (!(capabilities & WL_SEAT_CAPABILITY_POINTER) && seat->wl_pointer) {
     wl_pointer_release(seat->wl_pointer);
     seat->wl_pointer = NULL;
+  }
+
+  if ((capabilities & WL_SEAT_CAPABILITY_TOUCH) && !seat->wl_touch) {
+    seat->wl_touch = wl_seat_get_touch(wl_seat);
+    wl_touch_add_listener(seat->wl_touch, &touch_listener, seat);
+  } else if (!(capabilities & WL_SEAT_CAPABILITY_TOUCH) && seat->wl_touch) {
+    n_fingers_cancel();
+    wl_touch_release(seat->wl_touch);
+    seat->wl_touch = NULL;
   }
 
   bool have_keyboard = seat->xkb_context && (capabilities & WL_SEAT_CAPABILITY_KEYBOARD);
@@ -1280,8 +1513,8 @@ static void output_done(void *data, struct wl_output *wl_output)
   while (xp) { // all mapped windows
     struct wld_window *win = (struct wld_window*)xp->xid;
     N_Window *W = win->n_win;
-    if (win->buffer || W->as_gl_window()) {
-      if (W->as_gl_window()) {
+    if (win->buffer || W->has_own_surface()) {
+      if (W->has_own_surface()) {
         N_Wayland_Window_Driver::driver(W)->set_surface_scale();
         N_Window_Driver::driver(W)->is_a_rescale(true);
         W->resize(W->x(), W->y(), W->w(), W->h());
@@ -1398,6 +1631,9 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
       }
     }
     wl_seat_add_listener(scr_driver->seat->wl_seat, &seat_listener, scr_driver->seat);
+#if HAVE_TABLET
+    want_tablets(scr_driver->seat);
+#endif
     if (scr_driver->seat->data_device_manager) {
       scr_driver->seat->data_device =
         wl_data_device_manager_get_data_device(scr_driver->seat->data_device_manager,
@@ -1405,6 +1641,13 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
       wl_data_device_add_listener(scr_driver->seat->data_device,
                                   N_Wayland_Screen_Driver::p_data_device_listener, NULL);
     }
+
+#if HAVE_TABLET
+  } else if (strcmp(interface, zwp_tablet_manager_v2_interface.name) == 0) {
+    ensure_seat(scr_driver);
+    scr_driver->seat->tablets = (struct zwp_tablet_manager_v2 *)wl_registry_bind(wl_registry, id, &zwp_tablet_manager_v2_interface, 1);
+    want_tablets(scr_driver->seat);
+#endif
 
   } else if (strcmp(interface, wl_data_device_manager_interface.name) == 0) {
     ensure_seat(scr_driver);
@@ -1452,6 +1695,9 @@ static void registry_handle_global(void *user_data, struct wl_registry *wl_regis
     scr_driver->xdg_wm_base = (struct xdg_wm_base *)wl_registry_bind(wl_registry, id,
                                                         &xdg_wm_base_interface, 1);
     xdg_wm_base_add_listener(scr_driver->xdg_wm_base, &xdg_wm_base_listener, NULL);
+  } else if (strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0) {
+    scr_driver->layer_shell = (struct zwlr_layer_shell_v1 *)wl_registry_bind(wl_registry, id,
+                                  &zwlr_layer_shell_v1_interface, version < 4 ? version : 4);
   } else if (strcmp(interface, "gtk_shell1") == 0) {
     N_Wayland_Screen_Driver::compositor = N_Wayland_Screen_Driver::MUTTER;
     //fprintf(stderr, "Running the Mutter compositor\n");
@@ -1575,6 +1821,7 @@ N_Wayland_Screen_Driver::N_Wayland_Screen_Driver() : N_Unix_Screen_Driver() {
   text_input_base = NULL;
   ext_blur = NULL;
   kde_blur = NULL;
+  layer_shell = NULL;
   fractional_scale = NULL;
   viewporter = NULL;
   xdg_output_manager = NULL;
@@ -1705,7 +1952,15 @@ void N_Wayland_Screen_Driver::close_display() {
     wl_keyboard_destroy(seat->wl_keyboard);
     seat->wl_keyboard = NULL;
   }
-  wl_pointer_destroy(seat->wl_pointer); seat->wl_pointer = NULL;
+  if (seat->wl_pointer) wl_pointer_destroy(seat->wl_pointer);
+  seat->wl_pointer = NULL;
+  if (seat->wl_touch) wl_touch_destroy(seat->wl_touch);
+  seat->wl_touch = NULL;
+#if HAVE_TABLET
+  if (seat->pen_cursor) wl_surface_destroy(seat->pen_cursor);
+  if (seat->tablet_seat) zwp_tablet_seat_v2_destroy(seat->tablet_seat);
+  if (seat->tablets) zwp_tablet_manager_v2_destroy(seat->tablets);
+#endif
   if (seat->xkb_compose_state) {
     xkb_compose_state_unref(seat->xkb_compose_state);
     seat->xkb_compose_state = NULL;
@@ -1725,6 +1980,11 @@ void N_Wayland_Screen_Driver::close_display() {
   if (seat->name) free(seat->name);
   free(seat); seat = NULL;
   xdg_wm_base_destroy(xdg_wm_base); xdg_wm_base = NULL;
+  if (layer_shell) {
+    if (zwlr_layer_shell_v1_get_version(layer_shell) >= 3) zwlr_layer_shell_v1_destroy(layer_shell);
+    else wl_proxy_destroy((struct wl_proxy *)layer_shell);
+    layer_shell = NULL;
+  }
   N_Wayland_Plugin *plugin = N_Wayland_Window_Driver::gl_plugin();
   if (plugin) plugin->terminate();
 
@@ -2164,7 +2424,7 @@ int N_Wayland_Screen_Driver::get_key(int k) {
 }
 
 
-extern float n_text_scale;                     // in N_Icyus.cxx
+extern float n_text_scale;                     // in N_Relief.cxx
 
 float N_Wayland_Screen_Driver::base_scale(int numscreen) {
   const char *p;

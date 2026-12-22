@@ -9,7 +9,7 @@
 
 #include "N_Mobile_Screen_Driver.H"
 #include "n_mobile.h"
-#include "../../n_icyus.h"
+#include "../../n_relief.h"
 #include <NTK/N_Native_File_Chooser.H>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
@@ -125,9 +125,14 @@ bool n_mobile_size(N_Mobile_Size &s, double seconds) {
 }
 
 static std::atomic<int> moves(0);                 // a slow app doesn't have to go through all of them
-void n_mobile_touch(int action, float x, float y, double t) {
+void n_mobile_finger(long id, int action, float x, float y, double t) {
   if (action == 1) moves++;
-  n_mobile_post([=] { if (action != 1 || --moves < 3) N_Mobile_Screen_Driver::driver()->touch(action, x, y, t); });
+  n_mobile_post([=] { if (action != 1 || --moves < 3) N_Mobile_Screen_Driver::driver()->touch(id, action, x, y, t); });
+}
+void n_mobile_touch(int action, float x, float y, double t) { n_mobile_finger(0, action, x, y, t); }
+void n_mobile_pen(int action, float x, float y, const N_Mobile_Pen &pen, int state, double t) {
+  N_Mobile_Pen p = pen;                           // every place counts for a drawing: none is left out
+  n_mobile_post([=] { N_Mobile_Screen_Driver::driver()->pen(action, x, y, p, state, t); });
 }
 void n_mobile_mouse(int action, float x, float y, int button, int state, double t) {
   if (action == 0) moves++;
@@ -141,17 +146,17 @@ static bool look_known = false, follow = false;
 
 static void apply_look() {
   if (!follow || !look_known) return;
-  n_icyus_system_dark(look.dark);
-  if (look.accent != -1) n_icyus_system_accent(look.accent);
-  n_icyus_system_contrast(look.contrast);
-  n_icyus_system_reduced_motion(look.still);
-  n_icyus_system_text(look.text);
+  n_relief_system_dark(look.dark);
+  if (look.accent != -1) n_relief_system_accent(look.accent);
+  n_relief_system_contrast(look.contrast);
+  n_relief_system_reduced_motion(look.still);
+  n_relief_system_text(look.text);
 }
 void n_mobile_look(const N_Mobile_Look &l) {
   n_mobile_post([=] { look = l; look_known = true; apply_look(); });
 }
-void n_icyus_portal_start() {
-  const char *off = getenv("NTK_ICYUS_FOLLOW_SYSTEM");
+void n_relief_portal_start() {
+  const char *off = getenv("NTK_RELIEF_FOLLOW_SYSTEM");
   if (follow || (off && !strcmp(off, "0"))) return;
   follow = true;
   apply_look();

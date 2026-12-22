@@ -15,7 +15,9 @@
 //
 
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
+#include <NTK/N_Relief.H>
+#include <NTK/N_Motion.H>
 #include <NTK/N_Choice.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
@@ -29,7 +31,40 @@
 // hopefully in a future class derived from a base class N_Scheme or similar.
 // Albrecht
 
+// ReliefUI: a key that shows what is chosen, with a chevron at its end
+static void draw_relief(N_Choice *c, const N_Menu_Item *item) {
+  int x = c->x(), y = c->y(), w = c->w(), h = c->h(), lip = n_relief_lip(h), in = h < 24 ? 8 : 12;
+  bool act = c->active_r() != 0;
+  double hover = N_Motion::value(c, 0, act && Ntk::belowmouse() == c ? 1 : 0, N_MOTION_STATE);
+  n_relief_key(x, y, w, h, -1, c->color(), 0, act, lip, hover);
+  N_Rect a(n_rtl ? x + in - 3 : x + w - in - 11, y, 14, h - lip);
+  n_draw_arrow(a, NTK_ARROW_CHOICE, NTK_ORIENT_NONE, act ? N_Relief::color(RELIEF_TEXT_MUTED) : n_inactive(N_Relief::color(RELIEF_TEXT_MUTED)));
+  if (item) {
+    N_Label l;
+    memset(&l, 0, sizeof(l));
+    l.value = item->text;
+    l.type = item->labeltype_;
+    l.font = item->labelsize_ || item->labelfont_ ? item->labelfont_ : c->textfont();
+    l.size = item->labelsize_ ? item->labelsize_ : c->textsize();
+    l.color = item->labelcolor_ ? item->labelcolor_ : c->textcolor();
+    if (!act || !item->active()) l.color = n_inactive((N_Color)l.color);
+    int X = n_rtl ? x + in + 16 : x + in, W = w - 2 * in - 16;
+    n_push_clip(X, y, W > 0 ? W : 0, h);
+    n_draw_shortcut = 2;                         // '&' doesn't show
+    l.draw(X, y, W, h - lip, n_rtl_align(NTK_ALIGN_LEFT));
+    n_draw_shortcut = 0;
+    n_pop_clip();
+  }
+  if (Ntk::focus() == c && N_Relief::focus_visible() && c->visible_focus())
+    n_relief_focus_ring(x, y, w, h - lip, n_relief_key_radius(w, h));
+}
+
 void N_Choice::draw() {
+  if (N_Relief::active() && box() == NTK_UP_BOX) {
+    draw_relief(this, mvalue());
+    draw_label();
+    return;
+  }
   N_Boxtype btype = Ntk::scheme() ? NTK_UP_BOX           // non-default uses up box
                                   : NTK_DOWN_BOX;        // default scheme uses down box
   int dx = Ntk::box_dx(btype);
@@ -56,16 +91,6 @@ void N_Choice::draw() {
       box_color = NTK_BACKGROUND2_COLOR;
     else
       box_color = n_lighter(color());
-  }
-
-  // Icyus: a field that opens a list, not a button
-  bool icyus = Ntk::is_scheme("icyus") && box() == NTK_UP_BOX;
-  if (icyus) {
-    btype = NTK_DOWN_BOX;
-    if (box_color == NTK_BACKGROUND_COLOR) box_color = NTK_BACKGROUND2_COLOR;
-    dx = Ntk::box_dx(btype); dy = Ntk::box_dy(btype);
-    W = 16; H = h() - 2 * dy; X = x() + w() - W - dx; Y = y() + dy;
-    ab = N_Rect(X, Y, W, H);
   }
 
   if (n_rtl) ab.x(x() + dx);       // right to left: the arrow is at the left end
@@ -115,7 +140,6 @@ void N_Choice::draw() {
 
     // Clip
     int xx = x() + dx, yy = y() + dy + 1, ww = w() - W, hh = H - 2;
-    if (icyus) { yy = y(); hh = h(); }    // centred like the text of a button next to it
     if (n_rtl) xx = x() + w() - dx - ww;
     n_push_clip(xx, yy, ww, hh);
 
@@ -131,13 +155,9 @@ void N_Choice::draw() {
       l.h_margin_ = l.v_margin_ = l.spacing = 0;
       if (!m.active()) l.color = n_inactive((N_Color)l.color);
       n_draw_shortcut = 2; // hack value to make '&' disappear
-      int in = icyus ? 1 : 3;
-      l.draw(xx+in, yy, ww>2*in ? ww-2*in : 0, hh, n_rtl_align(NTK_ALIGN_LEFT));
+      l.draw(xx+3, yy, ww>6 ? ww-6 : 0, hh, n_rtl_align(NTK_ALIGN_LEFT));
       n_draw_shortcut = 0;
-      if ( Ntk::focus() == this ) {
-        if (icyus) draw_focus(btype, x(), y(), w(), h());
-        else draw_focus(box(), xx, yy, ww, hh);
-      }
+      if ( Ntk::focus() == this ) draw_focus(box(), xx, yy, ww, hh);
     }
     else {
       n_draw_shortcut = 2; // hack value to make '&' disappear

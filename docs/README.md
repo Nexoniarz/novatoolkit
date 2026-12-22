@@ -2,8 +2,9 @@
 
 **Using NTK**
 - [Getting started](getting-started.md): build NTK and write the first app
-- [Building apps](building-apps.md): lambdas, data views, trees, rich text, dates, languages, actions, background work
-- [Icyus](icyus.md): NTK's look; accent, dark mode, colour roles, motion, modern widgets
+- [Building apps](building-apps.md): lambdas, data views, trees, rich text, dates, languages, actions, background work, touch and pens, 3D
+- [NUID](nuid.md): the studio for apps, phone layouts and parts of a desktop
+- [ReliefUI](relief.md): NTK's look; themes, accents, colour roles, motion, modern widgets
 - [Accessibility](accessibility.md): screen readers; names, roles, checklist for new widgets
 - [Fitting into the desktop](desktop.md): portal, file dialogs, environment variables
 - [Android](android.md): build an app for phones and tablets

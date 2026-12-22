@@ -2,15 +2,18 @@
 #ifdef _WIN32
 #include "test.h"
 #include <windows.h>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/n_draw.H>
+#include <math.h>
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Header_Bar.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Notify.H>
 #include <NTK/platform.H>
 #include <string.h>
 
-void n_icyus_windows_read(HKEY root);                        // n_icyus_windows.cxx
+void n_relief_windows_read(HKEY root);                        // n_relief_windows.cxx
 
 static void set(HKEY root, const wchar_t *key, const wchar_t *name, DWORD v) {
   HKEY k;
@@ -22,24 +25,26 @@ static void set(HKEY root, const wchar_t *key, const wchar_t *name, DWORD v) {
 TEST(windows_dark_mode_and_accent) {
   HKEY root;                                                 // not the user's settings
   RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\NTK-tests", 0, 0, 0, KEY_ALL_ACCESS, 0, &root, 0);
-  bool was = N_Icyus::follow_system();
-  N_Icyus::follow_system(true);
+  bool was = N_Relief::follow_system();
+  N_Relief::follow_system(true);
   set(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 0);
   set(root, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", 0xff2050c0);      // blue, green, red
-  n_icyus_windows_read(root);
-  CHECK(N_Icyus::is_dark());
-  CHECK_EQ(N_Icyus::accent(), 0xc05020u);
+  n_relief_windows_read(root);
+  CHECK(N_Relief::is_dark());
+  N_Relief::system_accent(true);
+  CHECK_EQ(N_Relief::accent(), 0xc05020u);
+  N_Relief::system_accent(false);
   set(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 1);
-  n_icyus_windows_read(root);
-  CHECK(!N_Icyus::is_dark());
+  n_relief_windows_read(root);
+  CHECK(!N_Relief::is_dark());
   RegDeleteTreeW(root, 0);
   RegCloseKey(root);
   RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\NTK-tests");
-  N_Icyus::follow_system(was);
+  N_Relief::follow_system(was);
 }
 
 TEST(windows_font) {
-  CHECK(strstr(Ntk::get_font(NTK_HELVETICA), "NTK Sans"));
+  CHECK(strstr(Ntk::get_font(NTK_HELVETICA), "IBM Plex Sans"));
 }
 
 unsigned n_windows_see_through_pixel(N_Window *w, int x, int y);          // N_WinAPI_Window_Driver.cxx
@@ -150,4 +155,107 @@ TEST(windows_header_bar) {                                   // a real frame, al
   win.un_maximize();
   CHECK(wait_until([&] { return !win.maximize_active() && win.w() == 400; }, 3));
 }
+// ---- Direct2D (N_D2D_Graphics_Driver.cxx)
+
+// What draws() leaves on a w x h surface; the colour of a pixel is rgb(x, y).
+struct Picture {
+  N_RGB_Image *im;
+  Picture(int w, int h, void (*draws)()) {
+    N_Image_Surface s(w, h);
+    N_Surface_Device::push_current(&s);
+    n_color(NTK_WHITE);
+    n_rectf(0, 0, w, h);
+    draws();
+    im = s.image();
+    N_Surface_Device::pop_current();
+  }
+  ~Picture() { delete im; }
+  unsigned rgb(int x, int y) const {
+    const uchar *p = im->array + y * (im->ld() ? im->ld() : im->data_w() * im->d()) + x * im->d();
+    return p[0] << 16 | p[1] << 8 | p[2];
+  }
+};
+
+TEST(direct2d_keeps_the_order_with_gdi) {
+  Picture p(60, 20, [] {
+    n_color(NTK_RED);
+    n_rectf(0, 0, 60, 20);
+    RECT r = { 20, 0, 60, 20 };
+    HBRUSH green = CreateSolidBrush(RGB(0, 255, 0));
+    FillRect(n_win32_gc(), &r, green);           // over the red, under the blue
+    DeleteObject(green);
+    n_color(NTK_BLUE);
+    n_rectf(40, 0, 20, 20);
+  });
+  CHECK_EQ(p.rgb(10, 10), 0xff0000u);
+  CHECK_EQ(p.rgb(30, 10), 0x00ff00u);
+  CHECK_EQ(p.rgb(50, 10), 0x0000ffu);
+}
+
+TEST(direct2d_clips) {
+  Picture p(60, 60, [] {
+    N_Region odd = n_graphics_driver->XRectangleRegion(0, 0, 20, 20);          // two corners: no rectangle
+    n_graphics_driver->add_rectangle_to_region(odd, 40, 40, 20, 20);
+    n_push_no_clip();
+    n_clip_region(odd);
+    n_color(NTK_RED);
+    n_rectf(0, 0, 60, 60);
+    n_clip_region(0);
+    n_pop_clip();
+    n_push_clip(0, 40, 10, 10);
+    n_color(NTK_BLUE);
+    n_rectf(0, 0, 60, 60);
+    n_pop_clip();
+    n_push_clip(0, 0, 0, 0);
+    n_color(NTK_BLACK);
+    n_rectf(0, 0, 60, 60);
+    n_pop_clip();
+  });
+  CHECK_EQ(p.rgb(5, 5), 0xff0000u);
+  CHECK_EQ(p.rgb(50, 50), 0xff0000u);
+  CHECK_EQ(p.rgb(30, 30), 0xffffffu);
+  CHECK_EQ(p.rgb(50, 5), 0xffffffu);
+  CHECK_EQ(p.rgb(5, 45), 0x0000ffu);
+  CHECK_EQ(p.rgb(15, 45), 0xffffffu);
+}
+
+// Larger than the bitmap Direct2D draws into
+TEST(direct2d_large_surface) {
+  Picture p(9000, 8, [] {
+    n_color(NTK_RED);
+    n_rectf(8000, 0, 900, 8);
+    n_color(NTK_BLUE);
+    n_rectf(8190, 0, 4, 8);
+  });
+  CHECK_EQ(p.rgb(7999, 4), 0xffffffu);
+  CHECK_EQ(p.rgb(8100, 4), 0xff0000u);
+  CHECK_EQ(p.rgb(8190, 4), 0x0000ffu);
+  CHECK_EQ(p.rgb(8193, 4), 0x0000ffu);
+  CHECK_EQ(p.rgb(8194, 4), 0xff0000u);
+  CHECK_EQ(p.rgb(8899, 4), 0xff0000u);
+  CHECK_EQ(p.rgb(8900, 4), 0xffffffu);
+}
+
+TEST(direct2d_text_and_its_size) {
+  n_font(NTK_HELVETICA, 20);
+  CHECK(n_width("WWWW") > 2 * n_width("iiii"));
+  double all = n_width("Hello"), sum = 0;
+  for (const char *c = "Hello"; *c; c++) sum += n_width(c, 1);
+  CHECK(fabs(all - sum) < 3);
+  int dx, dy, w, h;
+  n_text_extents("H", dx, dy, w, h);
+  CHECK(w > 8 && w < 20 && h > 10 && h < 20 && dy < -10);
+  Picture p(60, 40, [] {
+    n_font(NTK_HELVETICA, 20);
+    n_color(NTK_BLACK);
+    n_draw("H", 10, 30);
+  });
+  int top = 40, bottom = -1;
+  for (int y = 0; y < 40; y++)
+    for (int x = 0; x < 60; x++)
+      if ((p.rgb(x, y) & 255) < 128) { if (y < top) top = y; if (y > bottom) bottom = y; }
+  CHECK_EQ(bottom, 29);                          // stands on the line
+  CHECK(abs(top - (30 + dy)) <= 1);
+}
+
 #endif

@@ -132,6 +132,14 @@
 #cmakedefine01 HAVE_XCURSOR
 
 /*
+ * HAVE_XINPUT:
+ *
+ * Do we have the X input library (touchscreens and pens)?
+ */
+
+#cmakedefine01 HAVE_XINPUT
+
+/*
  * HAVE_XRENDER:
  *
  * Do we have the X render library?
@@ -326,14 +334,6 @@
  */
 
 #cmakedefine NTK_NO_PRINT_SUPPORT 1
-
-/*
- * Do we use GDI+ to get antialiased graphics?
- */
-
-#ifdef _WIN32
-#cmakedefine01 USE_GDIPLUS
-#endif
 
 /*
  * Do we want filename handling and a filechooser?

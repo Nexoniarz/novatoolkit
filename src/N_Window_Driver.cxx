@@ -21,6 +21,7 @@
  \{
  */
 
+#include "n_touch.h"
 #include "N_Window_Driver.H"
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Overlay_Window.H>
@@ -138,6 +139,7 @@ int N_Window_Driver::hide_common() {
   *pp = ip->next;
 
   pWindow->flx_ = 0;
+  n_pointer_forget(pWindow);
 
   // recursively remove any subwindows:
   for (N_X *wi = N_X::first; wi;) {

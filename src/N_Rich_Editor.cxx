@@ -12,14 +12,14 @@
 // knows nothing about formats.
 
 #include <NTK/N_Rich_Editor.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/filename.H>
 #include <NTK/n_ask.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
 #include <NTK/N_Shared_Image.H>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -112,15 +112,15 @@ void N_Rich_Editor::refresh_table() {
     t.size = textsize();
     t.size = (N_Fontsize)(t.size * SIZES[f.heading] + 0.5f);
     t.color = f.color != NTK_FOREGROUND_COLOR ? f.color
-            : f.link.empty() ? textcolor() : N_Icyus::color(ICYUS_PRIMARY);
+            : f.link.empty() ? textcolor() : N_Relief::color(RELIEF_ACCENT);
     t.attr = 0;
     if ((f.marks & UNDERLINE) || !f.link.empty()) t.attr |= ATTR_UNDERLINE;
     if (f.marks & STRIKE) t.attr |= ATTR_STRIKE_THROUGH;
     t.bgcolor = color();
-    if (code) { t.attr |= ATTR_BGCOLOR; t.bgcolor = N_Icyus::mix(color(), textcolor(), 0.08f); }
+    if (code) { t.attr |= ATTR_BGCOLOR; t.bgcolor = N_Relief::mix(color(), textcolor(), 0.08f); }
     // some air between the lines, and more above a heading
     // (before there is a display, a guess: draw() looks again)
-    heights_[i] = (n_graphics_driver ? n_height(t.font, t.size) : t.size * 4 / 3) + LEAD + (f.heading ? N_Icyus::space(ICYUS_SPACE_2) : 0);
+    heights_[i] = (n_graphics_driver ? n_height(t.font, t.size) : t.size * 4 / 3) + LEAD + (f.heading ? N_Relief::space(8) : 0);
     if (!least || heights_[i] < least) least = heights_[i];
   }
   vary_line_heights(least);
@@ -141,7 +141,7 @@ int N_Rich_Editor::line_height(int start, int end, int &below) const {
     if (f == was || f < 0 || f >= (int)formats_.size()) continue;
     was = f;
     N_Image *p = formats_[f].image.empty() ? 0 : style_image(f + 'A');
-    int fh = p ? p->h() + N_Icyus::space(ICYUS_SPACE_2) : heights_[f];
+    int fh = p ? p->h() + N_Relief::space(8) : heights_[f];
     if (fh > h) h = fh;
   }
   if (!h) h = heights_[0];
@@ -155,12 +155,13 @@ struct Missing : N_Image {
   std::string text;
   Missing(const std::string &t) : N_Image(0, 0, 0), text(t) {
     n_font(NTK_HELVETICA, NTK_NORMAL_SIZE);
-    w(text.empty() ? 48 : (int)n_width(text.c_str()) + 2 * N_Icyus::space(ICYUS_SPACE_3));
-    h(text.empty() ? 32 : n_height() + N_Icyus::space(ICYUS_SPACE_2));
+    w(text.empty() ? 48 : (int)n_width(text.c_str()) + 2 * N_Relief::space(12));
+    h(text.empty() ? 32 : n_height() + N_Relief::space(8));
   }
   void draw(int X, int Y, int, int, int, int) override {
-    N_Color c = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
-    n_icyus_rrect_fill(X, Y, w(), h(), N_Icyus::shape(ICYUS_SHAPE_SM), N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGH));
+    N_Color c = N_Relief::color(RELIEF_TEXT_SECONDARY);
+    n_relief_rrect_fill(X, Y, w(), h(), N_Relief::radius(RELIEF_RADIUS_KEY), N_Relief::color(RELIEF_PLANE));
+    n_relief_rrect_line(X, Y, w(), h(), N_Relief::radius(RELIEF_RADIUS_KEY), N_Relief::color(RELIEF_LINE), 1);
     n_color(c);
     n_font(NTK_HELVETICA, NTK_NORMAL_SIZE);
     n_draw(text.c_str(), X, Y, w(), h(), NTK_ALIGN_CENTER | NTK_ALIGN_CLIP, 0, 0);
@@ -313,7 +314,7 @@ const std::vector<N_Text_Display::Piece> *N_Rich_Editor::line_pieces(int start) 
         size_t f = (size_t)((unsigned char)style_.byte_at(k) - 'A');
         if (f >= formats_.size()) continue;
         N_Image *image = k < p.end && !formats_[f].image.empty() ? style_image((int)f + 'A') : 0;
-        int h = image ? image->h() + N_Icyus::space(ICYUS_SPACE_2) : heights_[f];
+        int h = image ? image->h() + N_Relief::space(8) : heights_[f];
         if (h > p.h) p.h = h;
       }
       if (!p.h) p.h = heights_[0];
@@ -933,7 +934,7 @@ void N_Rich_Editor::draw() {
   if (!all || !rows_used_) return;
   // the lines of tables
   n_push_clip(text_area.x, text_area.y, text_area.w, text_area.h);
-  N_Color c = N_Icyus::color(ICYUS_OUTLINE_VARIANT), strong = N_Icyus::color(ICYUS_OUTLINE);
+  N_Color c = N_Relief::color(RELIEF_LINE), strong = N_Relief::color(RELIEF_TEXT_MUTED);
   for (int i = 0, Y = text_area.y + vline_top(0); i < mNVisibleLines && Y < text_area.y + text_area.h; i++) {
     int a = mLineStarts[i], H = vline_height(i);
     if (a >= 0 && format_at(a).row) {

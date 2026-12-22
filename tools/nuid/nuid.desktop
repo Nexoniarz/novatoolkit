@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=NUID
+Comment=NTK GUI Designer
+TryExec=nuid
+Exec=nuid %F
+Icon=nuid
+Terminal=false
+Type=Application
+MimeType=application/x-nuid;
+Categories=Development;GUIDesigner;

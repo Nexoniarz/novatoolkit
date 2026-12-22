@@ -16,21 +16,26 @@
           # libdecor, cairo, pango, fontconfig, OpenGL, image libraries, ...
           inputsFrom = [ pkgs.fltk_1_4 ];
           # dbus: following the desktop (dark mode, accent) through the portal
-          # xvfb-run, weston, sway: displays without a screen, for ./ntk test
+          # xorg-server (Xvfb), weston, sway: displays without a screen, for ctest
           # (this sway treats a warning about a newer libinput as an error)
           packages = let sway = pkgs.sway-unwrapped.overrideAttrs (old: {
             mesonFlags = (old.mesonFlags or [ ]) ++ [ "-Dwerror=false" ];
-          }); in with pkgs; [ cmake ninja ccache pkg-config python3 git gdb dbus xvfb-run weston ] ++ [ sway ];
+          }); in with pkgs; [ cmake ninja ccache pkg-config git gdb dbus xorg-server weston vulkan-headers libxi ] ++ [ sway ];
 
           shellHook = ''
-            export CCACHE_BASEDIR="$PWD"
+            export CCACHE_BASEDIR="$PWD" CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            export NTK_VULKAN_LIBRARY=${pkgs.vulkan-loader}/lib/libvulkan.so.1     # NixOS has it nowhere else
           '';
         };
       } // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.isx86_64) {
-        # Builds Windows programs on Linux: ./ntk windows
+        # Builds Windows programs on Linux: cmake --workflow --preset windows
+        # (the tests need wine, which isn't in here: it is large)
         windows = pkgs.pkgsCross.mingwW64.mkShell {
-          nativeBuildInputs = with pkgs; [ cmake ninja ccache ];
-          buildInputs = [ pkgs.pkgsCross.mingwW64.windows.mcfgthreads ];
+          nativeBuildInputs = with pkgs; [ cmake ninja ccache xorg-server ];
+          buildInputs = [ pkgs.pkgsCross.mingwW64.windows.mcfgthreads pkgs.vulkan-headers ];
+          shellHook = ''
+            export CCACHE_BASEDIR="$PWD" CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          '';
         };
       });
     };

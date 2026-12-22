@@ -62,6 +62,7 @@ install(EXPORT NTK-Targets
   NAMESPACE ntk::
 )
 
+set(NTK_APPS_DIR "\${CMAKE_CURRENT_LIST_DIR}")
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/cmake/NTKConfig.cmake.in
   ${CMAKE_CURRENT_BINARY_DIR}/etc/NTKConfig.cmake
@@ -75,27 +76,22 @@ install(FILES
 
 install(FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/cmake/NTK-Functions.cmake
+  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-android.cmake
+  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-android-toolchain.cmake
   ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios.cmake
   ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios-Info.plist.in
   DESTINATION ${NTK_CONFIG_PATH}
 )
 
-# The Icyus scheme's font (Mona Sans, SIL OFL) and its license
-install(FILES
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/OFL-MonaSans.txt
-  DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
-)
-if(IOS)                                          # next to ntk-ios.cmake, which puts it into apps
-  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf DESTINATION ${NTK_CONFIG_PATH}/fonts)
+# The ReliefUI scheme's fonts (IBM Plex, SIL OFL) and their license
+file(GLOB PLEX_FONTS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex/*.ttf)
+install(FILES ${PLEX_FONTS} ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex/OFL-IBMPlex.txt
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts)
+if(ANDROID)
+  install(DIRECTORY src/drivers/Android/java DESTINATION ${NTK_CONFIG_PATH})
 endif()
-if(WIN32)
-  install(FILES
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/NTKSans-Regular.ttf
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/NTKSans-Bold.ttf
-    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ntk-sans/OFL-NTKSans.txt
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
-  )
+if(IOS OR ANDROID)                               # next to the files that put them into apps
+  install(FILES ${PLEX_FONTS} DESTINATION ${NTK_CONFIG_PATH}/fonts)
 endif()
 
 # Generate ntk-config
@@ -123,7 +119,7 @@ install(PROGRAMS
   DESTINATION ${NTK_BINDIR}
 )
 
-# Install man pages of fluid and ntk-options
+# Install man pages of nuid and ntk-options
 
 macro(INSTALL_MAN FILE LEVEL)
   install(FILES
@@ -133,9 +129,9 @@ macro(INSTALL_MAN FILE LEVEL)
   )
 endmacro(INSTALL_MAN FILE LEVEL)
 
-if(NTK_BUILD_FLUID)
-  INSTALL_MAN (fluid 1)
-endif(NTK_BUILD_FLUID)
+if(NTK_BUILD_NUID)
+  INSTALL_MAN (nuid 1)
+endif(NTK_BUILD_NUID)
 if(NTK_BUILD_NTK_OPTIONS)
   INSTALL_MAN (ntk-options 1)
 endif(NTK_BUILD_NTK_OPTIONS)
@@ -147,9 +143,9 @@ INSTALL_MAN (ntk 3)
 if(NTK_BUILD_TEST) # "OR NTK_BUILD_GAMES" (not yet implemented)
 
   set(games_ blocks sudoku)
-  if(NTK_BUILD_FLUID)
+  if(NTK_BUILD_NUID)
     list(APPEND games_ checkers)
-  endif(NTK_BUILD_FLUID)
+  endif(NTK_BUILD_NUID)
   if(NTK_USE_GL AND NOT ANDROID)                 # it is for the desktop's OpenGL
     list(APPEND games_ glpuzzle)
   endif()

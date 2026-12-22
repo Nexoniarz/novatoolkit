@@ -1,4 +1,4 @@
-# data file for the Ntk User Interface Designer (fluid)
+# data file for the Ntk User Interface Designer (nuid)
 version 1.0401
 i18n_type 1
 i18n_include {<stdio.h>}
@@ -9,17 +9,17 @@ header_name {.h}
 code_name {.cxx}
 comment {About test/preferences:
 
-The preferences app shows two features of NTK and FLUID.
+The preferences app shows two features of NTK and NUID.
 
 The N_Preferences class is used as a storage for user
 settings between app launches. N_Preferences can store
 small amounts of arbitrary data in an .ini file format
 which can be retrieved again at the next app launch.
 
-The FLUID setup uses GNU gettext for internationalisation
-(i18n). FLUID finds the texts that need to be translated
+The NUID setup uses GNU gettext for internationalisation
+(i18n). NUID finds the texts that need to be translated
 and writes them into .po files that can be processed by
-the GNU gettext tools. FLUID produces source code that
+the GNU gettext tools. NUID produces source code that
 will translate all text into the current locale when
 generating the UI.
 

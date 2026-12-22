@@ -1,4 +1,4 @@
-// Fingers on Android and iOS (src/n_touch.cxx); the code is the same everywhere
+// Fingers and pens (src/n_touch.cxx); the code is the same everywhere
 #include "test.h"
 #include "../src/n_touch.h"
 #include <NTK/N_Browser.H>
@@ -6,6 +6,7 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Slider.H>
 #include <NTK/N_Text_Editor.H>
+#include <vector>
 
 static double now = 100;                          // seconds; time passes as we say
 static N_Window *only = 0;
@@ -102,4 +103,106 @@ TEST(touch_long_press_selects_text) {
   f.move(60, 40); f.move(120, 40);
   f.up(120, 40);
   CHECK(buf.selected());
+}
+
+struct Paper : N_Widget {                         // remembers what came
+  int zoomed, zooms, drags; std::vector<double> pressed; N_Pointer by; double tilt; int button;
+  Paper(int X, int Y, int W, int H) : N_Widget(X, Y, W, H), zoomed(0), zooms(0), drags(0), by(NTK_POINTER_MOUSE), tilt(0), button(0) {}
+  void draw() override {}
+  int handle(int e) override {
+    if (e == NTK_PUSH || e == NTK_DRAG) {
+      if (e == NTK_DRAG) drags++; else button = Ntk::event_button();
+      by = Ntk::event_pointer();
+      tilt = Ntk::event_tilt_x();
+      pressed.push_back(Ntk::event_pressure());
+      return 1;
+    }
+    return e == NTK_RELEASE;
+  }
+};
+struct Zoomed : N_Double_Window {
+  int by, at_x, times;
+  Zoomed() : N_Double_Window(300, 200), by(0), at_x(0), times(0) {}
+  int handle(int e) override {
+    if (e == NTK_ZOOM_GESTURE) { by += Ntk::event_dy(); at_x = Ntk::event_x(); times++; return 1; }
+    return N_Double_Window::handle(e);
+  }
+};
+
+TEST(touch_two_fingers_zoom) {
+  Zoomed win;
+  N_Button b(0, 0, 300, 200, "b");
+  win.end();
+  int clicks = 0;
+  b.on([&] { clicks++; });
+  show(&win);
+  Finger f(&win);
+  int X = win.x(), Y = win.y();
+  n_finger(7, N_FINGER_DOWN, X + 100, Y + 100, now += 0.01);
+  n_finger(9, N_FINGER_DOWN, X + 200, Y + 100, now += 0.01);
+  CHECK(!Ntk::pushed());                          // it isn't a click any more
+  CHECK_EQ(n_fingers(), 2);
+  for (int i = 1; i <= 10; i++) n_finger(9, N_FINGER_MOVE, X + 200 + i, Y + 100, now += 0.02);
+  CHECK(win.by > 90 && win.by < 105);             // a tenth further apart
+  CHECK_EQ(win.at_x, 155);                        // around the middle
+  n_finger_up(7, now += 0.01);
+  int was = win.times;
+  n_finger(9, N_FINGER_MOVE, X + 250, Y + 100, now += 0.02);
+  CHECK_EQ(win.times, was);
+  n_finger_up(9, now += 0.01);
+  CHECK_EQ(n_fingers(), 0);
+  CHECK_EQ(clicks, 0);
+  n_finger(3, N_FINGER_DOWN, X + 50, Y + 50, now += 1);
+  n_finger_up(3, now += 0.05);
+  CHECK_EQ(clicks, 1);                            // and then a tap is one again
+  n_finger(3, N_FINGER_DOWN, X + 50, Y + 50, now += 1);
+  n_fingers_cancel();
+  n_finger_up(3, now += 0.05);
+  CHECK_EQ(clicks, 1);
+}
+
+TEST(pen_says_how_hard) {
+  N_Double_Window win(300, 200);
+  Paper p(0, 0, 300, 200);
+  win.end();
+  show(&win);
+  Finger f(&win);
+  int X = win.x(), Y = win.y();
+  CHECK_EQ(Ntk::event_pointer(), NTK_POINTER_MOUSE);
+  CHECK_EQ(Ntk::event_pressure(), 1.);
+  for (int i = 0; i <= 4; i++) {
+    n_pointer_is pen(NTK_POINTER_PEN, i / 4., 30, 0);
+    n_pen(NTK_MOVE, X + 50 + 10 * i, Y + 50, 0, 0, now += 0.01);
+    if (i == 0) n_pen(NTK_PUSH, X + 50, Y + 50, 1, 0, now += 0.01);
+  }
+  CHECK_EQ(p.drags, 4);
+  CHECK_EQ(p.pressed.size(), 5u);
+  CHECK_EQ(p.pressed.back(), 1.);
+  CHECK_EQ(p.pressed[2], 0.5);
+  CHECK_EQ(p.by, NTK_POINTER_PEN);
+  CHECK_EQ(p.tilt, 30.);
+  { n_pointer_is pen(NTK_POINTER_PEN, 0); n_pen(NTK_RELEASE, X + 90, Y + 50, 1, 0, now += 0.01); }
+  CHECK(!Ntk::pushed());
+  CHECK_EQ(Ntk::event_pointer(), NTK_POINTER_MOUSE);
+  f.down(50, 50); f.up(50, 50);
+  CHECK_EQ(p.by, NTK_POINTER_FINGER);
+  { n_pointer_is pen(NTK_POINTER_ERASER, 0.3);
+    n_pen(NTK_PUSH, X + 50, Y + 50, 3, 0, now += 1); n_pen(NTK_RELEASE, X + 50, Y + 50, 3, 0, now += 0.01); }
+  CHECK_EQ(p.by, NTK_POINTER_ERASER);
+  CHECK_EQ(p.button, 3);
+}
+
+TEST(touch_window_goes_away) {                    // while the finger is on it
+  N_Double_Window win(200, 100);
+  N_Button b(0, 0, 200, 100, "b");
+  win.end();
+  b.when(NTK_WHEN_CHANGED);
+  b.on([&] { win.hide(); });
+  show(&win);
+  n_touch_in = &win;
+  n_finger(1, N_FINGER_DOWN, win.x() + 50, win.y() + 50, now += 10);
+  CHECK(!win.shown());
+  CHECK(!n_touch_in);
+  n_finger_up(1, now += 0.1);
+  CHECK_EQ(n_fingers(), 0);
 }

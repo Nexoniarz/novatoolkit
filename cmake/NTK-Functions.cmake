@@ -21,9 +21,9 @@
 
 ################################################################################
 #
-# ntk_run_fluid: Run fluid to compile fluid (.fl) files
+# ntk_run_nuid: Run nuid to compile nuid (.fl) files
 #
-# Usage: ntk_run_fluid(SOURCES "FLUID_SOURCE [.. FLUID_SOURCE]")
+# Usage: ntk_run_nuid(SOURCES "NUID_SOURCE [.. NUID_SOURCE]")
 #
 # Input:  The CMake variable "NTK_FILES" must contain a list of input
 #         file names. Only names ending in ".fl" are considered and
@@ -36,10 +36,10 @@
 #
 ################################################################################
 
-function(ntk_run_fluid SOURCES NTK_FILES)
+function(ntk_run_nuid SOURCES NTK_FILES)
 
-  if(NOT NTK_FLUID_EXECUTABLE)
-    message(WARNING "Not building ${NTK_FILES}. FLUID executable not found.")
+  if(NOT NTK_NUID_EXECUTABLE)
+    message(WARNING "Not building ${NTK_FILES}. NUID executable not found.")
     return()
   endif()
 
@@ -49,7 +49,7 @@ function(ntk_run_fluid SOURCES NTK_FILES)
       string(REGEX REPLACE "(.*).fl" \\1 basename ${src})
       add_custom_command(
         OUTPUT "${basename}.cxx" "${basename}.h"
-        COMMAND ${NTK_FLUID_EXECUTABLE} -c ${CMAKE_CURRENT_SOURCE_DIR}/${src}
+        COMMAND ${NTK_NUID_EXECUTABLE} -c ${CMAKE_CURRENT_SOURCE_DIR}/${src}
         DEPENDS ${src}
         MAIN_DEPENDENCY ${src}
       )
@@ -58,7 +58,7 @@ function(ntk_run_fluid SOURCES NTK_FILES)
   endforeach()
   set(${SOURCES} ${CXX_FILES} PARENT_SCOPE)
 
-endfunction(ntk_run_fluid SOURCES NTK_FILES)
+endfunction(ntk_run_nuid SOURCES NTK_FILES)
 
 
 ################################################################################

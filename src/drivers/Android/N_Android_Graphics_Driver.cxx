@@ -10,6 +10,7 @@
 // and edges lie where the Cairo driver puts them.
 //
 #include "N_Android_Graphics_Driver.H"
+#include "../../n_relief.h"
 #include "n_android.h"
 #include <NTK/Ntk.H>
 #include <NTK/N_Bitmap.H>
@@ -623,16 +624,14 @@ static N_Fontdesc built_in_table[] = {
 };
 NTK_EXPORT N_Fontdesc *n_fonts = built_in_table;
 
-static std::string mona_sans;                     // the file
-const char *n_icyus_android_font() {
-  const char *places[2] = { getenv("NTK_ICYUS_FONT"), getenv("NTK_ANDROID_FILES") };
-  for (int i = 0; i < 2; i++) {
-    if (!places[i]) continue;
-    std::string p = places[i];
-    if (i) p += "/ntk/fonts/MonaSans.ttf";
-    if (FILE *f = fopen(p.c_str(), "rb")) { fclose(f); mona_sans = p; return "Mona Sans"; }
-  }
-  return 0;
+static std::string plex;                          // the folder with ReliefUI's fonts
+bool n_relief_open_fonts(const char *const *folders, int) {
+  const char *files = getenv("NTK_ANDROID_FILES");
+  std::string places[2] = { folders[0] ? folders[0] : "", files ? std::string(files) + "/ntk/fonts" : "" };
+  for (int i = 0; i < 2 && plex.empty(); i++)
+    if (!places[i].empty())
+      if (FILE *f = fopen((places[i] + "/" + n_relief_font_files[0]).c_str(), "rb")) { fclose(f); plex = places[i]; }
+  return !plex.empty();
 }
 
 static bool take(std::string &s, const char *word) {
@@ -648,7 +647,9 @@ N_Android_Font_Descriptor::N_Android_Font_Descriptor(const char *name, N_Fontsiz
   if (family == "Sans") family = "sans-serif";
   else if (family == "Serif") family = "serif";
   else if (family == "Monospace") family = "monospace";
-  else if (family == "Mona Sans" && !mona_sans.empty()) family = mona_sans;
+  else if (family == "IBM Plex Sans" && !plex.empty())
+    family = plex + "/" + n_relief_font_files[(bold ? 1 : 0) + (italic ? 2 : 0)];
+  else if (family == "IBM Plex Mono" && !plex.empty()) family = plex + "/" + n_relief_font_files[bold ? 5 : 4];
   N_Local l;
   jobject f = l.e->NewObject(n_java.font, n_java.font_new, n_jstring(l.e, family.c_str()), bold ? 700 : 400, italic, (jfloat)sz);
   font = l.e->NewGlobalRef(f);

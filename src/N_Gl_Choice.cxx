@@ -33,8 +33,6 @@
 #  define GL_CURRENT_PROGRAM 0x8B8D
 #endif
 
-typedef void (*glUseProgram_type)(GLint);
-static glUseProgram_type glUseProgram_f = NULL;
 
 GLContext *N_Gl_Window_Driver::context_list = 0;
 int N_Gl_Window_Driver::nContext = 0;
@@ -64,21 +62,6 @@ void N_Gl_Window_Driver::del_context(GLContext ctx) {
   if (!nContext) gl_remove_displaylist_fonts();
 }
 
-
-void N_Gl_Window_Driver::switch_to_GL1() {
-  if (!glUseProgram_f) {
-    glUseProgram_f = (glUseProgram_type)GetProcAddress("glUseProgram");
-  }
-  glGetIntegerv(GL_CURRENT_PROGRAM, &current_prog);
-  // Switch from GL3-style to GL1-style drawing;
-  // good under Windows, X11 and Wayland; not appropriate under macOS.
-  // suggested by https://stackoverflow.com/questions/22293870/mixing-fixed-function-pipeline-and-programmable-pipeline-in-opengl
-  if (current_prog) glUseProgram_f(0);
-}
-
-void N_Gl_Window_Driver::switch_back() {
-  if (current_prog) glUseProgram_f((GLuint)current_prog);
-}
 
 N_Gl_Choice *N_Gl_Window_Driver::first;
 

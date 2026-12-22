@@ -24,7 +24,7 @@
 
 
 N_GDI_Copy_Surface_Driver::N_GDI_Copy_Surface_Driver(int w, int h) : N_Copy_Surface_Driver(w, h) {
-  driver(N_Graphics_Driver::newMainGraphicsDriver());
+  driver(new N_GDI_Graphics_Driver());            // a metafile records GDI's calls
   oldgc = (HDC)N_Surface_Device::surface()->driver()->gc();
   // exact computation of factor from screen units to EnhMetaFile units (0.01 mm)
   HDC hdc = GetDC(NULL);

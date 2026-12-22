@@ -639,6 +639,17 @@ public:
   N_Window const* as_window() const NTK_OVERRIDE { return this; }
 
   /**
+   True for windows that something else than NTK draws: OpenGL, Vulkan, Metal.
+   */
+  virtual bool has_own_surface() const { return false; }
+  /**
+   What such a window shows, for screenshots and printing. X, Y, W and H are a
+   part of it; the picture may have more pixels. The caller deletes it.
+   0: not possible, or it isn't such a window.
+   */
+  virtual class N_RGB_Image *own_surface_image(int /*X*/, int /*Y*/, int /*W*/, int /*H*/) { return 0; }
+
+  /**
    Return non-null if this is an N_Overlay_Window object.
    */
   virtual class N_Overlay_Window *as_overlay_window() {return 0L; }

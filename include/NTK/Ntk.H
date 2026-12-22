@@ -197,6 +197,10 @@ public: // should be private!
   static int e_y_root;
   static int e_dx;
   static int e_dy;
+  static int e_pointer;
+  static double e_pressure;
+  static double e_tilt_x;
+  static double e_tilt_y;
   static int e_state;
   static int e_clicks;
   static int e_is_click;
@@ -659,6 +663,27 @@ public:
     NTK_MOUSEWHEEL event. Down is positive.
   */
   static int event_dy() {return e_dy;}
+  /**
+    Returns what the mouse event comes from: NTK_POINTER_MOUSE, NTK_POINTER_FINGER,
+    NTK_POINTER_PEN or NTK_POINTER_ERASER (the other end of a pen).
+
+    All of them send the same events, so a widget that knows a mouse needn't ask.
+    A program for drawing can, to use event_pressure() and event_tilt_x().
+  */
+  static N_Pointer event_pointer() {return (N_Pointer)e_pointer;}
+  /**
+    Returns how hard the pen is pressed, from 0 to 1.
+    It is 0 while the pen only hovers, and always 1 for a mouse, a finger and
+    a pen that can't tell: a width can simply be multiplied by it.
+  */
+  static double event_pressure() {return e_pressure;}
+  /**
+    Returns how far the pen leans to the right, in degrees from -90 to 90.
+    0 is upright, or a pen that can't tell.
+  */
+  static double event_tilt_x() {return e_tilt_x;}
+  /** Returns how far the pen leans towards the user, in degrees from -90 to 90. \see event_tilt_x() */
+  static double event_tilt_y() {return e_tilt_y;}
   /**
     Return where the mouse is on the screen by doing a round-trip query to
     the server.  You should use Ntk::event_x_root() and

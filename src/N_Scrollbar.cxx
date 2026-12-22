@@ -21,8 +21,8 @@
 #include <math.h>
 #include "flstring.h"
 #include <NTK/N_Group.H>
-#include <NTK/N_Icyus.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 
 #define INITIALREPEAT .5
 #define REPEAT .05
@@ -108,7 +108,7 @@ int N_Scrollbar::handle(int event) {
   switch (event) {
   case NTK_ENTER:
   case NTK_LEAVE:
-    if (Ntk::is_scheme("icyus")) damage(NTK_DAMAGE_ALL);  // thumb darkens on hover
+    if (Ntk::is_scheme("relief")) damage(NTK_DAMAGE_ALL);  // thumb darkens on hover
     return 1;
   case NTK_RELEASE:
       damage(NTK_DAMAGE_ALL);
@@ -199,15 +199,15 @@ int N_Scrollbar::handle(int event) {
   return 0;
 }
 
-// Icyus scrollbar: no box, a pill thumb, small arrows in the quiet text colour.
+// ReliefUI scrollbar: no box, a flat thumb, small arrows in the quiet text colour.
 // The thumb is placed exactly as N_Slider places it, so clicks still match.
-static void icyus_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, int H, double slider_size) {
-  N_Color bg = n_icyus_parent_bg(sb);
+static void relief_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, int H, double slider_size) {
+  N_Color bg = n_relief_parent_bg(sb);
   n_rectf(sb->x(), sb->y(), sb->w(), sb->h(), bg);
 
   int thick = horiz ? H : W;
-  N_Color fg = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
-  N_Color thumb = N_Icyus::color(ICYUS_OUTLINE);
+  N_Color fg = N_Relief::color(RELIEF_TEXT_SECONDARY);
+  N_Color thumb = N_Relief::mix(bg, N_Relief::color(RELIEF_TEXT_MUTED), 0.6f);
   if (!sb->active_r()) { fg = n_inactive(fg); thumb = n_inactive(thumb); }
   if (Ntk::belowmouse() == sb || Ntk::pushed() == sb) thumb = fg;
 
@@ -235,13 +235,13 @@ static void icyus_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, int
   if (S < T) S = T;
   int pos = int(val * (len - S) + .5);
   int in = thick >= 12 ? 3 : 2;           // thumb inset from the track edges
-  if (horiz) n_icyus_rrect_fill(X + pos, Y + in, S, H - 2 * in, (H - 2 * in) / 2.0, thumb);
-  else       n_icyus_rrect_fill(X + in, Y + pos, W - 2 * in, S, (W - 2 * in) / 2.0, thumb);
+  if (horiz) n_relief_rrect_fill(X + pos, Y + in, S, H - 2 * in, 3, thumb);
+  else       n_relief_rrect_fill(X + in, Y + pos, W - 2 * in, S, 3, thumb);
 }
 
 void N_Scrollbar::draw() {
-  if (Ntk::is_scheme("icyus")) {
-    icyus_scrollbar(this, horizontal(), x(), y(), w(), h(), slider_size());
+  if (Ntk::is_scheme("relief")) {
+    relief_scrollbar(this, horizontal(), x(), y(), w(), h(), slider_size());
     if (Ntk::focus() == this) draw_focus();
     return;
   }

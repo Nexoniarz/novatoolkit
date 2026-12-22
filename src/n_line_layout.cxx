@@ -9,7 +9,7 @@
 
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include "n_line_layout.h"
 #include <limits.h>
 #include <string>

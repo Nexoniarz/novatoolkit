@@ -14,7 +14,7 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Glass.H>
 #include <NTK/N_Hor_Slider.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/n_draw.H>
 #include <initializer_list>
 
@@ -23,12 +23,12 @@ class Picture : public N_Widget {
 public:
   Picture(int X, int Y, int W, int H) : N_Widget(X, Y, W, H) {}
   void draw() override {
-    static const Icyus_Role roles[] = { ICYUS_PRIMARY, ICYUS_SIGNAL, ICYUS_SUCCESS, ICYUS_TERTIARY };
+    static const Relief_Role roles[] = { RELIEF_ACCENT, RELIEF_ACCENT, RELIEF_SUCCESS, RELIEF_WARNING };
     n_push_clip(x(), y(), w(), h());
-    n_rectf(x(), y(), w(), h(), N_Icyus::color(ICYUS_PRIMARY_CONTAINER));
+    n_rectf(x(), y(), w(), h(), N_Relief::color(RELIEF_CHOSEN));
     n_alpha(0.6);
     for (int i = 0; i < 14; i++) {
-      n_color(N_Icyus::color(roles[i % 4]));
+      n_color(N_Relief::color(roles[i % 4]));
       int d = 60 + i * 37 % 90;
       n_pie(x() + i * 97 % w() - 30, y() + i * 61 % h() - 30, d, d, 0, 360);
     }

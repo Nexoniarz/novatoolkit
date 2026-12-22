@@ -19,6 +19,7 @@
 */
 
 #include <NTK/Ntk.H>
+#include <NTK/N_Tooltip.H>
 #include "N_Screen_Driver.H"
 #include "N_System_Driver.H"
 #include <NTK/n_draw.H>
@@ -27,8 +28,8 @@
 #include <NTK/n_utf8.h>
 #include <NTK/n_string_functions.h>
 #include "flstring.h"
-#include "n_icyus.h"
-#include <NTK/N_Icyus.H>
+#include "n_relief.h"
+#include <NTK/N_Relief.H>
 #include <stdio.h>
 #include <stdlib.h>
 #include <NTK/N_Pixmap.H>
@@ -196,7 +197,7 @@ static N_Pixmap        tile(tile_xpm);
   \see Ntk::is_scheme(const char*) to test if the specified scheme is set
 */
 // True once a scheme has been chosen, even "none": NTK then stops picking its
-// default (icyus) when the first window is shown.
+// default (relief) when the first window is shown.
 bool n_scheme_chosen = false;
 
 int Ntk::scheme(const char *s) {
@@ -204,11 +205,11 @@ int Ntk::scheme(const char *s) {
   if (!s) {
     s = screen_driver()->get_system_scheme();
   }
-  if (!s) s = "icyus";                 // NTK's own look is the default
+  if (!s) s = "relief";                 // NTK's own look is the default
 
   if (s) {
     if (!n_ascii_strcasecmp(s, "none") || !n_ascii_strcasecmp(s, "base") || !*s) s = NULL;
-    else if (!n_ascii_strcasecmp(s, "icyus")) s = n_strdup("icyus");
+    else if (!n_ascii_strcasecmp(s, "relief")) s = n_strdup("relief");
     else if (!n_ascii_strcasecmp(s, "gtk+")) s = n_strdup("gtk+");
     else if (!n_ascii_strcasecmp(s, "plastic")) s = n_strdup("plastic");
     else if (!n_ascii_strcasecmp(s, "gleam")) s = n_strdup("gleam");
@@ -244,27 +245,29 @@ int Ntk::scheme(const char *s) {
 int Ntk::reload_scheme() {
   N_Window *win;
 
-  bool icyus = scheme_ && !n_ascii_strcasecmp(scheme_, "icyus");
-  static bool was_icyus = false;
-  if (!icyus && was_icyus) {       // leaving icyus: put back colours, font, spacing
-    N_Icyus::restore();
-    n_icyus_unload_font();
+  bool relief = scheme_ && !n_ascii_strcasecmp(scheme_, "relief");
+  static bool was_relief = false;
+  if (!relief && was_relief) {       // leaving relief: put back colours, font, spacing
+    N_Relief::restore();
+    n_relief_unload_font();
     Ntk::menu_linespacing(4);
+    if (N_Tooltip::margin_width() == 9) { N_Tooltip::margin_width(3); N_Tooltip::margin_height(3); }
   }
-  was_icyus = icyus;
+  was_relief = relief;
 
-  if (icyus) {
-    // Icyus: flat surfaces from one accent colour, pills and soft corners.
+  if (relief) {
+    // ReliefUI: flat surfaces from one accent colour, pills and soft corners.
     if (scheme_bg_) {
       delete scheme_bg_;
       scheme_bg_ = (N_Image *)0;
     }
-    n_icyus_portal_start();        // the desktop's dark mode and accent, if it says
-    N_Icyus::apply();
-    n_icyus_load_font();
-    n_icyus_install_boxtypes();
+    n_relief_portal_start();        // the desktop's dark mode and accent, if it says
+    N_Relief::apply();
+    n_relief_load_font();
+    n_relief_install_boxtypes();
     Ntk::scrollbar_size(14);
     Ntk::menu_linespacing(12);     // roomier menu rows
+    if (N_Tooltip::margin_width() == 3) { N_Tooltip::margin_width(9); N_Tooltip::margin_height(6); }
   } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "plastic")) {
     // Update the tile image to match the background color...
     uchar r, g, b;

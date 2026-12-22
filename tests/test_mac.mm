@@ -5,7 +5,7 @@
 #include <NTK/N_Button.H>
 #include <NTK/N_Check_Button.H>
 #include <NTK/N_Double_Window.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Notify.H>
 #include <NTK/N_Slider.H>
@@ -13,7 +13,7 @@
 #include <NTK/platform.H>
 
 id n_mac_a11y_object(N_Widget *w, int item);      // n_nsaccessibility.mm
-void n_icyus_mac_read(NSUserDefaults *);          // n_icyus_mac.mm
+void n_relief_mac_read(NSUserDefaults *);          // n_relief_mac.mm
 
 static std::string s(NSString *t) { return t ? [t UTF8String] : ""; }
 
@@ -68,24 +68,24 @@ TEST(mac_voiceover) {
 
 TEST(mac_follows_dark_mode) {
   NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:@"org.novatoolkit.test"];
-  Icyus_Mode was = N_Icyus::mode();
-  bool follow = N_Icyus::follow_system();
-  N_Icyus::follow_system(true);
+  Relief_Theme was = N_Relief::theme();
+  bool follow = N_Relief::follow_system();
+  N_Relief::follow_system(true);
   [d setObject:@"Dark" forKey:@"AppleInterfaceStyle"];
-  n_icyus_mac_read(d);
-  CHECK(N_Icyus::is_dark());
+  n_relief_mac_read(d);
+  CHECK(N_Relief::is_dark());
   [d setObject:@"Light" forKey:@"AppleInterfaceStyle"];
-  n_icyus_mac_read(d);
-  CHECK(!N_Icyus::is_dark());
-  N_Icyus::follow_system(follow);
-  N_Icyus::mode(was);
+  n_relief_mac_read(d);
+  CHECK(!N_Relief::is_dark());
+  N_Relief::follow_system(follow);
+  N_Relief::theme(was);
   [d removePersistentDomainForName:@"org.novatoolkit.test"];
   [d release];
 }
 
-TEST(mac_has_mona_sans) {
+TEST(mac_has_plex) {
   n_font(NTK_HELVETICA, 14);
-  CHECK_EQ(std::string(Ntk::get_font(NTK_HELVETICA)), "Mona Sans");
+  CHECK_EQ(std::string(Ntk::get_font(NTK_HELVETICA)), "IBM Plex Sans");
   double plain = n_width("Hamburgefonstiv");
   n_font(NTK_HELVETICA_BOLD, 14);
   CHECK(n_width("Hamburgefonstiv") > plain + 1);  // really the heavier one

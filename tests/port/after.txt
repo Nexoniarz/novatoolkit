@@ -1,0 +1,7 @@
+// A program for NovaToolkit (NTK), see https://www.fltk.org/doc-1.4/Fl_Window.html
+// Copyright 2024 by the FLTK team and Fl_Someone.
+#include <NTK/Ntk.H>
+#include <NTK/N_Window.H>
+#define MY_FL_NAME "\nN_Box\t%sN_Group::current() %-3dn_width"
+static int fluffy = NTK_RED, myFl_thing = 1;      // ask on fltk.general or www.fltk.org
+int main() { N_Window w(10, 10); n_draw("Ntk", 0, 0); return Ntk::run(); }

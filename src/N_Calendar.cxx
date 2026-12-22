@@ -9,14 +9,14 @@
 
 #include <NTK/N_Calendar.H>
 #include <NTK/N_Accessible.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Language.H>
 #include <NTK/N_Popover.H>
 #include <NTK/N_Window.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -190,10 +190,10 @@ int N_Calendar::cell_at(int ex, int ey) const {
 
 void N_Calendar::draw() {
   draw_box();
-  if (!box()) n_rectf(x(), y(), w(), h(), n_icyus_parent_bg(this));
+  if (!box()) n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
   bool on = active_r() != 0;
-  N_Color text = NTK_FOREGROUND_COLOR, quiet = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
-  N_Color under = box() ? color() : n_icyus_parent_bg(this);
+  N_Color text = NTK_FOREGROUND_COLOR, quiet = N_Relief::color(RELIEF_TEXT_SECONDARY);
+  N_Color under = box() ? color() : n_relief_parent_bg(this);
   int X, Y, W, H;
 
   n_font(NTK_HELVETICA_BOLD, labelsize() + 1);
@@ -203,12 +203,13 @@ void N_Calendar::draw() {
          (n_rtl ? NTK_ALIGN_RIGHT : NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP, 0, 0);
   for (int i = PREV; i <= NEXT; i++) {
     cell(i, X, Y, W, H);
-    if (hover_ == i && on) n_icyus_circle_fill(X + W / 2.0, Y + H / 2.0, W / 2.0, N_Icyus::mix(under, text, ICYUS_STATE_HOVER));
-    n_draw_arrow(N_Rect(X + 8, Y + 8, W - 16, H - 16), NTK_ARROW_SINGLE,
+    int lip = n_relief_lip(H);
+    if (hover_ == i && on) n_relief_key(X, Y, W, H, -1, N_Relief::color(RELIEF_KEY), 0, true, lip);
+    n_draw_arrow(N_Rect(X + 8, Y + 8, W - 16, H - 16 - lip), NTK_ARROW_SINGLE,
                  (i == PREV) != n_rtl ? NTK_ORIENT_LEFT : NTK_ORIENT_RIGHT, on ? quiet : n_inactive(quiet));
   }
 
-  n_font(NTK_HELVETICA, N_Icyus::type(ICYUS_TYPE_LABEL_MD).size);
+  n_font(NTK_HELVETICA, N_Relief::type(RELIEF_TYPE_LABEL).size);
   for (int c = 0; c < 7; c++) {
     cell(c, X, Y, W, H);
     n_color(on ? quiet : n_inactive(quiet));
@@ -220,24 +221,23 @@ void N_Calendar::draw() {
     N_Date d = cell_day(i);
     if (!d.valid()) continue;
     cell(i, X, Y, W, H);
-    double r = (W < H ? W : H) / 2.0 - 1, cx = X + W / 2.0, cy = Y + H / 2.0;
-    bool can = on && allowed(d), picked = d == value_;
-    N_Color bg = under, fg = d.month == at_.month ? text : quiet;
-    if (picked) { bg = N_Icyus::color(ICYUS_PRIMARY); fg = N_Icyus::color(ICYUS_ON_PRIMARY); }
+    // quiet keys: the chosen day stands up in the accent colour
+    int lip = n_relief_lip(H - 2), kx = X + 1, ky = Y + 1, kw = W - 2, kh = H - 2;
+    bool can = on && allowed(d), picked = d == value_, over = hover_ == i && can;
+    N_Color fg = d.month == at_.month ? text : quiet;
+    if (d.month != at_.month) fg = N_Relief::mix(under, fg, 0.6f);
+    if (picked) fg = N_Relief::color(RELIEF_ON_ACCENT);
     if (!can) fg = n_inactive(fg);
-    else if (d.month != at_.month && !picked) fg = N_Icyus::mix(under, fg, 0.6f);
-    if (hover_ == i && can) bg = N_Icyus::mix(bg, fg, ICYUS_STATE_HOVER);
-    if (picked || (hover_ == i && can)) n_icyus_circle_fill(cx, cy, r, bg);
-    if (d == today && !picked)                   // today: "you are here", a quiet ring
-      n_icyus_rrect_line(cx - r, cy - r, 2 * r, 2 * r, r, N_Icyus::color(ICYUS_PRIMARY), 1);
+    if (picked || over) n_relief_key(kx, ky, kw, kh, -1, N_Relief::color(picked ? RELIEF_ACCENT : RELIEF_KEY), 0, on, lip, over ? 1 : 0);
+    else if (d == today) n_relief_rrect_line(kx, ky, kw, kh - lip, n_relief_key_radius(kw, kh), N_Relief::color(RELIEF_TEXT_MUTED), 1);
     char n[4];
     snprintf(n, sizeof(n), "%d", d.day);
-    n_font(picked ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
+    n_font(picked || d == today ? NTK_COURIER_BOLD : NTK_COURIER, labelsize());      // numbers are in the fixed-width font
     n_color(fg);
-    n_draw(n, X, Y, W, H, NTK_ALIGN_CENTER, 0, 0);
-    if (marked_ && marked_(d)) n_icyus_circle_fill(cx, cy + r - 5, 2, picked ? fg : N_Icyus::color(ICYUS_PRIMARY));
-    if (d == at_ && Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(cx - r - 1, cy - r - 1, 2 * r + 2, 2 * r + 2, r + 1, N_Icyus::color(ICYUS_SIGNAL), 2);
+    n_draw(n, X, ky, W, kh - lip, NTK_ALIGN_CENTER, 0, 0);
+    if (marked_ && marked_(d)) n_relief_circle_fill(X + W / 2.0, ky + kh - lip - 4, 2, picked ? fg : N_Relief::color(RELIEF_ACCENT));
+    if (d == at_ && Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+      n_relief_focus_ring(kx, ky, kw, kh - lip, n_relief_key_radius(kw, kh));
   }
 }
 
@@ -321,11 +321,11 @@ class Button : public N_Widget {
 public:
   Button(int X, int Y, int W, int H) : N_Widget(X, Y, W, H) { N_Accessible::name(this, n_tr("Open calendar")); }
   void draw() NTK_OVERRIDE {
-    N_Color c = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+    N_Color c = N_Relief::color(RELIEF_TEXT_SECONDARY);
     if (Ntk::belowmouse() == this) c = NTK_FOREGROUND_COLOR;
     if (!active_r()) c = n_inactive(c);
     int X = x() + (w() - 16) / 2, Y = y() + (h() - 16) / 2;
-    n_icyus_rrect_line(X, Y + 1, 16, 15, 3, c, 2);
+    n_relief_rrect_line(X, Y + 1, 16, 15, 3, c, 2);
     n_rectf(X + 1, Y + 5, 14, 2, c);
     n_rectf(X + 4, Y - 1, 2, 4, c);
     n_rectf(X + 10, Y - 1, 2, 4, c);
@@ -375,7 +375,7 @@ void N_Date_Input::draw() {
   // the box's borders depend on the scheme, which may have come after us
   if (inset_ != Ntk::box_dx(box()) * 100 + Ntk::box_dy(box()) || rtl_ != n_rtl) layout();
   if (damage() & ~NTK_DAMAGE_CHILD) {
-    if (n_icyus_box_is_round(box())) n_rectf(x(), y(), w(), h(), n_icyus_parent_bg(this));
+    if (n_relief_box_is_round(box())) n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
     draw_box();
     field_->color(color());
     draw_child(*field_);
@@ -414,7 +414,7 @@ void N_Date_Input::typed() {
 
 void N_Date_Input::open_calendar() {
   if (!active_r()) return;
-  const int PAD = N_Icyus::space(ICYUS_SPACE_3);
+  const int PAD = N_Relief::space(12);
   if (!pop) {
     N_Group *save = N_Group::current();
     N_Group::current(0);

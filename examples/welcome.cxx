@@ -6,7 +6,7 @@
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.
 //
-// Run it:  ./ntk run welcome
+// Run it:  build/bin/examples/welcome
 //
 
 #include <NTK/Ntk.H>

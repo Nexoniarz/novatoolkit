@@ -269,7 +269,9 @@ int N_Wayland_Screen_Driver::dnd(int use_selection) {
   } else dnd_icon = NULL;
   doing_dnd = true;
   wl_data_device_start_drag(scr_driver->seat->data_device, source,
-                            scr_driver->seat->pointer_focus, dnd_icon,
+                            Ntk::event_pointer() == NTK_POINTER_MOUSE ? scr_driver->seat->pointer_focus :
+                            Ntk::event_pointer() == NTK_POINTER_FINGER ? scr_driver->seat->touch_focus :
+                            scr_driver->seat->pen_surface, dnd_icon,
                             scr_driver->seat->serial);
   if (use_selection) {
     wl_surface_attach(dnd_icon, off->wl_buffer, 0, 0);

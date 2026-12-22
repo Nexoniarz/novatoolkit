@@ -22,11 +22,11 @@
 #include <NTK/N_Browser_.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
-#include <NTK/N_Icyus.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 
-// Icyus: how far a selected row reaches past the list's text area, each side
-static const int ICYUS_SELECT_OUT = 4;
+// ReliefUI: how far a selected row reaches past the list's text area, each side
+static const int RELIEF_SELECT_OUT = 4;
 
 
 // This is the base class for browsers.  To be useful it must be
@@ -76,7 +76,7 @@ void N_Browser_::bbox(int& X, int& Y, int& W, int& H) const {
   Y = y()+Ntk::box_dy(b);
   W = w()-Ntk::box_dw(b);
   H = h()-Ntk::box_dh(b);
-  if (N_Icyus::active() && b == NTK_DOWN_BOX && H > 40) { Y += 2; H -= 4; }  // first row clear of the rim
+  if (N_Relief::active() && b == NTK_DOWN_BOX && H > 40) { Y += 2; H -= 4; }  // first row clear of the rim
   if (scrollbar.visible()) {
     W -= scrollsize;
     if (scrollbar.align() & NTK_ALIGN_LEFT) X += scrollsize;
@@ -404,15 +404,15 @@ J1:
     int hh = item_height(l) + linespacing();
     if (hh <= 0) continue;
     if ((damage()&(NTK_DAMAGE_SCROLL|NTK_DAMAGE_ALL)) || l == redraw1 || l == redraw2) {
-      if (item_selected(l) && N_Icyus::active()) {
+      if (item_selected(l) && N_Relief::active()) {
         // the row's shape starts a little before its text
-        int sx = X - ICYUS_SELECT_OUT, sw = W + ICYUS_SELECT_OUT * (scrollbar.visible() ? 1 : 2);
+        int sx = X - RELIEF_SELECT_OUT, sw = W + RELIEF_SELECT_OUT * (scrollbar.visible() ? 1 : 2);
         n_pop_clip();
         n_push_clip(sx, Y, sw, H);
         n_push_clip(sx, yy+Y, sw, hh);
         draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());
         n_pop_clip();
-        n_icyus_rrect_fill(sx, yy + Y, sw, hh, hh < 16 ? hh / 2.0 : N_Icyus::shape(ICYUS_SHAPE_SM),
+        n_relief_rrect_fill(sx, yy + Y, sw, hh, hh < 16 ? hh / 2.0 : N_Relief::radius(RELIEF_RADIUS_KEY),
                            active_r() ? selection_color() : n_inactive(selection_color()));
         n_pop_clip();
         n_push_clip(X, Y, W, H);
@@ -420,7 +420,7 @@ J1:
         n_color(active_r() ? selection_color() : n_inactive(selection_color()));
         n_rectf(X, yy+Y, W, hh);
       } else if (!(damage()&NTK_DAMAGE_ALL)) {
-        int out = N_Icyus::active() ? ICYUS_SELECT_OUT : 0;   // all of an old selection
+        int out = N_Relief::active() ? RELIEF_SELECT_OUT : 0;   // all of an old selection
         if (out) { n_pop_clip(); n_push_clip(X-out, Y, W+2*out, H); }
         n_push_clip(X-out, yy+Y, W+(scrollbar.visible() ? out : 2*out), hh);
         draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());
@@ -439,7 +439,7 @@ J1:
   }
   // erase the area below last line:
   if (!(damage()&NTK_DAMAGE_ALL) && yy < H) {
-    int out = N_Icyus::active() ? ICYUS_SELECT_OUT : 0;
+    int out = N_Relief::active() ? RELIEF_SELECT_OUT : 0;
     if (out) { n_pop_clip(); n_push_clip(X-out, Y, W+2*out, H); }
     n_push_clip(X-out, yy+Y, W+(scrollbar.visible() ? out : 2*out), H-yy);
     draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());

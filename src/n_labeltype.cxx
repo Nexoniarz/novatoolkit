@@ -19,12 +19,12 @@
 // to avoid linking if not used.
 
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/N_Widget.H>
 #include <NTK/N_Group.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Image.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 
 // N_Language::rtl(). It lives here so that programs without translations
 // don't link the rest of N_Language.
@@ -42,10 +42,10 @@ N_Align n_rtl_align(N_Align a) {
 }
 
 // The gap between a label's image and its text: the widget's own, else
-// Icyus's (8 beside, 4 above), else none as in classic NTK.
+// ReliefUI's (8 beside, 4 above), else none as in classic NTK.
 static int gap(const N_Label *o) {
-  if (o->spacing || !o->image || !o->value || !*o->value || !N_Icyus::active()) return o->spacing;
-  return (o->align_ & NTK_ALIGN_IMAGE_NEXT_TO_TEXT) ? N_Icyus::space(ICYUS_SPACE_2) : N_Icyus::space(ICYUS_SPACE_1);
+  if (o->spacing || !o->image || !o->value || !*o->value || !N_Relief::active()) return o->spacing;
+  return (o->align_ & NTK_ALIGN_IMAGE_NEXT_TO_TEXT) ? N_Relief::space(8) : N_Relief::space(4);
 }
 
 void

@@ -24,7 +24,6 @@
   +- N_Surface_Device: any kind of surface that we can draw onto -> uses an N_Graphics_Driver
       |
       +- N_Display_Device: some kind of video device (one object per app)
-      +- N_OpenGL_Display_Device: supports adding NTK child widgets to an N_Gl_Window
       +- N_Widget_Surface: any NTK widget can be drawn to it
           |
           +- N_Copy_Surface: draw into the clipboard (in vectorial form if the platform supports it)
@@ -61,13 +60,12 @@
       +- N_Scalable_Graphics_Driver: helper class to support GUI scaling
           +- N_Xlib_Graphics_Driver: X11-specific graphics driver
           +- N_GDI_Graphics_Driver: Windows-specific graphics driver
-              +- N_GDIplus_Graphics_Driver: overrides oblique lines, arcs and circles
+              +- N_D2D_Graphics_Driver: draws shapes, images and text with Direct2D and DirectWrite
               +- N_GDI_Printer_Graphics_Driver: overrides a few member functions especially for output to printer
       +- N_Cairo_Graphics_Driver: full NTK drawing API based on Cairo and Pango
           +- N_Wayland_Graphics_Driver: Wayland-specific graphics driver
           +- N_X11_Cairo_Graphics_Driver: used by X11 leg of hybrid Wayland/X11 platform
           +- N_PostScript_Graphics_Driver: for PostScript drawing with X11+Pango platform
-      +- N_OpenGL_Graphics_Driver: draw to an N_Gl_Window
 
 */
 

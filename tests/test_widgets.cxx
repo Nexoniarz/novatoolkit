@@ -1,9 +1,9 @@
-// N_Split_View, N_Nav, N_Switch, Icyus colours
+// N_Split_View, N_Nav, N_Switch, ReliefUI colours
 #include "test.h"
 #include <NTK/N_Text_Editor.H>
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Nav.H>
 #include <NTK/N_Split_View.H>
@@ -93,6 +93,9 @@ TEST(switch_toggles) {
   CHECK_EQ(n, 2);
 }
 
+void n_relief_system_dark(int dark);                 // N_Relief.cxx
+void n_relief_system_accent(int rgb);
+
 static double luminance(unsigned rgb) {
   double l = 0;
   const double k[3] = { 0.2126, 0.7152, 0.0722 };
@@ -103,55 +106,104 @@ static double luminance(unsigned rgb) {
   return l;
 }
 
-// Text must be readable for every accent an app or desktop may choose.
-TEST(icyus_text_contrast) {
-  const Icyus_Role pairs[][2] = {
-    { ICYUS_ON_SURFACE, ICYUS_SURFACE }, { ICYUS_ON_SURFACE_VARIANT, ICYUS_SURFACE },
-    { ICYUS_ON_PRIMARY, ICYUS_PRIMARY }, { ICYUS_ON_PRIMARY_CONTAINER, ICYUS_PRIMARY_CONTAINER },
-    { ICYUS_ON_SECONDARY_CONTAINER, ICYUS_SECONDARY_CONTAINER }, { ICYUS_ON_ERROR, ICYUS_ERROR },
-    { ICYUS_INVERSE_ON_SURFACE, ICYUS_INVERSE_SURFACE },
+// Text must be readable in every theme, and on every accent an app may choose.
+TEST(relief_text_contrast) {
+  const struct { Relief_Role text, on; double least; } pairs[] = {
+    { RELIEF_TEXT, RELIEF_GROUND, 7 }, { RELIEF_TEXT, RELIEF_KEY, 7 }, { RELIEF_TEXT, RELIEF_WELL, 7 },
+    { RELIEF_TEXT, RELIEF_CHOSEN, 4.5 }, { RELIEF_TEXT_SECONDARY, RELIEF_GROUND, 4.5 }, { RELIEF_TEXT_SECONDARY, RELIEF_KEY, 4.5 },
+    { RELIEF_TEXT_MUTED, RELIEF_PLANE, 4.5 }, { RELIEF_TEXT_DANGER, RELIEF_KEY, 4.5 },
+    { RELIEF_TOOLTIP_TEXT, RELIEF_TOOLTIP, 7 }, { RELIEF_ON_SUCCESS, RELIEF_SUCCESS, 4.5 },
+    { RELIEF_ON_ACCENT, RELIEF_ACCENT, 4.5 },
   };
   const unsigned accents[] = { 0x3366ff, 0x00796b, 0xffeb3b, 0xff0000, 0x000000, 0xffffff, 0x808080, 0xe91e63 };
-  static const char *names[] = ICYUS_ROLE_NAMES;
+  static const char *names[] = RELIEF_ROLE_NAMES;
   for (unsigned a : accents)
-    for (int m = 0; m < ICYUS_MODE_COUNT; m++) {
-      unsigned c[ICYUS_ROLE_COUNT];
-      N_Icyus::roles_for(a, (Icyus_Mode)m, 165, c);
-      for (const Icyus_Role *p : pairs) {
-        double l1 = luminance(c[p[0]]), l2 = luminance(c[p[1]]);
-        double r = (fmax(l1, l2) + 0.05) / (fmin(l1, l2) + 0.05);
-        if (r < 4.5) {
-          char buf[200];
-          snprintf(buf, sizeof(buf), "accent %06x mode %d: %s has contrast %.2f", a, m, names[p[0]], r);
-          check_failed(__FILE__, __LINE__, buf);
+    for (int t = 0; t < RELIEF_THEME_COUNT; t++)
+      for (int strong = 0; strong < 2; strong++) {
+        unsigned c[RELIEF_ROLE_COUNT];
+        N_Relief::roles_for((Relief_Theme)t, a, strong != 0, c);
+        for (auto &p : pairs) {
+          double l1 = luminance(c[p.text]), l2 = luminance(c[p.on]);
+          double r = (fmax(l1, l2) + 0.05) / (fmin(l1, l2) + 0.05);
+          if (r < p.least) {
+            char buf[200];
+            snprintf(buf, sizeof(buf), "accent %06x theme %d: %s has contrast %.2f", a, t, names[p.text], r);
+            check_failed(__FILE__, __LINE__, buf);
+          }
         }
       }
-    }
 }
 
-// N_Icyus::color() promises these follow mode changes by themselves.
-TEST(icyus_live_roles_follow_the_mode) {
-  const Icyus_Role roles[] = {
-    ICYUS_SURFACE, ICYUS_SURFACE_CONTAINER, ICYUS_SURFACE_CONTAINER_LOW, ICYUS_SURFACE_CONTAINER_HIGH,
-    ICYUS_SURFACE_CONTAINER_HIGHEST, ICYUS_ON_SURFACE, ICYUS_ON_SURFACE_VARIANT, ICYUS_OUTLINE,
-    ICYUS_OUTLINE_VARIANT, ICYUS_PRIMARY, ICYUS_ON_PRIMARY, ICYUS_PRIMARY_CONTAINER, ICYUS_ON_PRIMARY_CONTAINER,
-    ICYUS_SECONDARY_CONTAINER, ICYUS_ON_SECONDARY_CONTAINER, ICYUS_SIGNAL, ICYUS_ERROR, ICYUS_ON_ERROR,
-    ICYUS_SUCCESS, ICYUS_ON_SUCCESS,
+// The desktop decides about light and dark until the app does; its accent only counts when asked for.
+TEST(relief_follows_the_desktop) {
+  bool follow = N_Relief::follow_system();
+  Relief_Theme theme = N_Relief::theme();
+  N_Relief::follow_system(true);
+  n_relief_system_dark(0);
+  CHECK_EQ((int)N_Relief::theme(), (int)RELIEF_LIGHT);
+  n_relief_system_dark(-1);                        // no opinion
+  CHECK_EQ((int)N_Relief::theme(), (int)RELIEF_OLED);
+  unsigned mono = N_Relief::accent();
+  n_relief_system_accent(0x3584e4);
+  CHECK_EQ(N_Relief::accent(), mono);
+  N_Relief::system_accent(true);
+  CHECK_EQ(N_Relief::accent(), 0x3584e4u);
+  N_Relief::system_accent(false);
+  n_relief_system_accent(-1);
+  N_Relief::theme(RELIEF_DARK);
+  n_relief_system_dark(0);
+  CHECK_EQ((int)N_Relief::theme(), (int)RELIEF_DARK);
+  n_relief_system_dark(-1);
+  N_Relief::follow_system(follow);
+  N_Relief::theme(theme);
+}
+
+// A key sinks into its lip; the widget around it stays where it is.
+TEST(relief_key_sinks) {
+  auto face_top = [](bool down) {
+    N_Image_Surface s(80, 60);
+    N_Surface_Device::push_current(&s);
+    n_rectf(0, 0, 80, 60, N_Relief::rgb(RELIEF_ACCENT));
+    N_Group::current(0);
+    N_Button b(10, 10, 60, 40);
+    b.type(NTK_TOGGLE_BUTTON);
+    b.value(down);
+    s.draw(&b, 10, 10);
+    N_RGB_Image *im = s.image();
+    N_Surface_Device::pop_current();
+    const uchar *p = (const uchar *)im->data()[0];
+    int line = im->ld() ? im->ld() : im->data_w() * im->d(), y = 0;
+    uchar r, g, a;
+    Ntk::get_color(N_Relief::rgb(RELIEF_ACCENT), r, g, a);
+    while (y < 60 && abs(p[y * line + 40 * im->d()] - r) < 40) y++;
+    delete im;
+    return y;
   };
-  static const char *names[] = ICYUS_ROLE_NAMES;
-  Icyus_Mode before = N_Icyus::mode();
-  N_Icyus::mode(ICYUS_LIGHT);
+  CHECK_EQ(face_top(false), 10);
+  CHECK_EQ(face_top(true), 10 + N_Relief::size(RELIEF_LIP));
+}
+
+// N_Relief::color() promises these follow theme changes by themselves.
+TEST(relief_live_roles_follow_the_theme) {
+  const Relief_Role roles[] = {
+    RELIEF_GROUND, RELIEF_WELL, RELIEF_TEXT, RELIEF_CHOSEN, RELIEF_ACCENT, RELIEF_ON_ACCENT, RELIEF_PLANE, RELIEF_LINE,
+    RELIEF_KEY, RELIEF_KEY_HOVER, RELIEF_HOVER, RELIEF_KEY_EDGE, RELIEF_TEXT_SECONDARY, RELIEF_TEXT_MUTED, RELIEF_TEXT_DANGER,
+    RELIEF_DANGER, RELIEF_ON_DANGER, RELIEF_SUCCESS, RELIEF_ON_SUCCESS, RELIEF_WARNING, RELIEF_LED_OFF,
+  };
+  static const char *names[] = RELIEF_ROLE_NAMES;
+  Relief_Theme before = N_Relief::theme();
+  N_Relief::theme(RELIEF_LIGHT);
   std::vector<N_Color> c;
-  for (Icyus_Role r : roles) c.push_back(N_Icyus::color(r));
-  N_Icyus::mode(ICYUS_DARK);
+  for (Relief_Role r : roles) c.push_back(N_Relief::color(r));
+  N_Relief::theme(RELIEF_DARK);
   for (size_t i = 0; i < c.size(); i++)
-    if ((Ntk::get_color(c[i]) & ~0xffu) != (N_Icyus::rgb(roles[i]) & ~0xffu))
+    if ((Ntk::get_color(c[i]) & ~0xffu) != (N_Relief::rgb(roles[i]) & ~0xffu))
       check_failed(__FILE__, __LINE__, std::string(names[roles[i]]) + " kept its light colour");
-  N_Icyus::mode(before);
+  N_Relief::theme(before);
 }
 
 // Edges lie on pixels: nothing outside the widget, full colour just inside.
-TEST(icyus_edges_are_sharp) {
+TEST(relief_edges_are_sharp) {
   N_Image_Surface s(120, 60);
   N_Surface_Device::push_current(&s);
   n_rectf(0, 0, 120, 60, NTK_WHITE);
@@ -192,7 +244,7 @@ TEST(toast_stays_in_place_when_the_window_resizes) {
   N_Toast::dismiss();
 }
 
-void n_icyus_env_reduced_motion(bool on);          // N_Icyus.cxx
+void n_relief_env_reduced_motion(bool on);          // N_Relief.cxx
 
 struct Counting_Switch : N_Switch {
   int drawn;
@@ -201,23 +253,23 @@ struct Counting_Switch : N_Switch {
 };
 
 TEST(letters_stay_thin_while_a_switch_moves) {      // they were drawn over themselves
-  bool follow = N_Icyus::follow_system();
-  N_Icyus::follow_system(false);                  // GitHub's Macs ask for less motion
+  bool follow = N_Relief::follow_system();
+  N_Relief::follow_system(false);                  // GitHub's Macs ask for less motion
   N_Double_Window win(200, 60);
   Counting_Switch s(10, 10, 160, 32, "Sound");
   win.end();
   show(&win);
   wait_until([&] { return !win.damage(); });
-  auto letters = [&] { win.make_current(); return n_capture_window(&win, 60, 10, 110, 32); };
+  auto letters = [&] { win.make_current(); return n_capture_window(&win, 72, 10, 98, 32); };
   N_RGB_Image *before = letters();
-  n_icyus_env_reduced_motion(false);
+  n_relief_env_reduced_motion(false);
   s.drawn = 0;
   s.value(1);
   CHECK(wait_until([&] { return s.drawn > 3; }));   // it does move
   wait_until([&] { return !N_Motion::busy() && !win.damage() && !s.damage(); });
-  n_icyus_env_reduced_motion(true);
+  n_relief_env_reduced_motion(true);
   N_RGB_Image *after = letters();
-  N_Icyus::follow_system(follow);
+  N_Relief::follow_system(follow);
   CHECK_EQ(memcmp(before->array, after->array, (size_t)before->data_w() * before->data_h() * 3), 0);
   delete before;
   delete after;

@@ -73,6 +73,7 @@ public:
   void disable_im() NTK_OVERRIDE;
   void open_display_platform() NTK_OVERRIDE;
   void offscreen_size(N_Offscreen off, int &width, int &height) NTK_OVERRIDE;
+  bool shell_windows() NTK_OVERRIDE { return true; }
   APP_SCALING_CAPABILITY rescalable() NTK_OVERRIDE {
     return scaling_capability;
   }

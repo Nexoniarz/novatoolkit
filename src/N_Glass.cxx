@@ -8,12 +8,12 @@
 //
 
 #include <NTK/N_Glass.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_RGB_Image.H>
 #include <NTK/N_Window.H>
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <math.h>
 #include <string.h>
 #include <vector>
@@ -23,11 +23,11 @@ extern void (*n_glass_prepare)(N_Window *);      // in Ntk.cxx, called before a 
 N_Glass *N_Glass::first_ = 0;
 
 N_Glass::N_Glass(int X, int Y, int W, int H, const char *L)
-: N_Group(X, Y, W, H, L), blur_(16), radius_(N_Icyus::shape(ICYUS_SHAPE_LG)), tint_(0.6), next_(first_) {
+: N_Group(X, Y, W, H, L), blur_(16), radius_(N_Relief::radius(RELIEF_RADIUS_PLANE)), tint_(0.6), next_(first_) {
   first_ = this;
   n_glass_prepare = prepare;
   box(NTK_NO_BOX);
-  color(N_Icyus::color(ICYUS_SURFACE_CONTAINER));
+  color(N_Relief::color(RELIEF_KEY));
 }
 
 N_Glass::~N_Glass() {
@@ -137,8 +137,8 @@ void N_Glass::draw() {
       N_RGB_Image image(out, W, H, 4);
       image.alloc_array = 1;
       image.draw(X, Y);
-    } else n_icyus_rrect_fill(x(), y(), w(), h(), r, color());
-    n_icyus_rrect_line(x(), y(), w(), h(), r, N_Icyus::color(ICYUS_OUTLINE_VARIANT), 1);
+    } else n_relief_rrect_fill(x(), y(), w(), h(), r, color());
+    n_relief_rrect_line(x(), y(), w(), h(), r, N_Relief::color(RELIEF_LINE), 1);
     draw_label();
   }
   draw_children();

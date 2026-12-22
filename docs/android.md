@@ -15,9 +15,11 @@ Switch on *USB debugging* on the phone (Settings > Developer options), plug it
 in, and:
 
 ```sh
-./ntk android app-notes --run      # build, install, start
-./ntk android app-notes            # only build: build/android/app-notes.apk
-./ntk android --test               # NTK's tests, there or in an emulator
+cmake --workflow --preset default                             # once: tools for this computer
+cmake --preset android
+cmake --build --preset android --target app-notes-run        # build, install, start
+cmake --build --preset android --target app-notes-apk        # only build/android/arm64-v8a/app-notes.apk
+cmake --workflow --preset android-emulator                    # NTK's tests, in an emulator
 ```
 
 What the program prints is in `adb logcat -s ntk`.
@@ -27,26 +29,25 @@ What the program prints is in `adb logcat -s ntk`.
 On Android a program is a shared library that Java loads:
 
 ```cmake
+find_package(NTK REQUIRED CONFIG)
 if(ANDROID)
   add_library(myapp SHARED main.cxx)
+  ntk_android_app(myapp NAME "My App" ID org.example.myapp ICON icon.png VERSION 1.0)
 else()
   add_executable(myapp main.cxx)
 endif()
 target_link_libraries(myapp PRIVATE ntk::ntk)
 ```
 
-Build it with the NDK's CMake toolchain file once per processor, then make the
-app:
+Configure it with the NDK's toolchain file and an NTK that was built for Android
+and installed. Then there are three more targets: `myapp-apk` makes `myapp.apk`,
+`myapp-install` puts it on the phone, `myapp-run` starts it, too.
 
-```sh
-scripts/ntk-android.py --id org.example.myapp --name "My App" --icon icon.png \
-    --lib arm64-v8a=build-arm64/libmyapp.so --lib x86_64=build-x86_64/libmyapp.so \
-    -o myapp.apk
-```
-
-`--help` lists the rest: version, permissions, files to bring along, and
-`--release --keystore` for a store. Without a key the app is signed with the
-debug key, which is fine for your own phone only.
+`ntk_android_app()` takes more: `PERMISSIONS`, `ASSETS` (files to bring along),
+`LIBS` (the same program for other processors, to go into one app), and `RELEASE`
+with `KEYSTORE` for a store. All of it is explained in `cmake/ntk-android.cmake`.
+Without a key the app is signed with the debug key, which is fine for your own
+phone only.
 
 ## What is different
 
@@ -56,7 +57,8 @@ debug key, which is fine for your own phone only.
 - **An app that is too wide** for the phone is drawn smaller until it fits. It
   is better to let it get narrow: `N_Split_View`, `N_Flex`, `size_range()`.
 - **Touch:** a finger scrolls what can scroll; a long press opens the context
-  menu. A mouse and a keyboard work as on the desktop.
+  menu; two fingers zoom. A stylus tells how hard it presses and how it leans. A
+  mouse and a keyboard work as on the desktop.
 - **Back** closes the open menu, then the window (`NTK_CLOSE`, the window's
   callback).
 - **The keyboard** appears when a text field gets the focus, with digits only
@@ -68,8 +70,10 @@ debug key, which is fine for your own phone only.
 - **Pictures on the clipboard** stay within the app.
 - **Tried on** Android 16, on a phone and in the emulator, not yet on older versions.
 - **OpenGL** is OpenGL ES 3: `N_Gl_Window` works with shaders, and NTK widgets can
-  be on top of it (example: `./ntk android gl-cube --run`). The old functions such
+  be on top of it (example: `gl-cube`). The old functions such
   as `glBegin()` don't exist there, nor do `gl_draw()` and GLUT. Link `ntk::gl`.
+- **Vulkan:** `N_Vulkan_Window`, the same code as on the desktop. It is built for
+  Android, but not tried on a phone yet.
 - **No PDF or printing** yet.
 
 ## How it works

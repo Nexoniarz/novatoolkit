@@ -26,7 +26,7 @@ struct N_Menu_Item;
   with a label but some special cases, notably the non-widget N_Menu_Item objects, do not.
   N_Multi_Label may be used to create menu items that have an icon and text, which would
   not normally be possible for an N_Menu_Item.
-  For example, N_Multi_Label is used in the New->Code submenu in fluid, and others.
+  For example, N_Multi_Label is used in the New->Code submenu in nuid, and others.
 
   \image html N_Multi_Label-menu-item.png "Menu items with icons using N_Multi_Label"
   \image latex N_Multi_Label-menu-item.png "Menu items with icons using N_Multi_Label" width=4cm

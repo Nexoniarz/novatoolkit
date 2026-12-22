@@ -980,9 +980,9 @@ When using UNIX commands to copy or move executables, OS X
 will NOT copy any resource forks! For copying and moving use
 CpMac and MvMac respectively. For creating a tar archive, all
 executables need to be stripped from their Resource Fork before
-packing, e.g. "DeRez fluid > fluid.r". After unpacking the
-Resource Fork needs to be reattached, e.g. "Rez fluid.r -o
-fluid".
+packing, e.g. "DeRez nuid > nuid.r". After unpacking the
+Resource Fork needs to be reattached, e.g. "Rez nuid.r -o
+nuid".
 </TD></TR></TABLE>
 </CENTER>
 

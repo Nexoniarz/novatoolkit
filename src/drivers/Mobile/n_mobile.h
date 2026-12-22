@@ -44,6 +44,10 @@ struct N_Mobile_Look { bool dark, contrast, still; float text; int accent; };   
 void n_mobile_look(const N_Mobile_Look &l);       // the system's settings, from any thread
 
 void n_mobile_touch(int action, float x, float y, double seconds);       // 0 down, 1 move, 2 up, 3 cancel
+void n_mobile_finger(long id, int action, float x, float y, double seconds);        // the same, one of several
+// 0 move, 1 push, 2 release, 3 out of reach. The tilt is in degrees.
+struct N_Mobile_Pen { int button; bool eraser; float pressure, tilt_x, tilt_y; };
+void n_mobile_pen(int action, float x, float y, const N_Mobile_Pen &pen, int state, double seconds);
 void n_mobile_mouse(int action, float x, float y, int button, int state, double seconds);     // 0 move, 1 push, 2 release
 
 void n_mobile_picked(const std::vector<std::string> &files);      // the file picker is done; in NTK's thread

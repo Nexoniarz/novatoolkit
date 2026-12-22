@@ -27,20 +27,22 @@
 #include "ext-background-effect-client-protocol.h"
 #endif
 #include "ntk-kde-blur-client-protocol.h"
+#include "wlr-layer-shell-client-protocol.h"
 #if HAVE_FRACTIONAL_SCALE
 #  include "fractional-scale-v1-client-protocol.h"
 #  include "viewporter-client-protocol.h"
 #endif
 #include <pango/pangocairo.h>
 #include <NTK/N_Overlay_Window.H>
+#include <NTK/N_Shell_Window.H>
 #include <NTK/N_Tooltip.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_ask.H>
 #include <NTK/Ntk.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Menu_Button.H>
-#include "../../n_icyus.h"
-#include <NTK/N_Icyus.H>
+#include "../../n_relief.h"
+#include <NTK/N_Relief.H>
 #include <sys/mman.h>
 #include <string.h>
 #include <math.h> // for ceil()
@@ -412,13 +414,20 @@ void N_Wayland_Window_Driver::make_current() {
 
 void N_Wayland_Window_Driver::flush() {
   if (!pWindow->damage()) return;
-  if (pWindow->as_gl_window()) {
+  if (pWindow->has_own_surface()) {
     int W = pWindow->w();
     int H = pWindow->h();
     float scale = n_graphics_driver->scale();
+    struct wld_window *xid = n_wl_xid(pWindow);
+    if (wait_for_expose_value && xid && xid->configured_width && !xid->frame_cb && !pWindow->parent()) {
+      // with what is drawn now: its first frame says that the window is there (see surface_frame_done())
+      xid->frame_cb = wl_surface_frame(xid->wl_surface);
+      wl_callback_add_listener(xid->frame_cb, N_Wayland_Graphics_Driver::p_surface_frame_listener, xid);
+    }
     N_Wayland_Window_Driver::in_flush_ = true;
     N_Window_Driver::flush();
     N_Wayland_Window_Driver::in_flush_ = false;
+    if (!pWindow->as_gl_window()) return;
     gl_plugin()->do_swap(pWindow); // useful only for GL win with overlay
     if (scale != n_graphics_driver->scale() || W != pWindow->w() || H != pWindow->h()) {
       gl_plugin()->invalidate(pWindow);
@@ -456,6 +465,8 @@ static void popup_done(void *data, struct xdg_popup *xdg_popup);
 static void destroy_surface_caution_pointer_focus(struct wl_surface *surface,
                                       struct N_Wayland_Screen_Driver::seat *seat) {
   if (seat->pointer_focus == surface) seat->pointer_focus = NULL;
+  if (seat->touch_focus == surface) seat->touch_focus = NULL;
+  if (seat->pen_surface == surface) seat->pen_surface = NULL;
   if (seat->keyboard_surface == surface) seat->keyboard_surface = NULL;
   N_Wayland_Screen_Driver::forget_im_surface(seat, surface);
   wl_surface_destroy(surface);
@@ -500,6 +511,10 @@ void N_Wayland_Window_Driver::hide() {
       if (wld_win->kind == UNFRAMED && wld_win->xdg_toplevel) {
         xdg_toplevel_destroy(wld_win->xdg_toplevel);
         wld_win->xdg_toplevel = NULL;
+      }
+      if (wld_win->kind == LAYER && wld_win->layer_surface) {
+        zwlr_layer_surface_v1_destroy(wld_win->layer_surface);
+        wld_win->layer_surface = NULL;
       }
       if (wld_win->xdg_surface) {
         xdg_surface_destroy(wld_win->xdg_surface);
@@ -691,7 +706,7 @@ static void scale_changed(struct wld_window *window, float pre_scale) {
       win_driver->is_a_rescale(false);
     }
   }
-  if (window->n_win->as_gl_window()) win_driver->set_surface_scale();
+  if (window->n_win->has_own_surface()) win_driver->set_surface_scale();
 }
 
 
@@ -703,7 +718,7 @@ static void preferred_scale(void *data, struct wp_fractional_scale_v1 *, uint32_
   float pre_scale = Ntk::screen_scale(d->screen_num()) * d->wld_scale();
   window->scale120 = scale120;
   // before anything is drawn there is nothing to draw again
-  if (window->buffer || (window->n_win->as_gl_window() && window->configured_width > 0))
+  if (window->buffer || (window->n_win->has_own_surface() && window->configured_width > 0))
     scale_changed(window, pre_scale);
 }
 
@@ -1182,6 +1197,73 @@ static const struct xdg_surface_listener xdg_surface_listener = {
 };
 
 
+// ---- N_Shell_Window
+
+static void describe_layer(struct wld_window *window, N_Shell_Window *shell) {
+  struct zwlr_layer_surface_v1 *s = window->layer_surface;
+  float f = Ntk::screen_scale(window->n_win->screen_num());
+  int e = shell->edges();
+  // 0: as wide or high as there is place between the two edges
+  bool wide = (e & 12) == 12, high = (e & 3) == 3;
+  zwlr_layer_surface_v1_set_size(s, wide ? 0 : int(window->n_win->w() * f), high ? 0 : int(window->n_win->h() * f));
+  zwlr_layer_surface_v1_set_anchor(s, e);
+  zwlr_layer_surface_v1_set_margin(s, int(shell->gap_top() * f), int(shell->gap_right() * f),
+                                   int(shell->gap_bottom() * f), int(shell->gap_left() * f));
+  zwlr_layer_surface_v1_set_exclusive_zone(s, shell->reserve() < 0 ? -1 : int(shell->reserve() * f));
+  uint32_t version = zwlr_layer_surface_v1_get_version(s);
+  uint32_t keyboard = shell->keyboard();
+  if (keyboard == 2 && version < 4) keyboard = 1;
+  zwlr_layer_surface_v1_set_keyboard_interactivity(s, keyboard);
+  if (version >= 2) zwlr_layer_surface_v1_set_layer(s, shell->layer());
+}
+
+static bool in_layer_configure = false;
+
+static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *surface, uint32_t serial,
+                                    uint32_t width, uint32_t height) {
+  struct wld_window *window = (struct wld_window *)data;
+  N_Window *win = window->n_win;
+  zwlr_layer_surface_v1_ack_configure(surface, serial);
+  float f = Ntk::screen_scale(win->screen_num());
+  int W = width ? int(ceil(width / f)) : win->w(), H = height ? int(ceil(height / f)) : win->h();
+  if (W != win->w() || H != win->h()) {
+    in_layer_configure = true;
+    win->resize(0, 0, W, H);
+    in_layer_configure = false;
+  }
+  if (win->w() != window->configured_width || win->h() != window->configured_height) {
+    if (window->buffer) N_Wayland_Graphics_Driver::buffer_release(window);
+  }
+  window->configured_width = win->w();
+  window->configured_height = win->h();
+  N_Window_Driver::driver(win)->prepare_flush();
+  N_Window_Driver::driver(win)->flush();
+  win->clear_damage();
+}
+
+static void layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *) {
+  // its screen is gone, or the desktop ends
+  Ntk::handle(NTK_CLOSE, ((struct wld_window *)data)->n_win);
+}
+
+static const struct zwlr_layer_surface_v1_listener layer_surface_listener = {
+  layer_surface_configure, layer_surface_closed
+};
+
+bool N_Wayland_Window_Driver::shell_window_places() {
+  return ((N_Wayland_Screen_Driver *)Ntk::screen_driver())->layer_shell &&
+         !pWindow->parent() && dynamic_cast<N_Shell_Window *>(pWindow);
+}
+
+bool N_Wayland_Window_Driver::shell_window() {
+  struct wld_window *window = n_wl_xid(pWindow);
+  N_Shell_Window *shell = dynamic_cast<N_Shell_Window *>(pWindow);
+  if (!window || !shell || window->kind != LAYER) return false;
+  describe_layer(window, shell);
+  wl_surface_commit(window->wl_surface);
+  return true;
+}
+
 static bool has_state(struct wl_array *states, uint32_t which)
 {
   uint32_t *p;
@@ -1506,6 +1588,8 @@ bool N_Wayland_Window_Driver::process_menu_or_tooltip(struct wld_window *new_win
   }
   new_window->xdg_popup = xdg_surface_get_popup(new_window->xdg_surface,
                                                 parent_xdg, positioner);
+  if (parent_xid->kind == N_Wayland_Window_Driver::LAYER)
+    zwlr_layer_surface_v1_get_popup(parent_xid->layer_surface, new_window->xdg_popup);
   struct win_positioner *win_pos = new struct win_positioner;
   win_pos->window = new_window;
   win_pos->x = popup_x;
@@ -1584,12 +1668,12 @@ void N_Wayland_Window_Driver::popup_shadow(double radius, int level) {
   N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
   float f = Ntk::screen_scale(pWindow->screen_num());
   int W = int(pWindow->w() * f), H = int(pWindow->h() * f);
-  bool dark = N_Icyus::is_dark();
-  if (W < 1 || H < 1 || (shadow_ && W == shadow_w_ && H == shadow_h_ && dark == shadow_dark_)) return;
+  int theme = N_Relief::theme();
+  if (W < 1 || H < 1 || (shadow_ && W == shadow_w_ && H == shadow_h_ && theme == shadow_theme_)) return;
   drop_shadow();
   std::vector<unsigned> px;
   int pad;
-  n_icyus_shadow_pixels(W, H, level, radius, f, pad, px);
+  n_relief_shadow_pixels(W, H, level, radius, f, pad, px);
   int w = W + 2 * pad, h = H + 2 * pad;
   size_t size = px.size() * 4;
   int fd = libdecor_os_create_anonymous_file(size);
@@ -1613,7 +1697,7 @@ void N_Wayland_Window_Driver::popup_shadow(double radius, int level) {
   wl_surface_damage(shadow_, 0, 0, w, h);
   wl_surface_commit(shadow_);                    // shows with the popup's next commit
   xdg_surface_set_window_geometry(win->xdg_surface, 0, 0, W, H);
-  shadow_w_ = W; shadow_h_ = H; shadow_dark_ = dark;
+  shadow_w_ = W; shadow_h_ = H; shadow_theme_ = theme;
 }
 
 void N_Wayland_Window_Driver::drop_shadow() {
@@ -1705,13 +1789,26 @@ void N_Wayland_Window_Driver::makeWindow()
     // the state of the parent surface is applied."
     new_window->configured_width = pWindow->w();
     new_window->configured_height = pWindow->h();
-    if (!pWindow->as_gl_window())  {
+    if (!pWindow->has_own_surface())  {
       parent->n_win->wait_for_expose();
       wl_surface_commit(parent->wl_surface);
     }
     wait_for_expose_value = 0;
     pWindow->border(0);
     checkSubwindowFrame(); // make sure subwindow doesn't leak outside parent
+
+  } else if (shell_window_places()) { // a panel, dock, launcher...
+    N_Shell_Window *shell = dynamic_cast<N_Shell_Window *>(pWindow);
+    new_window->kind = LAYER;
+    struct N_Wayland_Screen_Driver::output *output =
+      shell->screen() >= 0 && shell->screen() < Ntk::screen_count() ? screen_num_to_output(shell->screen()) : NULL;
+    new_window->layer_surface = zwlr_layer_shell_v1_get_layer_surface(scr_driver->layer_shell,
+      new_window->wl_surface, output ? output->wl_output : NULL,
+      (uint32_t)shell->layer(), pWindow->xclass() ? pWindow->xclass() : get_prog_name());
+    zwlr_layer_surface_v1_add_listener(new_window->layer_surface, &layer_surface_listener, new_window);
+    describe_layer(new_window, shell);
+    wl_surface_commit(new_window->wl_surface);
+    pWindow->border(0);
 
   } else { // a window without decoration
     new_window->kind = UNFRAMED;
@@ -2099,11 +2196,19 @@ void N_Wayland_Window_Driver::resize(int X, int Y, int W, int H) {
       }
     } else if (n_win->kind == SUBWINDOW && n_win->subsurface) { // a subwindow
       wl_subsurface_set_position(n_win->subsurface, X * f, Y * f);
-      if (!pWindow->as_gl_window()) N_Wayland_Graphics_Driver::buffer_release(n_win);
+      if (!pWindow->has_own_surface()) N_Wayland_Graphics_Driver::buffer_release(n_win);
       n_win->configured_width = W;
       n_win->configured_height = H;
+    } else if (n_win->kind == LAYER) {
+      if (!pWindow->has_own_surface()) N_Wayland_Graphics_Driver::buffer_release(n_win);
+      n_win->configured_width = W;
+      n_win->configured_height = H;
+      if (!in_layer_configure && n_win->layer_surface) {
+        N_Shell_Window *shell = dynamic_cast<N_Shell_Window *>(pWindow);
+        if (shell) describe_layer(n_win, shell);
+      }
     } else if (n_win->xdg_surface) { // a window without border
-      if (!pWindow->as_gl_window()) N_Wayland_Graphics_Driver::buffer_release(n_win);
+      if (!pWindow->has_own_surface()) N_Wayland_Graphics_Driver::buffer_release(n_win);
       n_win->configured_width = W;
       n_win->configured_height = H;
       W *= f; H *= f;
@@ -2273,6 +2378,8 @@ void N_Wayland_Window_Driver::reposition_menu_window(int x, int y) {
   xdg_positioner_set_offset(positioner, 0, popup_y);
   xid_menu->xdg_popup = xdg_surface_get_popup(xid_menu->xdg_surface, parent_xid->xdg_surface,
                                               positioner);
+  if (parent_xid->kind == N_Wayland_Window_Driver::LAYER)
+    zwlr_layer_surface_v1_get_popup(parent_xid->layer_surface, xid_menu->xdg_popup);
   xdg_positioner_destroy(positioner);
   struct win_positioner *win_pos = new struct win_positioner;
   win_pos->window = xid_menu;

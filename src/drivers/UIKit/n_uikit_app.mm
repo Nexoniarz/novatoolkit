@@ -312,14 +312,13 @@ static bool for_ntk(UIKey *key) {                 // the others are text
 
 @implementation NtkView {
   NSMutableArray<CALayer *> *layers;              // for each window two: what darkens what is below, and its picture
-  UITouch *finger;
   int button;                                     // of a mouse; 0: none
 }
 
 - (instancetype)initWithFrame:(CGRect)f {
   self = [super initWithFrame:f];
   layers = [NSMutableArray array];
-  self.multipleTouchEnabled = NO;
+  self.multipleTouchEnabled = YES;
   self.opaque = YES;
   self.clipsToBounds = YES;
   UIHoverGestureRecognizer *h = [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(hover:)];
@@ -411,7 +410,7 @@ static bool for_ntk(UIKey *key) {                 // the others are text
 - (void)finger:(UITouch *)t action:(int)a {
   CGPoint p = [t locationInView:self];
   CGFloat s = n_uikit_scale();
-  n_mobile_touch(a, (float)(p.x * s), (float)(p.y * s), t.timestamp);
+  n_mobile_finger((long)(intptr_t)(__bridge void *)t, a, (float)(p.x * s), (float)(p.y * s), t.timestamp);
 }
 - (void)mouse:(CGPoint)p action:(int)a button:(int)b event:(UIEvent *)e {
   CGFloat s = n_uikit_scale();
@@ -420,27 +419,38 @@ static bool for_ntk(UIKey *key) {                 // the others are text
   n_mobile_mouse(a, (float)(p.x * s), (float)(p.y * s), b, state, CACurrentMediaTime());
 }
 
-- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e {
-  UITouch *t = [touches anyObject];
-  if (finger || !t) return;
-  finger = t;
-  if (t.type == UITouchTypeIndirectPointer) {
-    button = e.buttonMask & UIEventButtonMaskSecondary ? 3 : 1;
-    [self mouse:[t locationInView:self] action:1 button:button event:e];
-  } else [self finger:t action:0];
+- (void)pen:(UITouch *)t action:(int)a event:(UIEvent *)e {
+  CGPoint p = [t preciseLocationInView:self];
+  CGFloat s = n_uikit_scale(), lean = M_PI_2 - t.altitudeAngle, to = [t azimuthAngleInView:self];
+  N_Mobile_Pen pen;
+  pen.button = 1;
+  pen.eraser = false;                             // it has no other end
+  pen.pressure = (float)(t.maximumPossibleForce > 0 ? t.force / t.maximumPossibleForce : 1);
+  pen.tilt_x = (float)(atan2(cos(to) * sin(lean), cos(lean)) * 180 / M_PI);
+  pen.tilt_y = (float)(atan2(sin(to) * sin(lean), cos(lean)) * 180 / M_PI);
+  n_mobile_pen(a, (float)(p.x * s), (float)(p.y * s), pen, state_of(e.modifierFlags), t.timestamp);
 }
-- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e {
-  if (!finger || ![touches containsObject:finger]) return;
-  if (button) [self mouse:[finger locationInView:self] action:0 button:button event:e]; else [self finger:finger action:1];
+// All touches of an event: the mouse is one of them, a pencil too, the rest are fingers
+- (void)touches:(NSSet<UITouch *> *)touches event:(UIEvent *)e action:(int)a {
+  for (UITouch *t in touches) {
+    if (t.type == UITouchTypeIndirectPointer) {
+      if (a == 0) button = e.buttonMask & UIEventButtonMaskSecondary ? 3 : 1;
+      if (button) [self mouse:[t locationInView:self] action:a == 0 ? 1 : a == 1 ? 0 : 2 button:button event:e];
+      if (a >= 2) button = 0;
+    } else if (t.type == UITouchTypePencil) {
+      if (a == 1) for (UITouch *c in [e coalescedTouchesForTouch:t]) [self pen:c action:0 event:e];
+      else {
+        if (a == 0) [self pen:t action:0 event:e];
+        [self pen:t action:a == 0 ? 1 : 2 event:e];
+        if (a >= 2) [self pen:t action:3 event:e];
+      }
+    } else [self finger:t action:a];
+  }
 }
-- (void)up:(NSSet<UITouch *> *)touches event:(UIEvent *)e cancelled:(BOOL)cancelled {
-  if (!finger || ![touches containsObject:finger]) return;
-  if (button) [self mouse:[finger locationInView:self] action:2 button:button event:e]; else [self finger:finger action:cancelled ? 3 : 2];
-  finger = nil;
-  button = 0;
-}
-- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e { [self up:touches event:e cancelled:NO]; }
-- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e { [self up:touches event:e cancelled:YES]; }
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e { [self touches:touches event:e action:0]; }
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e { [self touches:touches event:e action:1]; }
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e { [self touches:touches event:e action:2]; }
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)e { [self touches:touches event:e action:3]; }
 
 - (void)hover:(UIHoverGestureRecognizer *)h {
   if (!button && (h.state == UIGestureRecognizerStateBegan || h.state == UIGestureRecognizerStateChanged))

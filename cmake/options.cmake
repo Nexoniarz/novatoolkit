@@ -370,15 +370,9 @@ if(UNIX)
   endif(NTK_BACKEND_WAYLAND)
 endif(UNIX)
 
-if(WIN32)
-  option(NTK_GRAPHICS_GDIPLUS "use GDI+ when possible for antialiased graphics" ON)
-  if(NTK_GRAPHICS_GDIPLUS)
-    set(USE_GDIPLUS TRUE)
-    if(NOT MSVC)
-      list(APPEND NTK_LDLIBS "-lgdiplus")
-    endif(NOT MSVC)
-  endif(NTK_GRAPHICS_GDIPLUS)
-endif(WIN32)
+if(WIN32 AND NOT MSVC)
+  list(APPEND NTK_LDLIBS "-ld2d1 -ldwrite -ld3d11 -ldxguid -lmsimg32")   # for ntk-config
+endif()
 
 #######################################################################
 option(NTK_OPTION_STD "allow NTK to use some std:: features" OFF)
@@ -443,11 +437,11 @@ option(NTK_OPTION_FILESYSTEM_SUPPORT "allow file system support"  ON)
 
 option(NTK_BUILD_FORMS        "Build forms compatibility library" ON)
 if(ANDROID OR IOS)                # the tools are for the desktop
-  set(NTK_BUILD_FLUID OFF CACHE BOOL "" FORCE)
+  set(NTK_BUILD_NUID OFF CACHE BOOL "" FORCE)
   set(NTK_BUILD_NTK_OPTIONS OFF CACHE BOOL "" FORCE)
 endif()
 
-option(NTK_BUILD_FLUID        "Build FLUID"                       ON)
+option(NTK_BUILD_NUID        "Build NUID"                       ON)
 option(NTK_BUILD_NTK_OPTIONS "Build ntk-options"                ON)
 option(NTK_BUILD_EXAMPLES     "Build example programs"            OFF)
 
@@ -470,8 +464,8 @@ endif()
 if(DOXYGEN_FOUND)
   option(NTK_BUILD_HTML_DOCS "build html docs" ON)
   option(NTK_INSTALL_HTML_DOCS "install html docs" OFF)
-  option(NTK_BUILD_FLUID_DOCS "build FLUID docs" OFF)
-  option(NTK_INSTALL_FLUID_DOCS "install FLUID docs" OFF)
+  option(NTK_BUILD_NUID_DOCS "build NUID docs" OFF)
+  option(NTK_INSTALL_NUID_DOCS "install NUID docs" OFF)
 
   option(NTK_INCLUDE_DRIVER_DOCS "include driver (developer) docs" OFF)
   mark_as_advanced(NTK_INCLUDE_DRIVER_DOCS)
@@ -486,9 +480,9 @@ if(NTK_BUILD_HTML_DOCS OR NTK_BUILD_PDF_DOCS)
   add_subdirectory(docs/manual)
 endif(NTK_BUILD_HTML_DOCS OR NTK_BUILD_PDF_DOCS)
 
-if(NTK_BUILD_FLUID_DOCS)
-  add_subdirectory(tools/fluid/documentation)
-endif(NTK_BUILD_FLUID_DOCS)
+if(NTK_BUILD_NUID_DOCS)
+  add_subdirectory(tools/nuid/documentation)
+endif(NTK_BUILD_NUID_DOCS)
 
 #######################################################################
 # Include optional Cairo support
@@ -725,6 +719,32 @@ if(OPENGL_FOUND)
 endif(OPENGL_FOUND)
 
 #######################################################################
+# Vulkan: its headers are needed to build N_Vulkan_Window, nothing to run it.
+# Apple's systems have Metal.
+
+set(NTK_USE_VULKAN FALSE)
+if(NOT APPLE)
+  find_path(NTK_VULKAN_INCLUDE_DIR vulkan/vulkan.h HINTS ENV VULKAN_SDK PATH_SUFFIXES include Include)
+  mark_as_advanced(NTK_VULKAN_INCLUDE_DIR)
+  if(NTK_VULKAN_INCLUDE_DIR)
+    option(NTK_BUILD_VULKAN "build N_Vulkan_Window (ntk::vulkan)" ON)
+    if(NTK_BUILD_VULKAN)
+      set(NTK_USE_VULKAN TRUE)
+    endif()
+  endif()
+endif()
+
+# Metal, on macOS and iOS
+
+set(NTK_USE_METAL FALSE)
+if(APPLE AND NOT NTK_BACKEND_X11)
+  option(NTK_BUILD_METAL "build N_Metal_Window (ntk::metal)" ON)
+  if(NTK_BUILD_METAL)
+    set(NTK_USE_METAL TRUE)
+  endif()
+endif()
+
+#######################################################################
 option(NTK_OPTION_LARGE_FILE "enable large file support" ON)
 
 if(NTK_OPTION_LARGE_FILE)
@@ -839,6 +859,19 @@ if(NTK_USE_XCURSOR)
 else()
   set(NTK_XCURSOR_FOUND FALSE)
 endif(NTK_USE_XCURSOR)
+
+#######################################################################
+if(X11_Xi_FOUND)
+  option(NTK_USE_XINPUT "use lib Xi: touchscreens and pens on X11" ON)
+endif(X11_Xi_FOUND)
+
+if(NTK_USE_XINPUT AND X11_Xi_FOUND)
+  set(HAVE_XINPUT 1)
+  list(APPEND NTK_BUILD_INCLUDE_DIRECTORIES ${X11_Xi_INCLUDE_PATH})
+  list(APPEND NTK_LDLIBS -lXi)
+else()
+  set(HAVE_XINPUT 0)
+endif()
 
 #######################################################################
 if(X11_Xft_FOUND)

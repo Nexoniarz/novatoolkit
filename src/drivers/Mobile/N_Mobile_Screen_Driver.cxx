@@ -17,7 +17,7 @@
 #include "../Unix/N_Unix_System_Driver.H"
 #include "../../n_a11y.h"
 #include "../../n_touch.h"
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Text_Editor.H>
@@ -280,23 +280,28 @@ void N_Mobile_Screen_Driver::offscreen_size(N_Offscreen o, int &W, int &H) {
 
 // ------------------------------------------------------------------ fingers and the mouse
 
-void N_Mobile_Screen_Driver::touch(int action, float x, float y, double t) {
+// a tap on the field brings its keyboard back
+static bool on_the_field(int X, int Y) {
+  N_Widget *f = Ntk::focus();
+  if (!f || f->as_window() || !f->window()) return false;
+  for (N_Window *w = f->window(); w; w = w->window()) { X -= w->x(); Y -= w->y(); }
+  return X >= f->x() && Y >= f->y() && X < f->x() + f->w() && Y < f->y() + f->h();
+}
+
+void N_Mobile_Screen_Driver::touch(long id, int action, float x, float y, double t) {
+  used_ = true;
+  if (action == 3) { n_fingers_cancel(); return; }
+  double X = x / scale_, Y = y / scale_;
+  n_finger(id, action == 0 ? N_FINGER_DOWN : action == 1 ? N_FINGER_MOVE : N_FINGER_UP, X, Y, t);
+  if (action == 2 && on_the_field((int)::floor(X), (int)::floor(Y))) keyboard_again_ = true;
+}
+void N_Mobile_Screen_Driver::pen(int action, float x, float y, const N_Mobile_Pen &pen, int state, double t) {
   used_ = true;
   int X = (int)::floor(x / scale_), Y = (int)::floor(y / scale_);
-  switch (action) {
-    case 0: n_touch_down(X, Y, t); break;
-    case 1: n_touch_move(X, Y, t); break;
-    case 3: n_touch_cancel(); break;
-    case 2: {
-      n_touch_up(X, Y, t);
-      N_Widget *f = Ntk::focus();                 // a tap on the field brings its keyboard back
-      if (f && !f->as_window() && f->window()) {
-        int wx = X, wy = Y;
-        for (N_Window *w = f->window(); w; w = w->window()) { wx -= w->x(); wy -= w->y(); }
-        if (wx >= f->x() && wy >= f->y() && wx < f->x() + f->w() && wy < f->y() + f->h()) keyboard_again_ = true;
-      }
-    }
-  }
+  n_pointer_is a_pen(pen.eraser ? NTK_POINTER_ERASER : NTK_POINTER_PEN, pen.pressure, pen.tilt_x, pen.tilt_y);
+  if (action == 3) n_pen_away();
+  else n_pen(action == 1 ? NTK_PUSH : action == 2 ? NTK_RELEASE : NTK_MOVE, X, Y, pen.button, state, t);
+  if (action == 2 && on_the_field(X, Y)) keyboard_again_ = true;
 }
 void N_Mobile_Screen_Driver::mouse(int action, float x, float y, int button, int state, double t) {
   used_ = true;

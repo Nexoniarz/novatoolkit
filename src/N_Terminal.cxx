@@ -455,7 +455,7 @@ pfail:
 
 // Ctor
 //   fontsize_defer - if true, hold off on doing n_font() oriented calculations until
-//                    just before draw(). This is for fluid's headless mode. (issue 837)
+//                    just before draw(). This is for nuid's headless mode. (issue 837)
 //
 N_Terminal::CharStyle::CharStyle(bool fontsize_defer) {
   attrib_           = 0;
@@ -480,7 +480,7 @@ void N_Terminal::CharStyle::update(void) {
 }
 
 // Update fontheight/descent cache with fake values (issue 837)
-//   XXX: Please remove this issue 837 hack the minute fluid no longer has to
+//   XXX: Please remove this issue 837 hack the minute nuid no longer has to
 //        instance ntk classes in headless mode
 //
 void N_Terminal::CharStyle::update_fake(void) {
@@ -3411,7 +3411,7 @@ N_Terminal::N_Terminal(int X,int Y,int W,int H,const char*L)
   the initial text buffer size based on the widget's pixel width/height, bypassing calls to
   the font system before the widget is displayed.
 
-  \note fluid uses this constructor internally to avoid font calculations that opens
+  \note nuid uses this constructor internally to avoid font calculations that opens
   the display, useful for when running in a headless context. (issue 837)
 */
 N_Terminal::N_Terminal(int X,int Y,int W,int H,const char*L,int rows,int cols,int hist)
@@ -3736,8 +3736,8 @@ void N_Terminal::draw(void) {
        (hscrollbar->visible() && hscrollbar->h() != Ntk::scrollbar_size()))) {
     update_scrollbar();
   }
-  // Icyus: the frame's round corners are filled with the terminal's colour
-  if (Ntk::is_scheme("icyus") && box() == NTK_DOWN_FRAME && (damage() & ~NTK_DAMAGE_CHILD))
+  // ReliefUI: the frame's round corners are filled with the terminal's colour
+  if (Ntk::is_scheme("relief") && box() == NTK_DOWN_FRAME && (damage() & ~NTK_DAMAGE_CHILD))
     draw_box(NTK_DOWN_BOX, N_Group::color());
   // Draw group first, terminal last
   N_Group::draw();

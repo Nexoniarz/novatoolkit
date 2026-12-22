@@ -17,7 +17,7 @@
 
 // The following documentation is placed here because the implementation and
 // header files NTK/N_File_Chooser.H and src/N_File_Chooser.cxx are generated
-// by fluid from src/N_File_Chooser.fl.
+// by nuid from src/N_File_Chooser.fl.
 
 // *** BEGIN OUT OF SOURCE DOCUMENTATION ***
 
@@ -340,7 +340,7 @@
 //
 
 #include <NTK/N_File_Chooser.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Language.H>
 #include <NTK/N_Nav.H>
 #include "N_System_Driver.H"
@@ -425,8 +425,8 @@ N_File_Chooser::count() {
 }
 
 
-// ------------------------------------------------------------------ Icyus
-// In the Icyus scheme the window is roomier, with the usual places at its side.
+// ------------------------------------------------------------------ ReliefUI
+// In the ReliefUI scheme the window is roomier, with the usual places at its side.
 
 extern bool n_scheme_chosen;                    // in N_get_system_colors.cxx
 
@@ -474,7 +474,7 @@ static std::string user_folder(const std::string &home, const char *key, const c
 }
 
 void N_File_Chooser::modern() {
-  if (places_ || !N_Icyus::active()) return;     // the scheme may start with the first window
+  if (places_ || !N_Relief::active()) return;     // the scheme may start with the first window
   N_Widget *extra = add_extra(0);
   N_Group *was = N_Group::current();
   window->begin();
@@ -513,7 +513,7 @@ void N_File_Chooser::modern() {
   #define PUT(wd, x, y, w, h) (wd)->N_Widget::resize(x, y, w, h)
   N_Group *top = showChoice->parent(), *tile = fileList->parent(), *checks = previewButton->parent();
   N_Group *bottom = fileName->parent(), *buttons = okButton->parent();
-  int row = N_Icyus::size(ICYUS_SIZE_CONTROL_MD), lw = 0, lh = 0;
+  int row = N_Relief::size(RELIEF_CONTROL), lw = 0, lh = 0;
   showChoice->measure_label(lw, lh);
   PUT(top, X, PAD, R - X, row);
   PUT(newButton, R - row, PAD, row, row);

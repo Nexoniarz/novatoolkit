@@ -26,7 +26,9 @@
 #include "flstring.h"
 #include <NTK/N_Group.H>
 #include <NTK/N_Scrollbar.H>
-#include "n_icyus.h"
+#include "n_relief.h"
+#include <NTK/N_Relief.H>
+#include <NTK/N_Motion.H>
 
 
 void N_Slider::_Fl_Slider() {
@@ -104,6 +106,11 @@ static bool mirrored(const N_Slider *s) {
   return n_rtl && (s->type() & NTK_HORIZONTAL) && !dynamic_cast<const N_Scrollbar *>(s);
 }
 
+// How long the part to drag is at least
+static int least(const N_Slider *s, int across) {
+  return N_Relief::active() && !dynamic_cast<const N_Scrollbar *>(s) ? (int)N_RELIEF_THUMB : across / 2 + 1;
+}
+
 void N_Slider::draw_bg(int X, int Y, int W, int H) {
   n_push_clip(X, Y, W, H);
   draw_box();
@@ -136,7 +143,7 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     else xx = 0;
   } else {
     S = int(slider_size_*ww+.5);
-    int T = (horizontal() ? H : W)/2+1;
+    int T = least(this, horizontal() ? H : W);
     if (type()==NTK_VERT_NICE_SLIDER || type()==NTK_HOR_NICE_SLIDER) T += 4;
     if (S < T) S = T;
     xx = int(val*(ww-S)+.5);
@@ -155,15 +162,13 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     wsl = W;
   }
 
-  if (Ntk::is_scheme("icyus")) {
-    // Icyus slider: accent track up to a thin handle, quiet track after it;
-    // fill sliders are meters. The accent starts at the end showing the
-    // smaller number (NTK puts minimum() at the left/top).
-    // no box: the slider sits right on its parent, so clear with its colour
-    N_Color bg = n_icyus_parent_bg(this);
-    n_rectf(x(), y(), w(), h(), bg);
-    int fill = (type() == NTK_HOR_FILL_SLIDER || type() == NTK_VERT_FILL_SLIDER);
-    n_icyus_draw_slider(X, Y, W, H, flip ? 1 - val : val, horizontal(), active_r(), (minimum() > maximum()) != flip, fill);
+  if (N_Relief::active()) {
+    // the accent starts at the end showing the smaller number (NTK puts minimum() at the
+    // left/top); fill sliders are meters. The slider sits right on its parent.
+    n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
+    bool fill = type() == NTK_HOR_FILL_SLIDER || type() == NTK_VERT_FILL_SLIDER;
+    double down = N_Motion::value(this, 0, Ntk::pushed() == this ? 1 : 0, N_MOTION_PRESS);
+    n_relief_draw_slider(X, Y, W, H, flip ? 1 - val : val, fill ? 0 : S, horizontal(), active_r(), (minimum() > maximum()) != flip, down);
     draw_label(X, Y, W, H);
     if (Ntk::focus() == this) draw_focus();
     return;
@@ -278,7 +283,7 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
     } else {
 
       S = int(slider_size_*ww+.5); if (S >= ww) return 0;
-      int T = (horizontal() ? H : W)/2+1;
+      int T = least(this, horizontal() ? H : W);
       if (type()==NTK_VERT_NICE_SLIDER || type()==NTK_HOR_NICE_SLIDER) T += 4;
       if (S < T) S = T;
       if (event == NTK_PUSH) {

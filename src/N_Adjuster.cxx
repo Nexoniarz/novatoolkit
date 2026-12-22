@@ -18,7 +18,8 @@
 #include <NTK/N_Adjuster.H>
 #include <NTK/N_Bitmap.H>
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 
 #include "fastarrow.h"
 static N_Bitmap fastarrow(fastarrow_bits, fastarrow_width, fastarrow_height);
@@ -30,6 +31,11 @@ static N_Bitmap slowarrow(slowarrow_bits, slowarrow_width, slowarrow_height);
 // changing the value does not change the appearance:
 void N_Adjuster::value_damage() {}
 
+static void draw_key(N_Adjuster *a, bool down, N_Boxtype b, int X, int Y, int W, int H) {
+  if (N_Relief::active() && b == NTK_UP_BOX) n_relief_key(X, Y, W, H, -1, a->color(), down ? 1 : 0, a->active_r() != 0);
+  else n_draw_box(down ? NTK_DOWN_BOX : b, X, Y, W, H, a->color());
+}
+
 void N_Adjuster::draw() {
   int dx, dy, W, H;
   if (w()>=h()) {
@@ -39,10 +45,10 @@ void N_Adjuster::draw() {
     dx = 0; W = w();
     dy = H = h()/3;
   }
-  draw_box(drag==1?NTK_DOWN_BOX:box(), x(),  y()+2*dy, W, H, color());
-  draw_box(drag==2?NTK_DOWN_BOX:box(), x()+dx, y()+dy, W, H, color());
-  draw_box(drag==3?NTK_DOWN_BOX:box(), x()+2*dx,  y(), W, H, color());
-  N_Color ac = Ntk::is_scheme("icyus") ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : selection_color();
+  draw_key(this, drag==1, box(), x(), y()+2*dy, W, H);
+  draw_key(this, drag==2, box(), x()+dx, y()+dy, W, H);
+  draw_key(this, drag==3, box(), x()+2*dx, y(), W, H);
+  N_Color ac = Ntk::is_scheme("relief") ? N_Relief::color(RELIEF_TEXT_SECONDARY) : selection_color();
   n_color(active_r() ? ac : n_inactive(ac));
   fastarrow.draw(x()+(W-fastarrow_width)/2,
                  y()+2*dy+(H-fastarrow_height)/2, W, H);

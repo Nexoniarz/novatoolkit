@@ -93,7 +93,7 @@ public:
   struct wl_subsurface *shadow_sub_;
   struct wl_buffer *shadow_buffer_;
   int shadow_w_, shadow_h_;
-  bool shadow_dark_;
+  int shadow_theme_;
   void popup_shadow(double radius, int level) NTK_OVERRIDE;
   void drop_shadow();
   void set_opaque_region_of(struct wl_surface *);
@@ -107,7 +107,7 @@ public:
   cairo_rectangle_int_t *subRect() { return subRect_; } // getter
   void subRect(cairo_rectangle_int_t *r); // setter
   void checkSubwindowFrame();
-  enum kind {DECORATED, SUBWINDOW, POPUP, UNFRAMED};
+  enum kind {DECORATED, SUBWINDOW, POPUP, UNFRAMED, LAYER};
   struct xdg_toplevel *xdg_toplevel();
   N_Wayland_Window_Driver(N_Window*);
   virtual ~N_Wayland_Window_Driver();
@@ -166,6 +166,8 @@ public:
   bool process_menu_or_tooltip(struct wld_window *);
   static N_Window *previous_floatingtitle; // to support floating menuwindow w/ title
   void allow_expand_outside_parent() NTK_OVERRIDE { can_expand_outside_parent_ = true; }
+  bool shell_window() NTK_OVERRIDE;
+  bool shell_window_places() NTK_OVERRIDE;
 };
 
 
@@ -182,6 +184,7 @@ struct wld_window {
     struct wl_subsurface *subsurface;
     struct xdg_popup *xdg_popup;
     struct xdg_toplevel *xdg_toplevel;
+    struct zwlr_layer_surface_v1 *layer_surface;
   };
   // non-null when using custom cursor
   struct N_Wayland_Window_Driver::custom_cursor *custom_cursor;

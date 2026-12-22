@@ -1,4 +1,4 @@
-// Scales such as 1.25: `./ntk test --scaled` runs all tests on a desktop that has it.
+// Scales such as 1.25: `ctest --preset default -R scaled` runs all tests on a desktop that has it.
 #include "test.h"
 #include <NTK/platform.H>
 #ifdef NTK_USE_WAYLAND

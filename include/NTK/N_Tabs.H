@@ -50,8 +50,8 @@ struct N_Menu_Item;
   children (there should be some space between the children and
   the edge of the N_Tabs), and the tabs may be placed
   "inverted" on the bottom - this is determined by which
-  gap is larger. It is easiest to lay this out in FLUID, using the
-  FLUID browser to select each child group and resize them until
+  gap is larger. It is easiest to lay this out in NUID, using the
+  NUID browser to select each child group and resize them until
   the tabs look the way you want them to.
 
   \b Note: The widgets contained in each child should leave some clear space
@@ -248,9 +248,8 @@ struct N_Menu_Item;
 class NTK_EXPORT N_Tabs : public N_Group {
 
   N_Widget *push_;
-  int hover_;           // Icyus: the tab under the mouse, or -1
-  N_Widget *icyus_sel_; // Icyus: the tab the indicator last grew under
-  void draw_icyus();
+  int hover_;           // ReliefUI: the tab under the mouse, or -1
+  void draw_relief();
 
 protected:
 

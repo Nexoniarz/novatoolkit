@@ -15,8 +15,8 @@
 //
 
 #include <NTK/Ntk.H>
-#include <NTK/N_Icyus.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/N_Counter.H>
 #include <NTK/N_Simple_Counter.H>
 #include <NTK/n_draw.H>
@@ -118,18 +118,15 @@ void N_Counter::draw() {
   // draw arrow boxes
   int xo = x();
   for (int i = 0; i < 4; i++) {
-    if (ab[i].width > 0 && N_Icyus::active()) {
-      // Icyus: plain arrows; a soft round layer while pressed
-      N_Color bg = n_icyus_parent_bg(this);
-      n_rectf(xo, y(), ab[i].width, h(), bg);
-      if (mouseobj_ == i + 1) {
-        double d = ab[i].width < h() ? ab[i].width : h();
-        n_icyus_circle_fill(xo + ab[i].width / 2.0, y() + h() / 2.0, d / 2.0 - 1,
-                            N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE), (float)ICYUS_STATE_PRESSED));
-      }
-      N_Rect bb(xo, y(), ab[i].width, h());
+    if (ab[i].width > 0 && N_Relief::active()) {
+      // ReliefUI: keys beside a well
+      n_rectf(xo, y(), ab[i].width, h(), n_relief_parent_bg(this));
+      bool act = active_r() != 0, held = mouseobj_ == i + 1;
+      int lip = n_relief_lip(h());
+      n_relief_key(xo + 1, y(), ab[i].width - 2, h(), -1, color(), held ? 1 : 0, act, lip);
+      N_Rect bb(xo, y() + (held ? lip : 0), ab[i].width, h() - lip);
       n_draw_arrow(bb, ab[i].arrow_type, ab[i].orientation,
-                   active_r() ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : n_inactive(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT)));
+                   act ? N_Relief::color(RELIEF_TEXT_SECONDARY) : n_inactive(N_Relief::color(RELIEF_TEXT_SECONDARY)));
       xo += ab[i].width;
     } else if (ab[i].width > 0) {
       draw_box(ab[i].boxtype, xo, y(), ab[i].width, h(), color());

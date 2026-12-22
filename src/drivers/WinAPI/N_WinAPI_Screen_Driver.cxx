@@ -17,6 +17,7 @@
 
 #include <config.h>
 #include "N_WinAPI_Screen_Driver.H"
+#include "../Direct2D/n_d2d.h"
 #include "../GDI/N_Font.H"
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
@@ -269,6 +270,7 @@ void N_WinAPI_Screen_Driver::beep(int type)
 
 void N_WinAPI_Screen_Driver::flush()
 {
+  n_d2d_flush();
   GdiFlush();
 }
 
@@ -489,7 +491,7 @@ int N_WinAPI_Screen_Driver::screen_num_unscaled(int x, int y)
 }
 
 
-extern float n_text_scale;                     // in N_Icyus.cxx
+extern float n_text_scale;                     // in N_Relief.cxx
 
 float N_WinAPI_Screen_Driver::base_scale(int numscreen) {
   return float(dpi[numscreen][0] / 96.) * n_text_scale;

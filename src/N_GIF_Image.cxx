@@ -145,7 +145,7 @@ N_GIF_Image::N_GIF_Image(const char *filename) :
 /**
   This constructor loads a GIF image from memory.
 
-  Construct an image from a block of memory inside the application. Fluid offers
+  Construct an image from a block of memory inside the application. NUID offers
   "binary data" chunks as a great way to add image data into the C++ source code.
   \p imagename can be \c NULL. If a name is given, the image is added to the
   list of shared images and will be available by that name.

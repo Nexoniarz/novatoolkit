@@ -21,9 +21,9 @@
 
 # Minimum CMake version required by NTK 1.4
 
-# Note 1: Linking against OBJECT libraries (fluid, test) requires
+# Note 1: Linking against OBJECT libraries (nuid, test) requires
 #         at least CMake 3.12.0
-# Note 2: Used in fluid since 05/2023,
+# Note 2: Used in nuid since 05/2023,
 #         used for Windows (MSVC) shared lib builds much earlier
 # Note 3: More modern CMake features require 3.13...3.15 (Nov 2023)
 
@@ -168,7 +168,7 @@ add_subdirectory(src)
 # link all the "shared" executables additionally against this object
 # library to resolve the symbol 'WinMain()'.
 #
-# The object library is called 'call_main' and is available for fluid,
+# The object library is called 'call_main' and is available for nuid,
 # ntk-options, and all test programs that link against shared NTK
 # libraries when using MSVC (Microsoft Visual Studio).
 #
@@ -186,7 +186,7 @@ endif()
 # These RPATH settings are effective when executables and shared libs
 # are *installed*, they don't affect executables in the build folder.
 # Affected executables (when linked against the shared NTK libs):
-#  - fluid
+#  - nuid
 #  - ntk-options
 #  - test/* (e.g. games)
 # Note: Path part 1 ("@loader_path") is used to find shared libraries
@@ -201,21 +201,21 @@ if(NTK_BUILD_SHARED_LIBS AND APPLE AND NOT NTK_BACKEND_X11)
 endif()
 
 #######################################################################
-# build fluid (optional)
+# build nuid (optional)
 #######################################################################
 
-set(NTK_FLUID_EXECUTABLE "")
+set(NTK_NUID_EXECUTABLE "")
 
-if(NTK_BUILD_FLUID)
-  add_subdirectory(tools/fluid)
-endif(NTK_BUILD_FLUID)
+if(NTK_BUILD_NUID)
+  add_subdirectory(tools/nuid)
+endif(NTK_BUILD_NUID)
 
-# Set NTK_FLUID_EXECUTABLE in the cache for user projects.
+# Set NTK_NUID_EXECUTABLE in the cache for user projects.
 # This can be used if NTK has been built as a subproject.
 
-set(NTK_FLUID_EXECUTABLE
-    "${NTK_FLUID_EXECUTABLE}" CACHE STRING
-    "NTK's 'fluid' executable")
+set(NTK_NUID_EXECUTABLE
+    "${NTK_NUID_EXECUTABLE}" CACHE STRING
+    "NTK's 'nuid' executable")
 
 #######################################################################
 # build ntk-options
@@ -225,9 +225,10 @@ if(NTK_BUILD_NTK_OPTIONS)
   add_subdirectory(tools/ntk-options)
 endif(NTK_BUILD_NTK_OPTIONS)
 
-# ntk-theme: NTK's colours for GTK and Qt apps
+# ntk-theme: NTK's colours for GTK and Qt apps. ntk-port: changes FLTK's names to NTK's
 if(NTK_BUILD_NTK_OPTIONS AND NOT CMAKE_CROSSCOMPILING)
   add_subdirectory(tools/ntk-theme)
+  add_subdirectory(tools/ntk-port)
 endif()
 
 #######################################################################
@@ -263,7 +264,7 @@ if(NTK_BUILD_EXAMPLES)
   add_subdirectory(examples)
 endif(NTK_BUILD_EXAMPLES)
 
-# automated tests: ./ntk test, or ctest with a display (see tests/CMakeLists.txt)
+# automated tests: ctest --preset default (see tests/CMakeLists.txt)
 
 option(NTK_BUILD_UNIT_TESTS "build the automated tests" OFF)
 if(NTK_BUILD_UNIT_TESTS)
@@ -356,7 +357,7 @@ n_summary_build("Static libraries"    lib  TRUE                     "n/a")
 n_summary_build("Shared libraries"    lib  NTK_BUILD_SHARED_LIBS   NTK_BUILD_SHARED_LIBS)
 n_summary_build("The forms library"   lib  NTK_BUILD_FORMS         NTK_BUILD_FORMS)
 n_summary_build("The OpenGL library"  lib  NTK_USE_GL              NTK_BUILD_GL)
-n_summary_build("fluid"               bin  NTK_BUILD_FLUID         NTK_BUILD_FLUID)
+n_summary_build("nuid"               bin  NTK_BUILD_NUID         NTK_BUILD_NUID)
 n_summary_build("ntk-options"        bin  NTK_BUILD_NTK_OPTIONS  NTK_BUILD_NTK_OPTIONS)
 
 n_summary_build("Demo programs"     bin/demos     NTK_BUILD_TEST      NTK_BUILD_TEST)
@@ -426,9 +427,9 @@ message(STATUS "End of Configuration Summary --\n")
 
 # optional info for "modern CMake"
 
-if(0) # debug built library and fluid targets
+if(0) # debug built library and nuid targets
   message(STATUS "------------------------ TARGETS ------------------------")
-  foreach(tgt ntk fluid fluid-cmd options options-cmd images gl forms cairo jpeg png z)
+  foreach(tgt ntk nuid nuid-cmd options options-cmd images gl vulkan metal forms cairo jpeg png z)
     if(TARGET ntk::${tgt})
       message("Target: ntk::${tgt}")
       # n_debug_target(ntk::${tgt})

@@ -104,6 +104,8 @@ Options:
 
 Options telling what we are doing:
     [--use-gl]        use GL
+    [--use-vulkan]    use Vulkan (N_Vulkan_Window)
+    [--use-metal]     use Metal (N_Metal_Window; macOS and iOS)
     [--use-images]    use extra image formats (PNG, JPEG)
     [--use-glut]      use glut compatibility layer
     [--use-forms]     use forms compatibility layer
@@ -165,6 +167,12 @@ do
             ;;
         --optim)
             echo_optim=yes
+            ;;
+        --use-vulkan)
+            use_vulkan=yes
+            ;;
+        --use-metal)
+            use_metal=yes
             ;;
         --use-gl | --use-glut)
             use_gl=yes
@@ -251,6 +259,8 @@ done
 
 if test "$includedir" != /usr/include; then
     includes="-I$includedir"
+    # in the source folder they are one deeper
+    if test -f "$includedir/include/NTK/N_Window.H"; then includes="-I$includedir/include"; fi
 else
     includes=
 fi
@@ -275,6 +285,14 @@ if test x$use_forms = xyes; then
     LDSTATIC="$libdir/libntk_forms.a $LDSTATIC"
 fi
 
+if test x$use_vulkan = xyes; then
+    LDLIBS="-lntk_vulkan$SHAREDSUFFIX $LDLIBS"
+    LDSTATIC="$libdir/libntk_vulkan.a $LDSTATIC"
+fi
+if test x$use_metal = xyes; then
+    LDLIBS="-lntk_metal$SHAREDSUFFIX -framework Metal -framework QuartzCore $LDLIBS"
+    LDSTATIC="$libdir/libntk_metal.a -framework Metal -framework QuartzCore $LDSTATIC"
+fi
 if test x$use_gl = xyes; then
     LDLIBS="-lntk_gl$SHAREDSUFFIX $GLLIBS $LDLIBS"
     LDSTATIC="$libdir/libntk_gl.a $GLLIBS $LDSTATIC"
@@ -413,6 +431,12 @@ if test "$echo_libs" = "yes"; then
         USELIBS="$libdir/libntk_forms.a $USELIBS"
     fi
 
+    if test x$use_vulkan = xyes; then
+        USELIBS="$libdir/libntk_vulkan.a $USELIBS"
+    fi
+    if test x$use_metal = xyes; then
+        USELIBS="$libdir/libntk_metal.a $USELIBS"
+    fi
     if test x$use_gl = xyes; then
         USELIBS="$libdir/libntk_gl.a $USELIBS"
     fi

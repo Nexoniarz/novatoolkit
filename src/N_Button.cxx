@@ -22,9 +22,9 @@
 
 #include <NTK/N_Radio_Button.H>
 #include <NTK/N_Toggle_Button.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 
 N_Widget_Tracker *N_Button::key_release_tracker = 0;
@@ -68,21 +68,50 @@ void N_Button::setonly() { // set this radio button on, turn others off
   }
 }
 
+// ReliefUI: a key. It sinks into its lip while pressed, and stays down while it is on.
+// In a thin box it is a quiet one: flat until the pointer is over it or it is the chosen one.
+static bool draw_key(N_Button *b, N_Color fill, N_Color text) {
+  bool quiet = b->box() == NTK_THIN_UP_BOX, round = b->box() == _FL_ROUND_UP_BOX;
+  if (!quiet && !round && b->box() != NTK_UP_BOX) return false;
+  bool act = b->active_r() != 0, held = act && Ntk::pushed() == b && b->value();
+  bool toggles = b->type() == NTK_TOGGLE_BUTTON || b->type() == NTK_RADIO_BUTTON;
+  bool on = b->value() && !held, over = act && Ntk::belowmouse() == b;
+  int x = b->x(), y = b->y(), w = b->w(), h = b->h(), lip = n_relief_lip(h);
+  double down = N_Motion::value(b, 1, b->value() && !(quiet && on) ? 1 : 0, N_MOTION_PRESS);
+  double hover = N_Motion::value(b, 0, over ? 1 : 0, N_MOTION_STATE);
+  if (toggles && b->value() && b->selection_color() != NTK_BACKGROUND_COLOR && b->selection_color() != fill) {
+    fill = b->selection_color();                 // an app's own colour for "on"
+    text = n_contrast(text, fill);
+  }
+  if (quiet && (over || b->value()) && text == N_Relief::color(RELIEF_TEXT_SECONDARY)) text = NTK_FOREGROUND_COLOR;
+  if (!quiet || over || b->value()) n_relief_key(x, y, w, h, round ? (w < h - lip ? w : h - lip) / 2.0 : -1, fill, down, act, lip, hover);
+  int ty = y + (int)(down * lip + 0.5);
+  if (toggles && !quiet && !b->image()) {        // its light, if there is room
+    int lw = 0, lh = 0;
+    b->measure_label(lw, lh);
+    if (lw && lw + 48 <= w)
+      n_relief_led(n_rtl ? x + w - 14 : x + 14, ty + (h - lip) / 2.0, b->value() != 0, act, N_Relief::rgb(RELIEF_ACCENT), N_Relief::rgb(RELIEF_KEY));
+  }
+  N_Color lc = b->labelcolor();
+  b->labelcolor(text);
+  ((N_Widget *)b)->draw_label(x + 1, ty, w - 2, h - lip, b->align());
+  b->labelcolor(lc);
+  if (Ntk::focus() == b && N_Relief::focus_visible() && b->visible_focus())
+    n_relief_focus_ring(x, y + down * lip, w, h - lip, round ? (h - lip) / 2.0 : n_relief_key_radius(w, h));
+  return true;
+}
+
 void N_Button::draw() {
   if (type() == NTK_HIDDEN_BUTTON) return;
+  if (N_Relief::active() && !compact_ && !(align() & NTK_ALIGN_IMAGE_BACKDROP) && draw_key(this, color(), labelcolor())) return;
   N_Color col = value() ? selection_color() : color();
   N_Boxtype bt = value() ? (down_box()?down_box():n_down(box())) : box();
-  double press = -1;
-  if (N_Icyus::active() && box() && !compact_) {
-    // Icyus state layers: a little of the label colour over the button,
-    // fading to 8% under the pointer and 12% while pressed; pressed corners
-    // tighten with a spring. Toggled buttons keep their pill shape.
+  if (N_Relief::active() && box() && !compact_) {      // any other box: only a little of the text's colour
     bool held = active_r() && Ntk::pushed() == this && value();
-    double hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
-    press = N_Motion::value(this, 1, held ? 1 : 0, N_MOTION_FAST);
-    N_Color base = (value() && !held) ? selection_color() : color();
-    double layer = ICYUS_STATE_HOVER * hover + (ICYUS_STATE_PRESSED - ICYUS_STATE_HOVER) * (press < 0 ? 0 : press);
-    col = layer > 0.001 ? N_Icyus::mix(base, labelcolor(), (float)layer) : base;
+    double hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_STATE);
+    col = (value() && !held) ? selection_color() : color();
+    double layer = 0.08 * hover + (held ? 0.06 : 0);
+    if (layer > 0.001) col = N_Relief::mix(col, labelcolor(), (float)layer);
     bt = box();
   }
   if (compact_ && parent()) {
@@ -105,9 +134,7 @@ void N_Button::draw() {
       n_xyline(x()+ww, y()+h()-1, x()+w()-1-ww);
     }
   } else {
-    n_icyus_press_morph = press;
     draw_box(bt, col);
-    n_icyus_press_morph = -1;
   }
   draw_backdrop();
   if (labeltype() == NTK_NORMAL_LABEL && value()) {
@@ -125,7 +152,7 @@ int N_Button::handle(int event) {
     case NTK_ENTER: /* FALLTHROUGH */
     case NTK_LEAVE:
       //  if ((value_?selection_color():color())==NTK_GRAY) redraw();
-      if (Ntk::is_scheme("icyus") && active_r() && box()) redraw(); // hover layer
+      if (Ntk::is_scheme("relief") && active_r() && box()) redraw(); // hover layer
       return 1;
     case NTK_PUSH:
       if (Ntk::visible_focus() && handle(NTK_FOCUS)) Ntk::focus(this);

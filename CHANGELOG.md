@@ -3,6 +3,37 @@
 Versions are dates: year, month, and which release of that month. A fourth part
 means that it only repairs that release: 26.12.01.01.
 
+## 26.12.02
+
+- **NTK's look is now [ReliefUI](https://github.com/Nexoniarz/ReliefUI)**; Icyus is gone.
+  Keys stand up, data goes into wells, colour is for state. `N_Icyus` became `N_Relief`,
+  `N_Icyus.H` `N_Relief.H`, the scheme `"icyus"` `"relief"`, `NTK_ICYUS_*` `NTK_RELIEF_*`,
+  and `mode()` `theme()`. New: `density()`, `high_contrast()`, `system_accent()`. The
+  fonts are IBM Plex. See [docs/relief.md](docs/relief.md).
+- **Windows draws with Direct2D** and DirectWrite, no more GDI+. `NTK_D2D=off` draws
+  with GDI.
+- **Vulkan:** `N_Vulkan_Window` (`ntk::vulkan`) on Linux, BSD, Windows and Android. Example:
+  `vulkan-cube`.
+- **Metal:** `N_Metal_Window` (`ntk::metal`) on macOS and iOS. Example: `metal-cube`.
+- **OpenGL:** widgets on top of a scene look as they do elsewhere, work in core profiles
+  and may be see-through.
+- **Touchscreens** work on X11, Wayland and Windows: scrolling, holding, and two
+  fingers to zoom (`NTK_ZOOM_GESTURE`).
+- **Pens:** `Ntk::event_pointer()`, `event_pressure()`, `event_tilt_x()`, `event_tilt_y()`
+  on every system. Example: `sketch`.
+- **FLUID is NUID**, a studio in one window: widgets with search, outline, design, properties
+  and code side by side. Starting points for computer, phone and tablet apps and for
+  parts of a desktop, a preview at the sizes of devices, and NTK's own widgets (cards,
+  switches, split views, data views...). `.fl` files stay as they are.
+  See [docs/nuid.md](docs/nuid.md).
+- **`N_Shell_Window`:** panels, docks, launchers, wallpapers and notifications, on Wayland
+  (wlr-layer-shell), X11 and Windows. Example: `desktop-panel`.
+- **Fixed:** the designer of 26.12.01 moved the widgets inside groups each time it saved a
+  design. Files it saved more than once may need their places put right.
+- **CMake only:** `./ntk` and the Python scripts are gone. `cmake --workflow --preset default`
+  builds and tests; `ntk_android_app()` makes Android apps; `ntk-port` is a program.
+  See [docs/working-on-ntk.md](docs/working-on-ntk.md).
+
 ## 26.12.01
 
 NTK's first version. It has all of the [roadmap](docs/roadmap.md) up to *Later*.

@@ -26,67 +26,71 @@
 #include <NTK/N_Radio_Light_Button.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
 #include <NTK/N_Group.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 void N_Light_Button::draw() {
-  if (box()) draw_box(this==Ntk::pushed() ? n_down(box()) : box(), color());
-
-  if (Ntk::is_scheme("icyus")) {
-    // Icyus: check box, radio button, or - for a light button - a switch.
-    int W = labelsize() + 4;        // 18 at the default label size, as in Icyus
+  if (Ntk::is_scheme("relief")) {
+    bool act = active_r() != 0, on = value() != 0;
+    if (!down_box() && box() == NTK_UP_BOX) {    // a key with a light: stays down while it is on
+      int lip = n_relief_lip(h());
+      double down = N_Motion::value(this, 1, on ? 1 : 0, N_MOTION_PRESS);
+      double hover = N_Motion::value(this, 2, act && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_STATE);
+      n_relief_key(x(), y(), w(), h(), -1, color(), down, act, lip, hover);
+      int ty = y() + (int)(down * lip + 0.5), in = h() < 24 ? 10 : 15;
+      N_Color lit = selection_color() == NTK_YELLOW ? N_Relief::rgb(RELIEF_ACCENT) : selection_color();
+      n_relief_led(n_rtl ? x() + w() - in : x() + in, ty + (h() - lip) / 2.0, on, act, lit, N_Relief::rgb(RELIEF_KEY));
+      draw_label(n_rtl ? x() + 4 : x() + in + 5, ty, w() - in - 9, h() - lip);
+      if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+        n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
+      return;
+    }
+    // a check box, a radio button, or - for a light button - a switch
+    if (box()) draw_box();
+    int W = labelsize() + 6;        // 20 at the default label size
     if (W > 24) W = 24;
     if (W > h() - 4) W = h() - 4;
-    int bx = Ntk::box_dx(box());
-    int dx = bx + 3;
-    int on = value() != 0, act = active_r() != 0;
+    int bx = Ntk::box_dx(box()), dx = bx + 3;
     int cx = x() + dx, cy = y() + (h() - W) / 2, cw = W, ch = W;
     // right to left: the control is at the right end, its label to the left
     #define SIDE(left, width) (n_rtl ? 2 * x() + w() - (left) - (width) : (left))
     cx = SIDE(cx, cw);
     double cr;                      // corner radius, for the focus ring
-    // what shows behind the control: the button's own box, or its parent
-    N_Color bg = color();
-    if (!box()) {
-      bg = n_icyus_parent_bg(this);
-    }
     if (down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX) {
-      n_icyus_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FAST), act, bg);
+      n_relief_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_STATE), act, 0);
       cr = W / 2.0;
     } else if (down_box()) {
-      n_icyus_draw_check(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FADE), act, bg);
-      cr = W * double(N_Icyus::shape(ICYUS_SHAPE_XS)) / 18;
+      n_relief_draw_check(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_STATE), act, 0);
+      cr = W * 6.0 / 22;
     } else {
-      ch = W + 2;
-      if (ch > h() - 4) ch = h() - 4;
+      ch = N_Relief::size(RELIEF_CONTROL) - 10;
+      if (ch > h() - 2) ch = h() - 2;
       int lw = 0, lh = 0;
       if (label()) measure_label(lw, lh);
-      if (lw && dx + n_icyus_switch_width(ch) + 8 + lw > w() - bx) {   // no room: a lamp
-        int d = labelsize() / 2 + 1;
-        N_Color on_c = N_Icyus::color(ICYUS_PRIMARY), off_c = N_Icyus::color(ICYUS_OUTLINE_VARIANT);
-        N_Color c = N_Icyus::mix(off_c, on_c, (float)(on ? 1 : 0));
-        n_icyus_circle_fill(SIDE(x() + bx + 6, d) + d / 2.0, y() + h() / 2.0, d / 2.0, act ? c : n_inactive(c));
-        int lx = bx + d + 10;
+      if (lw && dx + n_relief_switch_width(ch) + 10 + lw > w() - bx) {   // no room: only a light
+        n_relief_led(SIDE(x() + bx + 6, 8) + 4, y() + h() / 2.0, on, act, N_Relief::rgb(RELIEF_ACCENT), n_relief_parent_bg(this), 8);
+        int lx = bx + 20;
         draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
         if (Ntk::focus() == this) draw_focus();
         return;
       }
       cy = y() + (h() - ch) / 2;
-      cw = n_icyus_switch_width(ch);
+      cw = n_relief_switch_width(ch);
       cx = SIDE(x() + dx, cw);
-      double held = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_FAST);
-      n_icyus_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held);
-      cr = ch / 2.0;
+      double held = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_PRESS), t = N_Motion::value(this, 0, on, N_MOTION_PRESS);
+      n_relief_draw_switch(cx, cy, ch, n_rtl ? 1 - t : t, act, held, t);
+      cr = n_relief_key_radius(cw, ch);
     }
     int lx = dx + cw + 8;
     draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
     #undef SIDE
-    if (Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Icyus::color(ICYUS_SIGNAL), 2);
+    if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+      n_relief_focus_ring(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3);
     return;
   }
+  if (box()) draw_box(this==Ntk::pushed() ? n_down(box()) : box(), color());
   N_Color col = value() ? (active_r() ? selection_color() :
                             n_inactive(selection_color())) : color();
 

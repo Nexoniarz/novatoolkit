@@ -438,17 +438,7 @@ void N_WinAPI_Gl_Window_Driver::get_list(N_Font_Descriptor *fd, int r) {
 typedef void (WINAPI *glUseProgram_type)(GLint);
 static glUseProgram_type glUseProgram_f = NULL;
 
-void N_WinAPI_Gl_Window_Driver::switch_to_GL1() {
-  if (!glUseProgram_f) {
-    glUseProgram_f = (glUseProgram_type)GetProcAddress("glUseProgram");
-  }
-  glGetIntegerv(GL_CURRENT_PROGRAM, &current_prog);
-  if (current_prog) glUseProgram_f(0);
-}
 
-void N_WinAPI_Gl_Window_Driver::switch_back() {
-  if (current_prog) glUseProgram_f((GLuint)current_prog);
-}
 
 
 class N_WinAPI_Gl_Plugin : public N_WinAPI_Plugin {

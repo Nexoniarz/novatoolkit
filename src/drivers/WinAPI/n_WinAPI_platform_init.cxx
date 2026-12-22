@@ -17,6 +17,7 @@
 
 #include "../GDI/N_GDI_Copy_Surface_Driver.H"
 #include "../GDI/N_GDI_Graphics_Driver.H"
+#include "../Direct2D/N_D2D_Graphics_Driver.H"
 #include "N_WinAPI_Screen_Driver.H"
 #include "N_WinAPI_System_Driver.H"
 #include "N_WinAPI_Window_Driver.H"
@@ -31,31 +32,8 @@ N_Copy_Surface_Driver *N_Copy_Surface_Driver::newCopySurfaceDriver(int w, int h)
 
 N_Graphics_Driver *N_Graphics_Driver::newMainGraphicsDriver()
 {
-#if USE_GDIPLUS
-  // Initialize GDI+.
-  static Gdiplus::GdiplusStartupInput gdiplusStartupInput;
-  if (N_GDIplus_Graphics_Driver::gdiplus_state_ == N_GDIplus_Graphics_Driver::STATE_CLOSED) {
-    N_GDIplus_Graphics_Driver::gdiplus_state_ = N_GDIplus_Graphics_Driver::STATE_STARTUP;
-    Gdiplus::Status ret = GdiplusStartup(&N_GDIplus_Graphics_Driver::gdiplus_token_, &gdiplusStartupInput, NULL);
-    if (ret == 0) { // 0 is same as Gdiplus::Status::Ok, but old mingw64 barks at that
-      N_GDIplus_Graphics_Driver::gdiplus_state_ = N_GDIplus_Graphics_Driver::STATE_OPEN;
-    } else {
-      Ntk::warning("GdiplusStartup failed with error code %d.", ret);
-      N_GDIplus_Graphics_Driver::gdiplus_state_ = N_GDIplus_Graphics_Driver::STATE_CLOSED;
-      return new N_GDI_Graphics_Driver();
-    }
-  } else if (N_GDIplus_Graphics_Driver::gdiplus_state_ == N_GDIplus_Graphics_Driver::STATE_OPEN) {
-//    Ntk::warning("GdiplusStartup() called, but driver is already open.");
-  } else if (N_GDIplus_Graphics_Driver::gdiplus_state_ == N_GDIplus_Graphics_Driver::STATE_SHUTDOWN) {
-//    Ntk::warning("GdiplusStartup() called while driver is shutting down.");
-  } else if (N_GDIplus_Graphics_Driver::gdiplus_state_ == N_GDIplus_Graphics_Driver::STATE_STARTUP) {
-//    Ntk::warning("GdiplusStartup() called recursively.");
-  }
-  N_Graphics_Driver *driver = new N_GDIplus_Graphics_Driver();
-  return driver;
-#else
+  if (N_D2D_Graphics_Driver::available()) return new N_D2D_Graphics_Driver();
   return new N_GDI_Graphics_Driver();
-#endif
 }
 
 

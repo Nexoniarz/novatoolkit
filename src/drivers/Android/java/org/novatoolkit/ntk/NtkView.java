@@ -22,7 +22,8 @@ final class NtkView extends SurfaceView implements SurfaceHolder.Callback {
   // ------------------------------------------------------------------ n_android_jni.cxx
   static native void size(int w, int h, int l, int t, int r, int b, int ime, float density);
   static native void redraw();
-  static native void touch(int action, float x, float y, long ms);
+  static native void touch(int id, int action, float x, float y, long ms);
+  static native void pen(int action, float x, float y, int button, boolean eraser, float pressure, float tiltX, float tiltY, int meta, long ms);
   static native void mouse(int action, float x, float y, int buttons, int button, int meta, long ms);
   static native void wheel(float x, float y, float dx, float dy);
   static native void key(boolean down, int code, int letter, int meta);
@@ -249,18 +250,58 @@ final class NtkView extends SurfaceView implements SurfaceHolder.Callback {
     if (changed == 0) mouse(0, e.getX(), e.getY(), now, 0, e.getMetaState(), e.getEventTime());
   }
 
-  private int finger = -1;
+  // A pen: presses like a mouse, and tells how hard
+  private static boolean isPen(MotionEvent e) {
+    int t = e.getToolType(0);
+    return t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER;
+  }
+  private int penButton = 0;
+  private void pen(int action, float x, float y, float pressure, float tilt, float direction, MotionEvent e) {
+    double lean = Math.sin(tilt);                // 0 upright; the direction is 0 when it points up
+    float tx = (float)Math.toDegrees(Math.atan2(Math.sin(direction) * lean, Math.cos(tilt)));
+    float ty = (float)Math.toDegrees(Math.atan2(-Math.cos(direction) * lean, Math.cos(tilt)));
+    pen(action, x, y, penButton, e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER, pressure, tx, ty, e.getMetaState(), e.getEventTime());
+  }
+  private void pen(MotionEvent e, int action) {
+    pen(action, e.getX(), e.getY(), e.getPressure(), e.getAxisValue(MotionEvent.AXIS_TILT), e.getOrientation(), e);
+  }
+  private void pen(MotionEvent e) {
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN:
+        penButton = (e.getButtonState() & (MotionEvent.BUTTON_STYLUS_PRIMARY | MotionEvent.BUTTON_SECONDARY)) != 0 ? 3 : 1;
+        requestUnbufferedDispatch(e);
+        pen(e, 0);
+        pen(e, 1);
+        break;
+      case MotionEvent.ACTION_MOVE:              // several places come at once
+        for (int h = 0; h < e.getHistorySize(); h++)
+          pen(0, e.getHistoricalX(h), e.getHistoricalY(h), e.getHistoricalPressure(h),
+              e.getHistoricalAxisValue(MotionEvent.AXIS_TILT, h), e.getHistoricalOrientation(h), e);
+        pen(e, 0);
+        break;
+      case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
+        if (penButton != 0) pen(e, 2);
+        penButton = 0;
+        break;
+      case MotionEvent.ACTION_HOVER_ENTER: case MotionEvent.ACTION_HOVER_MOVE:
+        pen(0, e.getX(), e.getY(), 0, e.getAxisValue(MotionEvent.AXIS_TILT), e.getOrientation(), e);
+        break;
+      case MotionEvent.ACTION_HOVER_EXIT:        // also comes right before it touches
+        if (penButton == 0) pen(e, 3);
+        break;
+    }
+  }
+
   @Override public boolean onTouchEvent(MotionEvent e) {
     if (isMouse(e)) { mouse(e); return true; }
+    if (isPen(e)) { pen(e); return true; }
     int a = e.getActionMasked(), i = e.getActionIndex();
-    if (a == MotionEvent.ACTION_DOWN) { finger = e.getPointerId(0); touch(0, e.getX(), e.getY(), e.getEventTime()); }
-    else if (a == MotionEvent.ACTION_MOVE) {
-      int k = e.findPointerIndex(finger);
-      if (k >= 0) touch(1, e.getX(k), e.getY(k), e.getEventTime());
-    } else if (a == MotionEvent.ACTION_UP || (a == MotionEvent.ACTION_POINTER_UP && e.getPointerId(i) == finger)) {
-      if (finger >= 0) touch(2, e.getX(i), e.getY(i), e.getEventTime());
-      finger = -1;
-    } else if (a == MotionEvent.ACTION_CANCEL) { if (finger >= 0) touch(3, e.getX(), e.getY(), e.getEventTime()); finger = -1; }
+    long t = e.getEventTime();
+    if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) touch(e.getPointerId(i), 0, e.getX(i), e.getY(i), t);
+    else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) touch(e.getPointerId(i), 2, e.getX(i), e.getY(i), t);
+    else if (a == MotionEvent.ACTION_CANCEL) touch(0, 3, e.getX(), e.getY(), t);
+    else if (a == MotionEvent.ACTION_MOVE)
+      for (int k = 0; k < e.getPointerCount(); k++) touch(e.getPointerId(k), 1, e.getX(k), e.getY(k), t);
     return true;
   }
 
@@ -275,6 +316,7 @@ final class NtkView extends SurfaceView implements SurfaceHolder.Callback {
   @Override public boolean onHoverEvent(MotionEvent e) {
     if (reader.hover(e)) return true;            // a screen reader feels its way
     if (isMouse(e) && e.getActionMasked() != MotionEvent.ACTION_HOVER_EXIT) mouse(e);
+    else if (isPen(e)) pen(e);
     return true;
   }
 

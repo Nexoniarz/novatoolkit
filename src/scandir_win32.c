@@ -25,7 +25,7 @@
 /* Get error message string for last failed WIN32 operation
  * in 'errmsg' (if non-NULL), string size limited to errmsg_sz.
  *
- * NOTE: Copied from: fluid/ExternalCodeEditor_WIN32.cxx
+ * NOTE: Copied from: nuid/ExternalCodeEditor_WIN32.cxx
  *
  * TODO: Verify works in different languages, with utf8 strings.
  * TODO: This should be made available globally to the NTK internals, in case

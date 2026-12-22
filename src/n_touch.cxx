@@ -1,5 +1,5 @@
 //
-// Fingers: what Android and iOS have in common.
+// Fingers and pens: what all platforms have in common.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -10,7 +10,7 @@
 #include "n_touch.h"
 #include <NTK/Ntk.H>
 #include <NTK/N_Group.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Scrollbar.H>
 #include <NTK/N_Valuator.H>
 #include <NTK/N_Window.H>
@@ -20,7 +20,11 @@
 static const int SLOP = 8;                        // a finger isn't still
 static const double LONG = 0.5, TWICE = 0.35;
 
+N_Window *n_touch_in = 0;
+int n_touch_keys = 0;
+
 static N_Window *window_at(int X, int Y) {
+  if (n_touch_in) return n_touch_in;
   for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w))
     if (!w->parent() && X >= w->x() && Y >= w->y() && X < w->x() + w->w() && Y < w->y() + w->h()) return w;
   return 0;
@@ -35,14 +39,29 @@ static int buttons = 0;
 static double last_time = -1;
 static int last_x = 0, last_y = 0, last_button = 0;
 
-void n_pointer_forget(N_Window *w) { if (held == w) held = 0; }
+void n_pointer_forget(N_Window *w) {
+  if (held == w) held = 0;
+  if (n_touch_in == w) n_touch_in = 0;
+}
+
+void n_pointer_now(int what, double pressure, double tilt_x, double tilt_y) {
+  Ntk::e_pointer = what;
+  Ntk::e_pressure = pressure < 0 ? 0 : pressure > 1 ? 1 : pressure;
+  Ntk::e_tilt_x = tilt_x;
+  Ntk::e_tilt_y = tilt_y;
+}
+n_pointer_is::n_pointer_is(int what, double pressure, double tilt_x, double tilt_y)
+  : was_(Ntk::e_pointer), pressure_(Ntk::e_pressure), tilt_x_(Ntk::e_tilt_x), tilt_y_(Ntk::e_tilt_y) {
+  n_pointer_now(what, pressure, tilt_x, tilt_y);
+}
+n_pointer_is::~n_pointer_is() { n_pointer_now(was_, pressure_, tilt_x_, tilt_y_); }
 
 static void place(N_Window *w, int X, int Y, int state) {
   Ntk::e_x_root = X;
   Ntk::e_y_root = Y;
   Ntk::e_x = X - w->x();
   Ntk::e_y = Y - w->y();
-  Ntk::e_state = state | buttons;
+  Ntk::e_state = state | buttons | n_touch_keys;
 }
 
 void n_pointer(int event, int X, int Y, int button, int state, double seconds) {
@@ -165,6 +184,7 @@ void n_touch_stop() {
 }
 
 static void long_cb(void *) {
+  n_pointer_is finger(NTK_POINTER_FINGER);
   if (is == WAITING) { is = HOLDING; if (n_touch_long) n_touch_long(); }
   else if (is == DRAGGING && (!Ntk::pushed() || Ntk::pushed()->as_window()) && !Ntk::grab() && abs(Ntk::e_x_root - down_x) <= SLOP && abs(Ntk::e_y_root - down_y) <= SLOP) {
     n_pointer(NTK_RELEASE, down_x, down_y, 1, 0, down_time);            // nothing wanted the left button
@@ -174,6 +194,7 @@ static void long_cb(void *) {
 }
 
 void n_touch_down(int X, int Y, double t) {
+  n_pointer_is finger(NTK_POINTER_FINGER);
   bool was_flinging = speed != 0;
   n_touch_stop();
   if (is != UP) n_touch_cancel();
@@ -203,6 +224,7 @@ static void start_drag(double t) {
 
 void n_touch_move(int X, int Y, double t) {
   if (is == UP) return;
+  n_pointer_is finger(NTK_POINTER_FINGER);
   if (is == WAITING || is == HOLDING) {
     int dx = X - down_x, dy = Y - down_y;
     if (abs(dx) <= SLOP && abs(dy) <= SLOP) return;
@@ -236,6 +258,7 @@ static void not_there() {                         // no finger, no hover
 }
 
 void n_touch_up(int X, int Y, double t) {
+  n_pointer_is finger(NTK_POINTER_FINGER);
   Ntk::remove_timeout(long_cb);
   int was = is;
   is = UP;
@@ -259,7 +282,7 @@ void n_touch_up(int X, int Y, double t) {
     case SCROLLING: {
       int first = trail_n > 8 ? trail_n - 8 : 0;
       while (first < trail_n && t - trail[first % 8].time > 0.1) first++;
-      if (trail_n - first >= 2 && !N_Icyus::reduced_motion()) {
+      if (trail_n - first >= 2 && !N_Relief::reduced_motion()) {
         double dt = trail[(trail_n - 1) % 8].time - trail[first % 8].time;
         if (dt > 0.005) speed = (trail[(trail_n - 1) % 8].at - trail[first % 8].at) / dt;
       }
@@ -271,6 +294,7 @@ void n_touch_up(int X, int Y, double t) {
 }
 
 void n_touch_cancel() {
+  n_pointer_is finger(NTK_POINTER_FINGER);
   Ntk::remove_timeout(long_cb);
   if (is == DRAGGING) {                           // let go where it does nothing
     n_pointer(NTK_MOVE, -10000, -10000, 1, 0, down_time);
@@ -278,4 +302,81 @@ void n_touch_cancel() {
   }
   is = UP;
   drop_bar();
+}
+
+// ------------------------------------------------------------------ several fingers
+
+static struct { long id; double x, y; bool down; } fingers[2];
+static bool zooming = false;                      // until both are up
+static double apart = 0, zoom_rest = 0;
+
+static double distance() { return hypot(fingers[0].x - fingers[1].x, fingers[0].y - fingers[1].y); }
+
+static void zoom() {
+  double now = distance();
+  if (apart < 1) { apart = now; return; }
+  zoom_rest += (now / apart - 1) * 1000;
+  int by = (int)zoom_rest;
+  if (!by) return;
+  apart = now;
+  zoom_rest -= by;
+  int X = (int)floor((fingers[0].x + fingers[1].x) / 2), Y = (int)floor((fingers[0].y + fingers[1].y) / 2);
+  N_Window *w = n_touch_window(X, Y);
+  if (!w || !w->shown()) return;
+  n_pointer_is finger(NTK_POINTER_FINGER);
+  place(w, X, Y, 0);
+  Ntk::e_dx = 0;
+  Ntk::e_dy = by;
+  Ntk::handle(NTK_ZOOM_GESTURE, w);
+  Ntk::e_dy = 0;
+}
+
+void n_finger(long id, int action, double X, double Y, double t) {
+  int i = fingers[0].down && fingers[0].id == id ? 0 : fingers[1].down && fingers[1].id == id ? 1 : -1;
+  if (action == N_FINGER_DOWN) {
+    if (i < 0) i = !fingers[0].down ? 0 : !fingers[1].down ? 1 : -1;
+    if (i < 0) return;                            // the third one
+    bool other = fingers[!i].down;
+    fingers[i].id = id; fingers[i].x = X; fingers[i].y = Y; fingers[i].down = true;
+    if (!other) { zooming = false; n_touch_down((int)floor(X), (int)floor(Y), t); }
+    else if (!zooming && !Ntk::grab()) {
+      n_touch_cancel();
+      zooming = true;
+    }
+    apart = distance();
+    zoom_rest = 0;
+    return;
+  }
+  if (i < 0) return;
+  fingers[i].x = X; fingers[i].y = Y;
+  if (action == N_FINGER_UP) fingers[i].down = false;
+  if (zooming) { if (fingers[0].down && fingers[1].down) zoom(); }
+  else if (i == 0) {                              // the second one does nothing in a menu
+    if (action == N_FINGER_UP) n_touch_up((int)floor(X), (int)floor(Y), t);
+    else n_touch_move((int)floor(X), (int)floor(Y), t);
+  }
+}
+
+void n_finger_up(long id, double t) {
+  for (int i = 0; i < 2; i++)
+    if (fingers[i].down && fingers[i].id == id) { n_finger(id, N_FINGER_UP, fingers[i].x, fingers[i].y, t); return; }
+}
+
+int n_fingers() { return fingers[0].down + fingers[1].down; }
+
+void n_fingers_cancel() {
+  fingers[0].down = fingers[1].down = false;
+  if (!zooming) n_touch_cancel();
+  zooming = false;
+}
+
+// ------------------------------------------------------------------ a pen
+
+void n_pen(int event, int X, int Y, int button, int state, double t) {
+  if (event == NTK_PUSH) n_touch_stop();
+  n_pointer(event, X, Y, button, state, t);
+}
+
+void n_pen_away() {
+  if (!buttons) not_there();
 }

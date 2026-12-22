@@ -21,9 +21,9 @@
 // Clicking the tab makes that card visible.
 
 #include <NTK/Ntk.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/N_Tabs.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Tooltip.H>
@@ -169,7 +169,7 @@ int N_Tabs::tab_positions() {
     if (o->when() & NTK_WHEN_CLOSED)
       wt += labelsize()/2 + EXTRAGAP;
 
-    tab_width[i] = wt + (N_Icyus::active() ? 2 * N_Icyus::space(ICYUS_SPACE_4) : EXTRASPACE);
+    tab_width[i] = wt + (N_Relief::active() ? 2 * N_Relief::space(16) : EXTRASPACE);
     tab_pos[i+1] = tab_pos[i] + tab_width[i] + BORDER;
     tab_flags[i] = 0;
   }
@@ -203,7 +203,7 @@ int N_Tabs::tab_positions() {
         // no smaller than 8 pixels.
         // Overlap to the left and right of the selection is proportional
         // to the left and right total tabs widths.
-        // The dynamic of this method is really nice to watch: start FLUID and
+        // The dynamic of this method is really nice to watch: start NUID and
         // edit test/tabs. Select any tab and change the label to make the tab
         // wider and smaller. All other tabs will move nicely to make room for
         // the bigger label. Even if two tabs are each wider than N_Tabs.
@@ -509,8 +509,9 @@ void N_Tabs::draw_overflow_menu_button() {
   }
   H -= OV_BORDER;
   X = turn(this, X, H);
-  draw_box(box(), X, Y, H, H, color());
-  N_Rect r(X, Y, H, H);
+  if (N_Relief::active()) n_relief_key(X, Y, H, H, -1, color(), 0, active_r() != 0);
+  else draw_box(box(), X, Y, H, H, color());
+  N_Rect r(X, Y, H, N_Relief::active() ? H - n_relief_lip(H) : H);
   // labelcolor() is historically used to contrast selectioncolor() and is
   // useless her, so we fall back to contrast the background color on the
   // gray ramp.
@@ -549,7 +550,7 @@ int N_Tabs::handle(int event) {
   N_Widget *o;
   int i;
 
-  if (N_Icyus::active() && (event == NTK_MOVE || event == NTK_ENTER || event == NTK_LEAVE)) {
+  if (N_Relief::active() && (event == NTK_MOVE || event == NTK_ENTER || event == NTK_LEAVE)) {
     int hv = -1;
     if (event != NTK_LEAVE) {
       N_Widget *t = which(Ntk::event_x(), Ntk::event_y());
@@ -847,7 +848,7 @@ void N_Tabs::draw() {
     clear_damage();
     return;
   }
-  if (N_Icyus::active()) { draw_icyus(); return; }
+  if (N_Relief::active()) { draw_relief(); return; }
 
   N_Widget *selected_child = value();        // return the first visible child and hide all others
   tab_positions();
@@ -1131,7 +1132,6 @@ N_Tabs::N_Tabs(int X, int Y, int W, int H, const char *L) :
   tab_align_ = NTK_ALIGN_CENTER;
   has_overflow_menu = 0;
   hover_ = -1;
-  icyus_sel_ = 0;
 }
 
 /**
@@ -1248,11 +1248,10 @@ void N_Tabs::handle_overflow(int ov) {
 
 
 /*
-  Icyus tabs: a row of labels over a thin line. The chosen one is in the
-  accent colour with a short gradient line under it that grows out from
-  its start; hover shows the usual state layer. The page has no frame.
+  ReliefUI tabs: quiet keys over a thin line. The chosen one stands up,
+  others rise under the pointer. The page has no frame.
 */
-void N_Tabs::draw_icyus() {
+void N_Tabs::draw_relief() {
   N_Widget *sel = value();
   tab_positions();
   int selected = find(sel);
@@ -1261,25 +1260,18 @@ void N_Tabs::draw_icyus() {
   bool top = H >= 0;
   int th = top ? H : -H;
   int ty = top ? y() : y() + h() - th;
-  N_Color bg = n_icyus_parent_bg(this);
+  N_Color bg = n_relief_parent_bg(this);
   N_Color page = (sel && sel->color() != NTK_BACKGROUND_COLOR) ? sel->color() : bg;
 
   if (damage() & (NTK_DAMAGE_ALL | NTK_DAMAGE_SCROLL)) {
     if (sel) value(sel);
   }
 
-  // the indicator grows again when the chosen tab changes
-  if (sel != icyus_sel_) {
-    if (icyus_sel_) N_Motion::set(this, 0, 0);
-    icyus_sel_ = sel;
-  }
-  double grow = N_Motion::value(this, 0, 1, N_MOTION_FAST);
-
   if (damage() & (NTK_DAMAGE_ALL | NTK_DAMAGE_EXPOSE | NTK_DAMAGE_SCROLL)) {
     n_push_clip(x(), ty, w(), th);
     n_rectf(x(), ty, w(), th, bg);
     // the line along the whole bar
-    n_rectf(x(), top ? ty + th - 1 : ty, w(), 1, N_Icyus::color(ICYUS_OUTLINE_VARIANT));
+    n_rectf(x(), top ? ty + th - 1 : ty, w(), 1, N_Relief::color(RELIEF_LINE));
 
     for (int i = 0; i < children(); i++) {
       N_Widget *o = child(i);
@@ -1288,54 +1280,37 @@ void N_Tabs::draw_icyus() {
       if (tab_width[i] < W) W = tab_width[i];
       x1 = turn(this, x1, W);
       bool is_sel = (i == selected);
-      double r = N_Icyus::shape(ICYUS_SHAPE_MD);
-
-      if (i == hover_ && active_r()) {
-        N_Color layer = N_Icyus::mix(bg, N_Icyus::color(ICYUS_ON_SURFACE),
-                                     (float)(Ntk::pushed() == this ? ICYUS_STATE_PRESSED : ICYUS_STATE_HOVER));
-        if (top) n_icyus_rrect4_fill(x1, ty, W, th - 1, r, r, 0, 0, layer);
-        else     n_icyus_rrect4_fill(x1, ty + 1, W, th - 1, 0, 0, r, r, layer);
-      }
+      bool over = i == hover_ && active_r() && o->active();
+      // the key: some air to the line and to its neighbours
+      int air = th >= 28 ? 4 : 2, kx = x1 + 1, kw = W - 2, kh = th - air - 1, ky = top ? ty : ty + 1 + air, lip = n_relief_lip(kh);
+      if (is_sel || over) n_relief_key(kx, ky, kw, kh, -1, N_Relief::color(RELIEF_KEY), over && !is_sel && Ntk::pushed() == this ? 1 : 0, active_r() != 0, lip, over ? 1 : 0);
 
       // close cross, if the tab can be closed
       int wc = 0;
       if (o->when() & NTK_WHEN_CLOSED) {
-        int sz = labelsize() / 2, sy = (th - sz) / 2;
-        n_draw_symbol("@3+", n_rtl ? x1 + W - EXTRASPACE / 2 - sz : x1 + EXTRASPACE / 2, ty + sy, sz, sz, N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
+        int sz = labelsize() / 2, sy = ky - ty + (kh - lip - sz) / 2;
+        n_draw_symbol("@3+", n_rtl ? x1 + W - EXTRASPACE / 2 - sz : x1 + EXTRASPACE / 2, ty + sy, sz, sz, N_Relief::color(RELIEF_TEXT_SECONDARY));
         wc = sz + EXTRAGAP;
       }
 
       N_Color oc = o->labelcolor();
       N_Font of = o->labelfont();
-      N_Color lc = is_sel ? N_Icyus::color(ICYUS_PRIMARY)
-                          : (oc == NTK_FOREGROUND_COLOR ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : oc);
+      N_Color lc = is_sel || over ? oc
+                          : (oc == NTK_FOREGROUND_COLOR ? N_Relief::color(RELIEF_TEXT_SECONDARY) : oc);
       if (!active_r() || !o->active()) lc = n_inactive(lc);
       o->labelcolor(lc);
       if (is_sel && of == NTK_HELVETICA) o->labelfont(NTK_HELVETICA_BOLD);
       int prev = n_draw_shortcut;
       n_draw_shortcut = 1;
       n_push_clip(x1, ty, W, th);          // squeezed tabs must not run into the next
-      o->draw_label(n_rtl ? x1 : x1 + wc, ty, W - wc, th, tab_align());
+      o->draw_label(n_rtl ? x1 : x1 + wc, ky, W - wc, kh - lip, tab_align());
       n_pop_clip();
       n_draw_shortcut = prev;
       o->labelcolor(oc);
       o->labelfont(of);
 
-      if (is_sel) {
-        // 3px line, 20% in from each side, top corners round, accent to signal
-        int iw = (int)(W * 0.6), ix = x1 + (W - iw) / 2;
-        int gw = (int)(iw * grow + 0.5);
-        if (gw > iw) gw = iw;
-        if (gw > 0) {
-          int iy = top ? ty + th - 3 : ty;
-          N_Color from = N_Icyus::color(ICYUS_PRIMARY), to = N_Icyus::color(ICYUS_SIGNAL);
-          n_push_clip(n_rtl ? ix + iw - gw : ix, iy, gw, 3);
-          n_icyus_gradient_pill(ix, iy, iw, 6, n_rtl ? to : from, n_rtl ? from : to);
-          n_pop_clip();
-        }
-        if (Ntk::focus() == this && N_Icyus::focus_visible())
-          n_icyus_rrect_line(x1 + 2, ty + 2, W - 4, th - 4, r, N_Icyus::color(ICYUS_SIGNAL), 2);
-      }
+      if (is_sel && Ntk::focus() == this && N_Relief::focus_visible())
+        n_relief_focus_ring(kx, ky, kw, kh - lip, n_relief_key_radius(kw, kh));
     }
     n_pop_clip();
     if (overflow_type == OVERFLOW_PULLDOWN) check_overflow_menu();

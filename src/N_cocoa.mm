@@ -22,6 +22,7 @@ extern "C" {
 #include <string>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
+#include "n_touch.h"
 #include "N_Window_Driver.H"
 #include "N_Screen_Driver.H"
 #include "N_Timeout.h"
@@ -86,8 +87,8 @@ int n_mac_os_version = N_Darwin_System_Driver::calc_mac_os_version();         //
 void *n_capture = 0;                   // (NSWindow*) we need this to compensate for a missing(?) mouse capture
 FLWindow *n_window;
 
-void n_icyus_mac_dress(N_Window *);                        // n_icyus_mac.mm
-void n_icyus_mac_blur(NSWindow *, int radius);
+void n_relief_mac_dress(N_Window *);                        // n_relief_mac.mm
+void n_relief_mac_blur(NSWindow *, int radius);
 NSArray *n_mac_a11y_children(N_Window *);                  // n_nsaccessibility.mm
 id n_mac_a11y_focus(N_Window *);
 id n_mac_a11y_at(N_Window *, NSPoint);
@@ -1061,6 +1062,8 @@ static void cocoaMagnifyHandler(NSEvent *theEvent)
 /*
  * Cocoa Mouse Button Handler
  */
+static BOOL pen_eraser = NO;                      // the pen near the tablet is turned round
+
 static void cocoaMouseHandler(NSEvent *theEvent)
 {
   static int keysym[] = { 0, NTK_Button+1, NTK_Button+3, NTK_Button+2, NTK_Button+4, NTK_Button+5 };
@@ -1082,6 +1085,15 @@ static void cocoaMouseHandler(NSEvent *theEvent)
   int sendEvent = 0;
 
   NSEventType etype = [theEvent type];
+  // a pen: its mouse events say more. Which end it is comes when it gets near the tablet.
+  if (etype != NSEventTypeMouseEntered && etype != NSEventTypeMouseExited) {
+    NSEventSubtype subtype = [theEvent subtype];
+    if (subtype == NSEventSubtypeTabletProximity) pen_eraser = [theEvent pointingDeviceType] == NSPointingDeviceTypeEraser;
+    if (subtype == NSEventSubtypeTabletPoint) {
+      NSPoint tilt = [theEvent tilt];             // from -1 to 1; up is positive
+      n_pointer_now(pen_eraser ? NTK_POINTER_ERASER : NTK_POINTER_PEN, [theEvent pressure], tilt.x * 90, -tilt.y * 90);
+    } else n_pointer_now(NTK_POINTER_MOUSE);
+  }
   if (etype == NSEventTypeLeftMouseDown || etype == NSEventTypeRightMouseDown ||
       etype == NSEventTypeOtherMouseDown) {
     if (btn == 1) Ntk::e_state |= NTK_BUTTON1;
@@ -1313,7 +1325,7 @@ static FLWindowDelegate *flwindowdelegate_instance = nil;
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_14
   FLView *view = (FLView*)[nsw contentView];
   if (views_use_CA && [view did_view_resolution_change]) {
-    if (window->as_gl_window() && Ntk::use_high_res_GL()) [view setNeedsDisplay:YES]; // necessary with  macOS ≥ 10.14.2; harmless before
+    if (window->has_own_surface() && (!window->as_gl_window() || Ntk::use_high_res_GL())) [view setNeedsDisplay:YES]; // necessary with  macOS ≥ 10.14.2; harmless before
   }
 #endif
   if (window == starting_moved_window) {
@@ -1425,7 +1437,7 @@ static FLWindowDelegate *flwindowdelegate_instance = nil;
   N_Cocoa_Window_Driver::driver(window)->view_resized(0);
   update_e_xy_and_e_xy_root(nsw);
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_14
-  if (views_use_CA && !window->as_gl_window()) {
+  if (views_use_CA && !window->has_own_surface()) {
     [view reset_aux_bitmap];
     window->redraw();
   }
@@ -2401,7 +2413,7 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
     N_Window *window = [(FLWindow*)[self window] getFl_Window];
     N_Cocoa_Window_Driver *d = N_Cocoa_Window_Driver::driver(window);
     bool previous = d->mapped_to_retina();
-    NSView *view = (!views_use_CA && window->parent() && !window->as_gl_window()) ?
+    NSView *view = (!views_use_CA && window->parent() && !window->has_own_surface()) ?
                       [n_xid(window->top_window()) contentView] : self;
     if (view) {
       NSSize s = [view convertSizeToBacking:NSMakeSize(10, 10)]; // 10.7
@@ -2411,7 +2423,7 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
     if (retval) {
       d->changed_resolution(true);
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_14
-      if (views_use_CA && !window->as_gl_window() ) {
+      if (views_use_CA && !window->has_own_surface() ) {
         [self reset_aux_bitmap];
         window->redraw();
       }
@@ -2495,13 +2507,13 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
   CGContextRef destination = NULL;
   if (views_use_CA) {
     destination = [[NSGraphicsContext currentContext] CGContext];
-    if (!aux_bitmap && !window->as_gl_window()) [self create_aux_bitmap:destination retina:d->mapped_to_retina()];
+    if (!aux_bitmap && !window->has_own_surface()) [self create_aux_bitmap:destination retina:d->mapped_to_retina()];
   }
 #endif
   through_drawRect = YES;
   if (window->damage()) d->N_Window_Driver::flush();
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_14
-  if (destination) { // can be NULL with gl_start/gl_finish
+  if (destination && aux_bitmap) { // NULL with gl_start/gl_finish, and in windows that OpenGL or Metal draws
     if (n_mac_os_version < 101600 && CGBitmapContextGetBytesPerRow(aux_bitmap) == CGBitmapContextGetBytesPerRow(destination)) {
       memcpy(CGBitmapContextGetData(destination), CGBitmapContextGetData(aux_bitmap),
              CGBitmapContextGetHeight(aux_bitmap) * CGBitmapContextGetBytesPerRow(aux_bitmap));
@@ -2652,6 +2664,9 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
 }
 - (void)scrollWheel:(NSEvent *)theEvent {
   cocoaMouseWheelHandler(theEvent);
+}
+- (void)tabletProximity:(NSEvent *)theEvent {
+  pen_eraser = [theEvent isEnteringProximity] && [theEvent pointingDeviceType] == NSPointingDeviceTypeEraser;
 }
 - (void)magnifyWithEvent:(NSEvent *)theEvent {
   cocoaMagnifyHandler(theEvent);
@@ -3083,7 +3098,7 @@ static FLTextInputContext* fltextinputcontext_instance = nil;
  */
 void N_Cocoa_Window_Driver::flush()
 {
-  if (pWindow->as_gl_window()) {
+  if (pWindow->has_own_surface()) {
     N_Window_Driver::flush();
   } else {
     through_Fl_X_flush = YES;
@@ -3224,7 +3239,7 @@ void N_Cocoa_Window_Driver::makeWindow()
     [cw setOpaque:NO]; // shaped windows must be non opaque
     [cw setBackgroundColor:[NSColor clearColor]]; // and with transparent background color
   }
-  translucent_ = wants_translucency() && !w->as_gl_window() && views_use_CA;
+  translucent_ = wants_translucency() && !w->has_own_surface() && views_use_CA;
   if (translucent_) {
     [cw setOpaque:NO];
     [cw setBackgroundColor:[NSColor clearColor]];
@@ -3234,7 +3249,7 @@ void N_Cocoa_Window_Driver::makeWindow()
   x->w = w;
   flx(x);
   if (w->blur_behind()) blur_behind_changed();
-  n_icyus_mac_dress(w);
+  n_relief_mac_dress(w);
   wait_for_expose_value = 1;
   if (!w->parent()) {
     x->next = N_X::first;
@@ -3603,14 +3618,14 @@ void N_Cocoa_Window_Driver::label(const char *name, const char *mininame) {
 void N_Cocoa_Window_Driver::opacity_changed() { [n_xid(pWindow) setAlphaValue:pWindow->opacity()]; }
 
 void N_Cocoa_Window_Driver::translucency_changed() {
-  if (pWindow->parent() || pWindow->as_gl_window() || !views_use_CA) return;
+  if (pWindow->parent() || pWindow->has_own_surface() || !views_use_CA) return;
   translucent_ = wants_translucency();
   [n_xid(pWindow) setOpaque:!translucent_];
   [n_xid(pWindow) setBackgroundColor:translucent_ ? [NSColor clearColor] : [NSColor windowBackgroundColor]];
   pWindow->redraw();
 }
 
-void N_Cocoa_Window_Driver::blur_behind_changed() { n_icyus_mac_blur(n_xid(pWindow), pWindow->blur_behind() ? 24 : 0); }
+void N_Cocoa_Window_Driver::blur_behind_changed() { n_relief_mac_blur(n_xid(pWindow), pWindow->blur_behind() ? 24 : 0); }
 
 void N_Cocoa_Window_Driver::clear_to_transparent() {       // inside the clip
   CGContextRef c = (CGContextRef)N_Graphics_Driver::default_driver().gc();
@@ -4619,12 +4634,12 @@ static void write_bitmap_inside(NSBitmapImageRep *to, int to_width, NSBitmapImag
 
 
 static NSBitmapImageRep* GL_rect_to_nsbitmap(N_Window *win, int x, int y, int w, int h)
-// captures a rectangle from a GL window and returns it as an allocated NSBitmapImageRep
+// captures a rectangle from a GL or Metal window and returns it as an allocated NSBitmapImageRep
 // the capture has high res on retina
 {
-  N_Device_Plugin *plugin = N_Device_Plugin::opengl_plugin();
-  if (!plugin) return nil;
-  N_RGB_Image *img = plugin->rectangle_capture(win, x, y, w, h);
+  N_Device_Plugin *plugin = win->as_gl_window() ? N_Device_Plugin::opengl_plugin() : 0;
+  N_RGB_Image *img = plugin ? plugin->rectangle_capture(win, x, y, w, h) : win->own_surface_image(x, y, w, h);
+  if (!img) return nil;
   NSBitmapImageRep* bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:img->w() pixelsHigh:img->h() bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:4*img->w() bitsPerPixel:32];
   if (img->d() == 4) memcpy([bitmap bitmapData], img->array, 4*img->data_w()*img->data_h());
   else {
@@ -4667,7 +4682,7 @@ static NSBitmapImageRep* rect_to_NSBitmapImageRep(N_Window *win, int x, int y, i
     NSBitmapImageRep *bitmap = nil;
     NSRect rect;
     float s = N_Graphics_Driver::default_driver().scale();
-    if (win->as_gl_window() && y >= 0) {
+    if (win->has_own_surface() && y >= 0) {
       bitmap = GL_rect_to_nsbitmap(win, x, y, w, h);
     }
 #if MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_14

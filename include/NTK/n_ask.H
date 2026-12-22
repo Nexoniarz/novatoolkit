@@ -123,7 +123,7 @@ NTK_EXPORT void n_message_title(const char *title);
 NTK_EXPORT void n_message_title_default(const char *title);
 
 NTK_EXPORT void n_message_icon_label(const char *str);
-/** The next dialog's main button deletes or discards something: Icyus
+/** The next dialog's main button deletes or discards something: ReliefUI
   draws it red. One-shot, like n_message_icon_label(). */
 NTK_EXPORT void n_message_danger();
 

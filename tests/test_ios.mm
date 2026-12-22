@@ -115,9 +115,9 @@ TEST(ios_voiceover) {
   n_ios_a11y_test(false);
 }
 
-TEST(ios_has_mona_sans) {
+TEST(ios_has_plex) {
   n_font(NTK_HELVETICA, 14);
-  CHECK_EQ(std::string(Ntk::get_font(NTK_HELVETICA)), "Mona Sans");
+  CHECK_EQ(std::string(Ntk::get_font(NTK_HELVETICA)), "IBM Plex Sans");
   double normal = n_width("Hamburgefonstiv");
   n_font(NTK_HELVETICA_BOLD, 14);
   CHECK(n_width("Hamburgefonstiv") > normal + 1);

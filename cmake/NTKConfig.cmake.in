@@ -9,7 +9,7 @@
 #  NTK_VERSION           - NTK version string ("x.y.z")
 #  NTK_INCLUDE_DIRS      - NTK include directories
 #  NTK_LIBRARIES         - list of built NTK libraries
-#  NTK_FLUID_EXECUTABLE  - needed by the function NTK_RUN_FLUID
+#  NTK_NUID_EXECUTABLE  - needed by the function NTK_RUN_NUID
 #                           (or the deprecated ntk_wrap_ui() CMake command)
 #
 # It defines the following deprecated variables for backwards
@@ -27,7 +27,7 @@
 # Please see docs/getting-started.md for more info on how to do this.
 #
 
-# Optional: Create backwards compatible aliases for libraries and fluid.
+# Optional: Create backwards compatible aliases for libraries and nuid.
 # This is enabled in NTK 1.4.0 to simplify migration of user projects
 # from "classic" (1.3.x) to "modern" CMake and will likely be removed
 # in a later NTK version (maybe 1.4.x, x>2, or 1.5.0).
@@ -37,8 +37,9 @@ set(NTK_CREATE_COMPATIBILITY_ALIASES TRUE)
 set(NTK_VERSION @NTK_VERSION@)
 
 include(${CMAKE_CURRENT_LIST_DIR}/NTK-Targets.cmake)
-if(IOS)
-  include(${CMAKE_CURRENT_LIST_DIR}/ntk-ios.cmake)           # ntk_ios_app()
+if(IOS OR ANDROID)
+  include(@NTK_APPS_DIR@/ntk-ios.cmake)                      # ntk_ios_app()
+  include(@NTK_APPS_DIR@/ntk-android.cmake)                  # ntk_android_app()
 endif()
 
 set(NTK_INCLUDE_DIRS "@INCLUDE_DIRS@")
@@ -50,38 +51,38 @@ set(NTK_INCLUDE_DIR "${NTK_INCLUDE_DIRS}")
 
 if(CMAKE_CROSSCOMPILING)
 
-  # Find a fluid executable on the build host to be able to build fluid programs
+  # Find a nuid executable on the build host to be able to build nuid programs
 
-  find_program(NTK_FLUID_HOST
-    NAMES fluid fluid.exe
+  find_program(NTK_NUID_HOST
+    NAMES nuid nuid.exe
     PATHS ENV PATH
     NO_DEFAULT_PATH
     NO_CMAKE_FIND_ROOT_PATH
   )
 
-  if(NTK_FLUID_HOST)
+  if(NTK_NUID_HOST)
 
     if(0) # Experimental: currently not used
-      # Import a special 'fluid' target called 'fluid-host' (ntk::fluid-host)
-      # Note: this is "the same as" the CMake variable NTK_FLUID_EXECUTABLE
-      add_executable(fluid-host IMPORTED)
-      set_target_properties(fluid-host
-        PROPERTIES IMPORTED_LOCATION ${NTK_FLUID_HOST}
+      # Import a special 'nuid' target called 'nuid-host' (ntk::nuid-host)
+      # Note: this is "the same as" the CMake variable NTK_NUID_EXECUTABLE
+      add_executable(nuid-host IMPORTED)
+      set_target_properties(nuid-host
+        PROPERTIES IMPORTED_LOCATION ${NTK_NUID_HOST}
       )
-      add_executable(ntk::fluid-host ALIAS fluid-host)
-      set(NTK_FLUID_EXECUTABLE ntk::fluid-host)
+      add_executable(ntk::nuid-host ALIAS nuid-host)
+      set(NTK_NUID_EXECUTABLE ntk::nuid-host)
 
     else()
 
-      set(NTK_FLUID_EXECUTABLE "${NTK_FLUID_HOST}")
+      set(NTK_NUID_EXECUTABLE "${NTK_NUID_HOST}")
 
     endif()
 
-  else() # fluid not found on build host
+  else() # nuid not found on build host
 
-    message(STATUS "NTKConfig.cmake (cross-compiling): fluid not found on the build host")
-    # note: this assigns "NTK_FLUID_HOST-NOTFOUND" and running fluid will fail
-    set(NTK_FLUID_EXECUTABLE "${NTK_FLUID_HOST}")
+    message(STATUS "NTKConfig.cmake (cross-compiling): nuid not found on the build host")
+    # note: this assigns "NTK_NUID_HOST-NOTFOUND" and running nuid will fail
+    set(NTK_NUID_EXECUTABLE "${NTK_NUID_HOST}")
 
   endif()
 
@@ -114,34 +115,34 @@ else(CMAKE_CROSSCOMPILING)
     _ntk_make_alias(ntk ntk::ntk)
     _ntk_make_alias(ntk-shared ntk::ntk-shared)
 
-    _ntk_make_alias(fluid ntk::fluid)
-    _ntk_make_alias(fluid-cmd ntk::fluid-cmd)
+    _ntk_make_alias(nuid ntk::nuid)
+    _ntk_make_alias(nuid-cmd ntk::nuid-cmd)
 
     _ntk_make_alias(ntk-options ntk::options)
     _ntk_make_alias(ntk-options-cmd ntk::options-cmd)
 
-    foreach(target cairo forms gl images jpeg png z)
+    foreach(target cairo forms gl vulkan metal images jpeg png z)
       _ntk_make_alias(ntk_${target} ntk::${target})
       _ntk_make_alias(ntk_${target}-shared ntk::${target}-shared)
     endforeach()
 
   endif() # Create aliases ...
 
-  # set NTK_FLUID_EXECUTABLE: try to use the ntk::target name if it
-  # exists and fall back to 'fluid-cmd' or 'fluid' if not. This will
-  # eventually call the build host's fluid if found in the users's PATH
+  # set NTK_NUID_EXECUTABLE: try to use the ntk::target name if it
+  # exists and fall back to 'nuid-cmd' or 'nuid' if not. This will
+  # eventually call the build host's nuid if found in the users's PATH
 
-  if(TARGET ntk::fluid-cmd)  # Windows only
-    set(NTK_FLUID_EXECUTABLE ntk::fluid-cmd)
-  elseif(TARGET ntk::fluid)
-    set(NTK_FLUID_EXECUTABLE ntk::fluid)
+  if(TARGET ntk::nuid-cmd)  # Windows only
+    set(NTK_NUID_EXECUTABLE ntk::nuid-cmd)
+  elseif(TARGET ntk::nuid)
+    set(NTK_NUID_EXECUTABLE ntk::nuid)
   elseif(WIN32)
-    set(NTK_FLUID_EXECUTABLE fluid-cmd)
+    set(NTK_NUID_EXECUTABLE nuid-cmd)
   else()
-    set(NTK_FLUID_EXECUTABLE fluid)
+    set(NTK_NUID_EXECUTABLE nuid)
   endif()
 
 endif(CMAKE_CROSSCOMPILING)
 
 # Debug: should be commented out
-# message(STATUS "NTKConfig.cmake: NTK_FLUID_EXECUTABLE = '${NTK_FLUID_EXECUTABLE}'")
+# message(STATUS "NTKConfig.cmake: NTK_NUID_EXECUTABLE = '${NTK_NUID_EXECUTABLE}'")

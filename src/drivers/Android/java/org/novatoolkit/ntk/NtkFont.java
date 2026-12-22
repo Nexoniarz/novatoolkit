@@ -20,9 +20,9 @@ final class NtkFont {
     Typeface t = null;
     if (family.startsWith("/")) {
       try {
-        t = new Typeface.Builder(family).setFontVariationSettings("'wght' " + weight + ", 'ital' " + (italic ? 1 : 0)).build();
+        t = new Typeface.Builder(family).build();
       } catch (RuntimeException e) { }
-      if (t != null && italic) paint.setTextSkewX(-0.2f);     // this file has no slanted letters
+      if (t != null && italic && !family.contains("Italic")) paint.setTextSkewX(-0.2f);     // this file has no slanted letters
       if (t == null) family = "sans-serif";
     }
     if (t == null) t = Typeface.create(family, weight >= 600 ? (italic ? Typeface.BOLD_ITALIC : Typeface.BOLD)

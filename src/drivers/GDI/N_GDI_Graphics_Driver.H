@@ -28,14 +28,6 @@
 #include <stdlib.h>
 #include <config.h>
 
-#if USE_GDIPLUS
-#  if defined(_MSC_VER)
-#    include <objidl.h>
-#  else
-#    include <wtypes.h> // for PROPID needed with gcc 4.9.0 but not with 4.9.3
-#  endif
-#  include <gdiplus.h>
-#endif
 
 /**
   \brief The Windows-specific graphics driver class.
@@ -48,10 +40,10 @@ private:
   int depth; // to support translation
   POINT *origins; // to support translation
   void set_current_() NTK_OVERRIDE;
-  void draw_fixed(N_Pixmap *pxm, int XP, int YP, int WP, int HP, int cx, int cy) NTK_OVERRIDE;
-  void draw_fixed(N_Bitmap *pxm, int XP, int YP, int WP, int HP, int cx, int cy) NTK_OVERRIDE;
   void make_unused_color_(unsigned char &r, unsigned char &g, unsigned char &b, int color_count, void **data) NTK_OVERRIDE;
 protected:
+  void draw_fixed(N_Pixmap *pxm, int XP, int YP, int WP, int HP, int cx, int cy) NTK_OVERRIDE;
+  void draw_fixed(N_Bitmap *pxm, int XP, int YP, int WP, int HP, int cx, int cy) NTK_OVERRIDE;
   void draw_fixed(N_RGB_Image *rgb, int XP, int YP, int WP, int HP, int cx, int cy) NTK_OVERRIDE;
   void cache(N_RGB_Image *rgb) NTK_OVERRIDE;
   HDC gc_;
@@ -178,54 +170,5 @@ public:
   void copy_offscreen(int x, int y, int w, int h, N_Offscreen bitmap, int srcx, int srcy) NTK_OVERRIDE;
 };
 
-#if USE_GDIPLUS
-
-class N_GDIplus_Graphics_Driver : public N_GDI_Graphics_Driver {
-  friend class N_Graphics_Driver;
-private:
-  Gdiplus::Color gdiplus_color_;
-  Gdiplus::Pen *pen_;
-  Gdiplus::SolidBrush *brush_;
-  // The code below ensures that a connection to GDIplus is only made once, and that the
-  // matching connection shutdown is also done exactly once.
-  enum {
-        STATE_CLOSED = 0,           // no connection, token is invalid
-        STATE_STARTUP,              // attempt to start up, avoid recursions for whatever reason
-        STATE_OPEN,                 // connection was successful and the token is valid
-        STATE_SHUTDOWN              // shutting down the gdi connection, avoid possible recursion
-  };
-  static int gdiplus_state_;        // reflect the state of the GDIplus driver connection
-  static ULONG_PTR gdiplus_token_;  // the token that GDIplus gives to us
-public:
-  N_GDIplus_Graphics_Driver();
-  virtual ~N_GDIplus_Graphics_Driver();
-  bool active;
-  static void shutdown(void);
-  void color(N_Color c) NTK_OVERRIDE;
-  N_Color color() NTK_OVERRIDE { return color_; }
-  void color(uchar r, uchar g, uchar b) NTK_OVERRIDE;
-  void line(int x, int y, int x1, int y1) NTK_OVERRIDE;
-  void line(int x, int y, int x1, int y1, int x2, int y2) NTK_OVERRIDE;
-  void loop(int x0, int y0, int x1, int y1, int x2, int y2) NTK_OVERRIDE;
-  void loop(int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3) NTK_OVERRIDE;
-  void polygon(int x0, int y0, int x1, int y1, int x2, int y2) NTK_OVERRIDE;
-  void polygon(int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3) NTK_OVERRIDE;
-  void line_style(int style, int width, char* dashes) NTK_OVERRIDE;
-  void arc_unscaled(int x, int y, int w, int h, double a1, double a2) NTK_OVERRIDE;
-  void pie_unscaled(int x, int y, int w, int h, double a1, double a2) NTK_OVERRIDE;
-  void draw_circle(int x, int y, int d, N_Color c) NTK_OVERRIDE;
-  void transformed_vertex(double xf, double yf) NTK_OVERRIDE;
-  void vertex(double x,double y) NTK_OVERRIDE;
-  void end_points() NTK_OVERRIDE;
-  void end_line() NTK_OVERRIDE;
-  void end_loop() NTK_OVERRIDE;
-  void end_polygon() NTK_OVERRIDE;
-  void end_complex_polygon() NTK_OVERRIDE;
-  void circle(double x, double y, double r) NTK_OVERRIDE;
-  void antialias(int state) NTK_OVERRIDE;
-  int antialias() NTK_OVERRIDE;
-};
-
-#endif // USE_GDIPLUS
 
 #endif // NTK_GDI_GRAPHICS_DRIVER_H

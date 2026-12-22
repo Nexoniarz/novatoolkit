@@ -23,7 +23,7 @@
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Flex.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Menu_Button.H>
 #include <NTK/N_Nav.H>
 #include <NTK/N_Progress.H>
@@ -112,7 +112,7 @@ int main(int argc, char **argv) {
       search.when(NTK_WHEN_CHANGED);
       N_Button like(0, 0, 10, 10);
       N_Button remove(0, 0, 10, 10);
-      N_Icyus::style(&remove, ICYUS_STYLE_DANGER);
+      N_Relief::style(&remove, RELIEF_STYLE_DANGER);
     top.fixed(&back, 72);
     top.fixed(&like, 72);
     top.fixed(&remove, 84);
@@ -130,7 +130,7 @@ int main(int argc, char **argv) {
       N_Box status(0, 0, 10, 10);
       status.box(NTK_FLAT_BOX);         // clears the text before
       status.align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE);
-      status.labelcolor(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
+      status.labelcolor(N_Relief::color(RELIEF_TEXT_SECONDARY));
       N_Progress bar(0, 0, 10, 10);
       bar.maximum(20000);
     bottom.fixed(&bar, 160);
@@ -176,10 +176,10 @@ int main(int argc, char **argv) {
   N_Action a_all("Select all", 0, [&] { list.select_all(); list.do_callback(); });
   N_Action a_find("Search", NTK_COMMAND + 'f', [&] { split.show_content(true); search.take_focus(); });
   N_Action a_dark("Dark mode", NTK_COMMAND + 'd', [&] {
-    N_Icyus::mode(N_Icyus::is_dark() ? ICYUS_LIGHT : ICYUS_DARK);
+    N_Relief::theme(N_Relief::is_dark() ? RELIEF_LIGHT : RELIEF_DARK);
   });
   a_dark.checkable(true);
-  a_dark.checked(N_Icyus::is_dark());
+  a_dark.checked(N_Relief::is_dark());
   N_Action a_palette("Find action", NTK_COMMAND + NTK_SHIFT + 'p', [&] { N_Command_Palette::show(&win); });
   a_like.group("Song"); a_delete.group("Song"); a_all.group("List"); a_find.group("List"); a_dark.group("View");
 

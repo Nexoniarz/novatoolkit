@@ -26,6 +26,7 @@
 #include <NTK/N_Overlay_Window.H>
 #include <NTK/platform.H>
 #include "N_WinAPI_Window_Driver.H"
+#include "../Direct2D/n_d2d.h"
 #include "N_WinAPI_Screen_Driver.H"
 #include "../GDI/N_GDI_Graphics_Driver.H"
 #include <windows.h>
@@ -318,6 +319,7 @@ void N_WinAPI_Window_Driver::flush_double()
     if (Ntk::cairo_autolink_context()) Ntk::cairo_make_current(pWindow);
 # endif
     draw();
+    n_d2d_flush();
     RestoreDC(n_gc, savedc);
     DeleteDC(n_gc);
     n_graphics_driver->gc(sgc);
@@ -614,7 +616,7 @@ static FARPROC dwm(const char *name) {
 
 bool N_WinAPI_Window_Driver::translucent() {
   static bool can = dwm("DwmEnableBlurBehindWindow") != 0;
-  return can && pWindow->background_opacity() < 1 && !pWindow->parent() && !pWindow->as_gl_window();
+  return can && pWindow->background_opacity() < 1 && !pWindow->parent() && !pWindow->has_own_surface();
 }
 
 void N_WinAPI_Window_Driver::see_through(bool on) {
@@ -653,16 +655,20 @@ void N_WinAPI_Window_Driver::blur_behind_changed() {
 
 void N_WinAPI_Window_Driver::clear_to_transparent() {
   if (n_gdi_backdrop < 0) return;
+  n_d2d_flush();
   RECT r = { 0, 0, see_through_->w, see_through_->h };
   FillRect(n_gdi_backdrop_dc, &r, (HBRUSH)GetStockObject(n_gdi_backdrop ? WHITE_BRUSH : BLACK_BRUSH));
 }
 
-void N_WinAPI_Window_Driver::flush() { if (!flush_see_through()) N_Window_Driver::flush(); }
+void N_WinAPI_Window_Driver::flush() {
+  if (!flush_see_through()) N_Window_Driver::flush();
+  n_d2d_flush();
+}
 
 // False: this is a usual window.
 bool N_WinAPI_Window_Driver::flush_see_through() {
   bool clear = translucent();
-  if (!clear && !(pWindow->parent() && !pWindow->as_gl_window() && driver(pWindow->top_window())->translucent())) return false;
+  if (!clear && !(pWindow->parent() && !pWindow->has_own_surface() && driver(pWindow->top_window())->translucent())) return false;
   if (!shown()) return true;
   RECT r;
   if (!GetClientRect(n_xid(pWindow), &r) || r.right < 1 || r.bottom < 1) return true;
@@ -685,6 +691,7 @@ bool N_WinAPI_Window_Driver::flush_see_through() {
       pWindow->clear_damage(NTK_DAMAGE_ALL);      // all of it, both times
       draw();
       if (pWindow->as_overlay_window() && overlay() == pWindow) pWindow->as_overlay_window()->draw_overlay();
+      n_d2d_flush();
       n_gdi_backdrop = -1;
       n_gdi_backdrop_dc = 0;
       RestoreDC(dc, saved);

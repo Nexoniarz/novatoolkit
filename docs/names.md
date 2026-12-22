@@ -32,12 +32,12 @@ mechanical rename:
 | `#include <FL/Fl_Window.H>` | `#include <NTK/N_Window.H>` |
 | `FLTK_BACKEND`, `FLTK_...` macros | `NTK_BACKEND`, `NTK_...` |
 | `fltk::fltk`, `fltk-config` | `ntk::ntk`, `ntk-config` |
+| FLUID, `fluid`, `fltk_run_fluid()` | NUID, `nuid`, `ntk_run_nuid()` |
 
-`./ntk port my-app` shows what would change in a program, and `--write`
+`build/bin/ntk-port my-app` shows what would change in a program, and `--write`
 changes it. It also lists the lines to look at yourself.
 
-The exact rules NTK itself was converted with are in `scripts/import-fltk.py`
-(`CONTENT_RULES`). FLUID opens `.fl` design files with either `FL_` or `NTK_`
+The exact rules NTK itself was converted with are in `tools/ntk-port/`. NUID opens `.fl` design files with either `FL_` or `NTK_`
 names.
 
 Since the fork, NTK and FLTK develop separately: new NTK features have no

@@ -137,14 +137,14 @@ loading functions by doing:
 Your main program can now create one of your windows by doing
 <tt>new MyWindow(...)</tt>.
 
-You can also use your new window class in FLUID by:
+You can also use your new window class in NUID by:
 
 -# Putting your class definition in a \p MyWindow.H file.
--# Creating a N_Box widget in FLUID.
+-# Creating a N_Box widget in NUID.
 -# In the widget panel fill in the "class" field with \p MyWindow.
-   This will make FLUID produce constructors for your new class.
+   This will make NUID produce constructors for your new class.
 -# In the "Extra Code" field put <tt>\#include "MyWindow.H"</tt>,
-   so that the FLUID output file will compile.
+   so that the NUID output file will compile.
 
 You must put <tt>glwindow->show()</tt> in your main code
 after calling \p show() on the window containing the

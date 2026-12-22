@@ -63,6 +63,14 @@ public:
     char *name;
     struct zwp_text_input_v3 *text_input;
     struct gtk_shell1 *gtk_shell;
+    struct wl_touch *wl_touch;
+    struct wl_surface *touch_focus;               // where the fingers went down
+    struct zwp_tablet_manager_v2 *tablets;
+    struct zwp_tablet_seat_v2 *tablet_seat;
+    struct zwp_tablet_tool_v2 *pen;               // the one within reach
+    struct wl_surface *pen_surface;               // what it is over
+    uint32_t pen_serial;
+    struct wl_surface *pen_cursor;
   };
   struct output { // one record for each screen
     uint32_t id;
@@ -110,6 +118,7 @@ public:
   struct zwp_text_input_manager_v3 *text_input_base;
   struct ext_background_effect_manager_v1 *ext_blur;  // blur behind windows, if the compositor can
   struct org_kde_kwin_blur_manager *kde_blur;
+  struct zwlr_layer_shell_v1 *layer_shell; // panels, docks...: N_Shell_Window. NULL: not here
   struct wp_fractional_scale_manager_v1 *fractional_scale; // NULL: only whole scales
   struct wp_viewporter *viewporter;
   struct zxdg_output_manager_v1 *xdg_output_manager;
@@ -119,6 +128,7 @@ public:
 
 // overridden functions from parent class N_Screen_Driver
   APP_SCALING_CAPABILITY rescalable() NTK_OVERRIDE { return PER_SCREEN_APP_SCALING; }
+  bool shell_windows() NTK_OVERRIDE { return layer_shell != 0; }
   float scale(int n) NTK_OVERRIDE;
   void scale(int n, float f) NTK_OVERRIDE;
   // --- screen configuration

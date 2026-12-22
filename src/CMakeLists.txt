@@ -164,11 +164,11 @@ set(CPPFILES
   n_file_dir.cxx
   n_font.cxx
   n_gleam.cxx
-  n_icyus_boxes.cxx
-  n_icyus_export.cxx
-  n_icyus_portal.cxx
-  n_icyus_windows.cxx
-  N_Icyus.cxx
+  n_relief_boxes.cxx
+  n_relief_export.cxx
+  n_relief_portal.cxx
+  n_relief_windows.cxx
+  N_Relief.cxx
   N_Motion.cxx
   N_Accessible.cxx
   N_Notify.cxx
@@ -196,6 +196,7 @@ set(CPPFILES
   N_Rich_Editor.cxx
   N_Model.cxx
   N_Split_View.cxx
+  N_Shell_Window.cxx
   N_Task.cxx
   n_gtk.cxx
   n_labeltype.cxx
@@ -238,6 +239,10 @@ list(APPEND HEADER_FILES
   ${CMAKE_CURRENT_BINARY_DIR}/../config.h
 )
 
+if(NOT ANDROID AND NOT IOS)                      # there all windows are pictures already
+  list(APPEND CPPFILES N_Layer.cxx)
+endif()
+
 set(GL_HEADER_FILES)  # FIXME: not (yet?) defined
 
 if(NTK_USE_X11 AND NOT NTK_OPTION_PRINT_SUPPORT)
@@ -271,7 +276,7 @@ if(IOS)
     drivers/Quartz/N_Quartz_Graphics_Driver_line_style.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
     drivers/Quartz/n_apple_keys.cxx
-    drivers/Quartz/n_mona_sans.cxx
+    drivers/Quartz/n_plex.cxx
     drivers/UIKit/N_UIKit_Graphics_Driver.cxx
     N_Native_File_Chooser_NTK.cxx
   )
@@ -281,7 +286,7 @@ if(IOS)
     drivers/Mobile/N_Mobile_Screen_Driver.H
     drivers/Mobile/N_Mobile_Window_Driver.H
     drivers/Quartz/N_Font.H
-    drivers/Quartz/n_mona_sans.h
+    drivers/Quartz/n_plex.h
     drivers/Quartz/n_quartz.h
     drivers/Quartz/N_Quartz_Graphics_Driver.H
     drivers/Quartz/N_Quartz_Image_Surface_Driver.H
@@ -323,6 +328,7 @@ elseif(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)
     drivers/Posix/N_Posix_Printer_Driver.cxx
     drivers/X11/N_X11_Screen_Driver.cxx
     drivers/X11/N_X11_Window_Driver.cxx
+    drivers/X11/n_x11_input.cxx
     drivers/Posix/N_Posix_System_Driver.cxx
     drivers/Unix/N_Unix_System_Driver.cxx
     drivers/Unix/N_Unix_Screen_Driver.cxx
@@ -374,6 +380,7 @@ elseif(NTK_USE_X11 AND NOT NTK_BACKEND_WAYLAND)
     drivers/Posix/N_Posix_System_Driver.H
     drivers/X11/N_X11_Screen_Driver.H
     drivers/X11/N_X11_Window_Driver.H
+    drivers/X11/n_x11_input.H
     drivers/Xlib/N_Xlib_Graphics_Driver.H
     drivers/Xlib/N_Font.H
     drivers/Xlib/N_Xlib_Copy_Surface_Driver.H
@@ -420,6 +427,7 @@ elseif(NTK_BACKEND_WAYLAND)
       drivers/Cairo/N_X11_Cairo_Graphics_Driver.cxx
       drivers/X11/N_X11_Screen_Driver.cxx
       drivers/X11/N_X11_Window_Driver.cxx
+      drivers/X11/n_x11_input.cxx
       drivers/Xlib/N_Xlib_Copy_Surface_Driver.cxx
       drivers/Xlib/N_Xlib_Image_Surface_Driver.cxx
       N_x.cxx
@@ -456,7 +464,7 @@ elseif(APPLE)
     drivers/Quartz/N_Quartz_Copy_Surface_Driver.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
     drivers/Quartz/n_apple_keys.cxx
-    drivers/Quartz/n_mona_sans.cxx
+    drivers/Quartz/n_plex.cxx
     drivers/Cocoa/N_Cocoa_Window_Driver.cxx
     drivers/Cocoa/N_Cocoa_Screen_Driver.cxx
     drivers/Posix/N_Posix_System_Driver.cxx
@@ -478,12 +486,13 @@ elseif(APPLE)
 
 else()
 
-  # Windows (GDI)
+  # Windows (Direct2D; GDI for printing)
 
   set(DRIVER_FILES
     drivers/WinAPI/N_WinAPI_System_Driver.cxx
     drivers/WinAPI/N_WinAPI_Screen_Driver.cxx
     drivers/WinAPI/N_WinAPI_Window_Driver.cxx
+    drivers/WinAPI/n_win32_pointer.cxx
     drivers/WinAPI/N_WinAPI_Printer_Driver.cxx
     drivers/GDI/N_GDI_Graphics_Driver.cxx
     drivers/GDI/N_GDI_Graphics_Driver_arci.cxx
@@ -495,6 +504,7 @@ else()
     drivers/GDI/N_GDI_Graphics_Driver_vertex.cxx
     drivers/GDI/N_GDI_Copy_Surface_Driver.cxx
     drivers/GDI/N_GDI_Image_Surface_Driver.cxx
+    drivers/Direct2D/N_D2D_Graphics_Driver.cxx
     N_win32.cxx
     n_dnd_win32.cxx
     N_Native_File_Chooser_WIN32.cxx
@@ -505,10 +515,12 @@ else()
     drivers/WinAPI/N_WinAPI_System_Driver.H
     drivers/WinAPI/N_WinAPI_Screen_Driver.H
     drivers/WinAPI/N_WinAPI_Window_Driver.H
+    drivers/WinAPI/n_win32_pointer.h
     drivers/GDI/N_GDI_Graphics_Driver.H
     drivers/GDI/N_Font.H
     drivers/GDI/N_GDI_Copy_Surface_Driver.H
     drivers/GDI/N_GDI_Image_Surface_Driver.H
+    drivers/Direct2D/N_D2D_Graphics_Driver.H
   )
 
 endif()
@@ -550,17 +562,7 @@ set(GLCPPFILES
   glut_font.cxx
 )
 
-set(GL_DRIVER_FILES
-  drivers/OpenGL/N_OpenGL_Display_Device.cxx
-  # the following file doesn't contribute any code:
-  # drivers/OpenGL/N_OpenGL_Graphics_Driver.cxx
-  drivers/OpenGL/N_OpenGL_Graphics_Driver_arci.cxx
-  drivers/OpenGL/N_OpenGL_Graphics_Driver_color.cxx
-  drivers/OpenGL/N_OpenGL_Graphics_Driver_font.cxx
-  drivers/OpenGL/N_OpenGL_Graphics_Driver_line_style.cxx
-  drivers/OpenGL/N_OpenGL_Graphics_Driver_rect.cxx
-  drivers/OpenGL/N_OpenGL_Graphics_Driver_vertex.cxx
-)
+set(GL_DRIVER_FILES)
 if(NTK_BACKEND_WAYLAND)
   set(GL_DRIVER_FILES ${GL_DRIVER_FILES} drivers/Wayland/N_Wayland_Gl_Window_Driver.cxx)
   set(GL_DRIVER_HEADER_FILES drivers/Wayland/N_Wayland_Gl_Window_Driver.H)
@@ -579,10 +581,6 @@ elseif(WIN32)
   set(GL_DRIVER_HEADER_FILES drivers/WinAPI/N_WinAPI_Gl_Window_Driver.H)
 endif(NTK_BACKEND_WAYLAND)
 
-set(GL_DRIVER_HEADER_FILES ${GL_DRIVER_FILES}
-  drivers/OpenGL/N_OpenGL_Display_Device.H
-  drivers/OpenGL/N_OpenGL_Graphics_Driver.H
-)
 
 source_group("Driver Header Files" FILES ${GL_DRIVER_HEADER_FILES})
 source_group("Driver Source Files" FILES ${GL_DRIVER_FILES})
@@ -733,7 +731,7 @@ elseif(APPLE AND NOT NTK_BACKEND_X11)
     drivers/Cocoa/N_Cocoa_Printer_Driver.mm
     N_Native_File_Chooser_MAC.mm
     N_MacOS_Sys_Menu_Bar.mm
-    n_icyus_mac.mm
+    n_relief_mac.mm
     n_notify_mac.mm
     n_nsaccessibility.mm
   )
@@ -829,10 +827,7 @@ if(ANDROID)
 endif()
 
 if(WIN32)
-  list(APPEND OPTIONAL_LIBS comctl32 ws2_32 oleaut32)
-  if(USE_GDIPLUS)
-    list(APPEND OPTIONAL_LIBS gdiplus)
-  endif()
+  list(APPEND OPTIONAL_LIBS comctl32 ws2_32 oleaut32 d2d1 dwrite d3d11 dxguid msimg32)
 endif(WIN32)
 
 if(HAVE_XINERAMA)
@@ -847,25 +842,22 @@ if(HAVE_XCURSOR)
   list(APPEND OPTIONAL_LIBS ${X11_Xcursor_LIB})
 endif(HAVE_XCURSOR)
 
+if(HAVE_XINPUT)
+  list(APPEND OPTIONAL_LIBS ${X11_Xi_LIB})
+endif(HAVE_XINPUT)
+
 if(HAVE_XRENDER)
   list(APPEND OPTIONAL_LIBS ${X11_Xrender_LIB})
 endif(HAVE_XRENDER)
 
-# Icyus scheme: where to find its font (Mona Sans), installed or in the source tree
-if(WIN32)                                        # GDI needs plain files: scripts/windows-font.py
-  set(ICYUS_FONT_INSTALLED NTKSans-Regular.ttf)
-  set(ICYUS_FONT_SOURCE ntk-sans/NTKSans-Regular.ttf)
-else()
-  set(ICYUS_FONT_INSTALLED MonaSans.ttf)
-  set(ICYUS_FONT_SOURCE mona-sans/MonaSans.ttf)
-endif()
-set_source_files_properties(N_Icyus.cxx PROPERTIES COMPILE_DEFINITIONS
-  "NTK_ICYUS_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/${ICYUS_FONT_INSTALLED}\";NTK_ICYUS_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/${ICYUS_FONT_SOURCE}\"")
+# ReliefUI scheme: where to find its fonts (IBM Plex), installed or in the source tree
+set_source_files_properties(N_Relief.cxx PROPERTIES COMPILE_DEFINITIONS
+  "NTK_RELIEF_FONTS_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts\";NTK_RELIEF_FONTS_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/ibm-plex\"")
 
-# Icyus scheme: follow the desktop through the freedesktop portal (D-Bus)
+# ReliefUI scheme: follow the desktop through the freedesktop portal (D-Bus)
 if(NTK_USE_DBUS AND DBUS_FOUND)
-  set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_PORTAL=1)
-  set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+  set_property(SOURCE n_relief_portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_RELIEF_PORTAL=1)
+  set_property(SOURCE n_relief_portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
   # accessibility: AT-SPI2 for screen readers
   set_property(SOURCE n_atspi.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_A11Y_ATSPI=1)
   set_property(SOURCE n_atspi.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
@@ -881,10 +873,10 @@ if(NTK_USE_DBUS AND DBUS_FOUND)
 endif()
 
 if(USE_PANGO)
-  # The Icyus scheme loads its font through fontconfig and Pango's fontconfig map
+  # The ReliefUI scheme loads its font through fontconfig and Pango's fontconfig map
   pkg_check_modules(PANGOFT2 IMPORTED_TARGET pangoft2)
   if(PANGOFT2_FOUND AND LIB_fontconfig)
-    set_property(SOURCE N_Icyus.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_FONTCONFIG=1)
+    set_property(SOURCE N_Relief.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_RELIEF_FONTCONFIG=1)
     append_optional_libs(PkgConfig::PANGOFT2)
     list(APPEND OPTIONAL_LIBS ${LIB_fontconfig})
   endif()
@@ -984,6 +976,22 @@ if(UNIX AND NTK_BACKEND_WAYLAND)
       list(APPEND SHARED_FILES "${protocol}-protocol.c")
     endforeach()
   endif()
+  # pens: the protocol was "unstable" in wayland-protocols before 1.35, and is the same
+  foreach(INFILE ${PROTOCOLS}/stable/tablet/tablet-v2.xml ${PROTOCOLS}/unstable/tablet/tablet-unstable-v2.xml)
+    if(EXISTS ${INFILE})
+      set_property(SOURCE ${WAYLAND_BLUR_USERS} APPEND PROPERTY COMPILE_DEFINITIONS HAVE_TABLET=1)
+      add_custom_command(
+        OUTPUT tablet-v2-protocol.c tablet-v2-client-protocol.h
+        COMMAND wayland-scanner private-code  ${INFILE} tablet-v2-protocol.c
+        COMMAND wayland-scanner client-header ${INFILE} tablet-v2-client-protocol.h
+        DEPENDS ${INFILE}
+        VERBATIM
+      )
+      list(APPEND STATIC_FILES "tablet-v2-protocol.c")
+      list(APPEND SHARED_FILES "tablet-v2-protocol.c")
+      break()
+    endif()
+  endforeach()
   set(INFILE ${CMAKE_CURRENT_SOURCE_DIR}/drivers/Wayland/protocols/ntk-kde-blur.xml)
   add_custom_command(
     OUTPUT ntk-kde-blur-protocol.c ntk-kde-blur-client-protocol.h
@@ -994,6 +1002,17 @@ if(UNIX AND NTK_BACKEND_WAYLAND)
   )
   list(APPEND STATIC_FILES "ntk-kde-blur-protocol.c")
   list(APPEND SHARED_FILES "ntk-kde-blur-protocol.c")
+  # panels, docks, launchers: N_Shell_Window. Not in wayland-protocols, so it's here
+  set(INFILE ${CMAKE_CURRENT_SOURCE_DIR}/drivers/Wayland/protocols/wlr-layer-shell-unstable-v1.xml)
+  add_custom_command(
+    OUTPUT wlr-layer-shell-protocol.c wlr-layer-shell-client-protocol.h
+    COMMAND wayland-scanner private-code  ${INFILE} wlr-layer-shell-protocol.c
+    COMMAND wayland-scanner client-header ${INFILE} wlr-layer-shell-client-protocol.h
+    DEPENDS ${INFILE}
+    VERBATIM
+  )
+  list(APPEND STATIC_FILES "wlr-layer-shell-protocol.c")
+  list(APPEND SHARED_FILES "wlr-layer-shell-protocol.c")
 
   set(INFILE ${PROTOCOLS}/unstable/text-input/text-input-unstable-v3.xml)
   n_check_required_file(STOP_REQUIRED ${INFILE})
@@ -1095,6 +1114,19 @@ if(NTK_USE_GL)
   endif()
 endif(NTK_USE_GL)
 
+if(NTK_USE_VULKAN)
+  n_add_library(ntk_vulkan STATIC "N_Vulkan_Window.cxx")
+  target_link_libraries(ntk_vulkan PUBLIC ntk::ntk PRIVATE ${CMAKE_DL_LIBS})
+  target_include_directories(ntk_vulkan PRIVATE ${NTK_VULKAN_INCLUDE_DIR})
+  add_optional_libs(ntk_vulkan)
+endif()
+
+if(NTK_USE_METAL)
+  set_source_files_properties(drivers/Metal/N_Metal_Window.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+  n_add_library(ntk_metal STATIC "drivers/Metal/N_Metal_Window.mm")
+  target_link_libraries(ntk_metal PUBLIC ntk::ntk "-framework Metal" "-framework QuartzCore")
+endif()
+
 #######################################################################
 # Build shared libraries (optional)
 #######################################################################
@@ -1156,6 +1188,17 @@ if(NTK_BUILD_SHARED_LIBS AND NOT MSVC)
     endif()
   endif(NTK_USE_GL)
 
+  if(NTK_USE_METAL)
+    n_add_library(ntk_metal SHARED "drivers/Metal/N_Metal_Window.mm")
+    target_link_libraries(ntk_metal-shared PUBLIC ntk::ntk-shared "-framework Metal" "-framework QuartzCore")
+  endif()
+  if(NTK_USE_VULKAN)
+    n_add_library(ntk_vulkan SHARED "N_Vulkan_Window.cxx")
+    target_link_libraries(ntk_vulkan-shared PUBLIC ntk::ntk-shared PRIVATE ${CMAKE_DL_LIBS})
+    target_include_directories(ntk_vulkan-shared PRIVATE ${NTK_VULKAN_INCLUDE_DIR})
+    add_optional_libs(ntk_vulkan-shared)
+  endif()
+
 endif(NTK_BUILD_SHARED_LIBS AND NOT MSVC)
 
 #######################################################################
@@ -1172,12 +1215,18 @@ endif(NTK_BUILD_SHARED_LIBS AND NOT MSVC)
 if(NTK_BUILD_SHARED_LIBS AND MSVC)
 
   set(SOURCES ${SHARED_FILES} ${FORMS_FILES} ${IMGCPPFILES})
+  if(NTK_USE_VULKAN)
+    list(APPEND SOURCES N_Vulkan_Window.cxx)
+  endif()
   if(OPENGL_FOUND)
     list(APPEND SOURCES ${GLCPPFILES} ${GL_HEADER_FILES} ${GL_DRIVER_HEADER_FILES})
   endif(OPENGL_FOUND)
 
   n_add_library(ntk SHARED "${SOURCES}")
   add_optional_libs(ntk-shared)
+  if(NTK_USE_VULKAN)
+    target_include_directories(ntk-shared PRIVATE ${NTK_VULKAN_INCLUDE_DIR})
+  endif()
 
   if(NTK_USE_BUNDLED_JPEG)
     target_link_libraries(ntk-shared PUBLIC ntk::jpeg-shared)

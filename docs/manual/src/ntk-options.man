@@ -89,7 +89,7 @@ Show the zoom factor in a transient popup window.
 .LP
 Calling ntk-options without options will launch ntk-options interactive mode.
 .SH SEE ALSO
-fluid(1), ntk-config(1), ntk(3)
+nuid(1), ntk-config(1), ntk(3)
 .br
 NTK Programming Manual
 .br

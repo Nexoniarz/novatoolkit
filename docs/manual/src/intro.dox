@@ -106,7 +106,7 @@ or earlier, this list needs updates for current NTK (1.4).
     library using gcc on a 486 and then stripped) is 114K.
     (NTK 1.4 on 64-bit Linux: 1.1 MB).
 
-\li The FLUID program (which includes every widget) is 538k.
+\li The NUID program (which includes every widget) is 538k.
     (NTK 1.4 with more widgets on 64-bit Linux: 2.3 MB and
     2.0 MB on 32-bit Windows).
 
@@ -116,7 +116,7 @@ or earlier, this list needs updates for current NTK (1.4).
 \li Precise low-level compatibility between the X11, Windows and MacOS
     versions - only about 10% of the code is different.
 
-\li Interactive user interface builder program FLUID. Its output is
+\li Interactive user interface builder program NUID. Its output is
     human-readable and editable C++ source code.
 
 \li Support for overlay hardware, with emulation if none is available.
@@ -161,15 +161,15 @@ came up with "NTK", including a bogus excuse that it
 stands for "The Fast Light Toolkit".
 
 
-\section intro_fluid FLUID
+\section intro_nuid NUID
 
-NTK comes bundled with FLUID. FLUID, short for Fast Light User Interface
+NTK comes bundled with NUID. NUID, short for Fast Light User Interface
 Designer, is a graphical editor capable of generating C++ source code and
 header files ready for compilation. These files ultimately create the graphical
 user interface for an application.
 
-The FLUID User Handbook is available at https://www.fltk.org/documentation.php .
-It can also be compiled from the NTK source repository using the `fluid_docs`
+The NUID User Handbook is available at https://www.fltk.org/documentation.php .
+It can also be compiled from the NTK source repository using the `nuid_docs`
 target in the CMake build environment.
 
 
@@ -305,11 +305,11 @@ Set the location for man pages. [default = $prefix/man]
 Set the directory prefix for files. [default = /usr/local]
 
 When the configure script is done you can just run the
-"make" command. This will build the library, FLUID tool,
+"make" command. This will build the library, NUID tool,
 ntk-options (setup tool), and all of the test programs.
 
 To install the library, become root and type "make install".
-This will copy the "fluid" executable to "bindir", the header
+This will copy the "nuid" executable to "bindir", the header
 files to "includedir", and the library files to "libdir".
 
 

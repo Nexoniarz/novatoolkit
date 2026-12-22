@@ -18,7 +18,7 @@ one of these commands:
     - cmake-gui ...
   \endcode
 
-Fluid can still import Forms and XForms designer (.fd) files but w/o
+NUID can still import Forms and XForms designer (.fd) files but w/o
 any guarantees for working results. Manual fixes may be necessary.
 
 In the next minor or major release (1.5 or higher) the Forms compatibility
@@ -27,14 +27,14 @@ library will not be built by default or will be removed entirely.
 
 \section forms_importing Importing Forms Layout Files
 
-FLUID can read the <tt>.fd</tt> files put out by
+NUID can read the <tt>.fd</tt> files put out by
 all versions of Forms and XForms fdesign.  However, it will mangle them
 a bit, but it prints a warning message about anything it does not
-understand.  FLUID cannot write fdesign files, so you should save to a
+understand.  NUID cannot write fdesign files, so you should save to a
 new name so you don't write over the old one.
 
 You will need to edit your main code considerably to get it to link
-with the output from FLUID.  If you are not interested in this you may
+with the output from NUID.  If you are not interested in this you may
 have more immediate luck with the forms compatibility header, <NTK/forms.H>.
 
 \section forms_using Using the Compatibility Header File

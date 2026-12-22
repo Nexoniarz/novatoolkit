@@ -10,17 +10,14 @@ You need a Mac with Xcode: Apple allows no other way.
 ## Try it in the simulator
 
 ```sh
-cmake -S . -B build-ios -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
-    -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DNTK_BUILD_EXAMPLES=ON -DNTK_BUILD_UNIT_TESTS=ON
-cmake --build build-ios
-scripts/test-ios.sh build-ios app-notes     # NTK's tests, then two pictures of app-notes
+cmake --workflow --preset default              # once: tools for the Mac itself
+cmake --workflow --preset ios-simulator        # NTK's tests, and two pictures of an example
 ```
 
 An example goes into a simulator that is open like this:
 
 ```sh
-xcrun simctl install booted $(find build-ios -name app-notes.app)
+xcrun simctl install booted $(find build/ios-simulator -name app-notes.app)
 xcrun simctl launch --console-pty booted org.novatoolkit.app-notes
 ```
 
@@ -35,7 +32,7 @@ if(IOS)
 endif()
 ```
 
-`ntk_ios_app()` makes the bundle, with Mona Sans in it. For a real phone, and
+`ntk_ios_app()` makes the bundle, with IBM Plex in it. For a real phone, and
 for the App Store, let CMake write an Xcode project (`-G Xcode`, without
 `CMAKE_OSX_SYSROOT`), choose your team there and press Run: an app for a phone
 has to be signed. Icons and the texts for permissions are added there, too.
@@ -48,7 +45,8 @@ has to be signed. Icons and the texts for permissions are added there, too.
 - **An app that is too wide** for the phone is drawn smaller until it fits. It
   is better to let it get narrow: `N_Split_View`, `N_Flex`, `size_range()`.
 - **Touch:** a finger scrolls what can scroll; a long press opens the context
-  menu. A mouse, a trackpad and a keyboard work as on the desktop.
+  menu; two fingers zoom. The Pencil tells how hard it presses and how it leans. A
+  mouse, a trackpad and a keyboard work as on the desktop.
 - **There is no Back.** A window that fills the screen needs its own way out.
 - **The keyboard** appears when a text field gets the focus. Suggestions,
   dictation and autocorrect work; fields of several lines have a Done button
@@ -59,7 +57,8 @@ has to be signed. Icons and the texts for permissions are added there, too.
   Documents folder, which the Files app shows.
 - **Settings** (`N_Preferences`) are in the app's private folder.
 - **VoiceOver** reads every widget; see [accessibility](accessibility.md).
-- **No OpenGL** (Apple is dropping it there), no printing.
+- **Metal:** `N_Metal_Window`, with NTK's widgets on top. No OpenGL (Apple is
+  dropping it there), no printing.
 - **Leaving:** when `main()` returns, the app ends. Apple doesn't want a Quit
   button in apps for its store.
 

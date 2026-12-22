@@ -23,7 +23,7 @@
 */
 
 #include <NTK/N_Grid.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/n_draw.H>
 
 // private class Col for column management

@@ -295,7 +295,7 @@ N_Preferences::Root N_Preferences::filename( char *buffer, size_t buffer_size, R
  The vendor argument is a unique text string identifying the development team
  or vendor of an application. A domain name or an EMail address (replacing
  the '@' with a '.') are great unique names, e.g. "research.matthiasm.com" or
- "fluid.fltk.org".
+ "nuid.fltk.org".
  The application argument can be the working title or final name of your
  application.
  Both vendor and application must be valid UNIX path segments as they become

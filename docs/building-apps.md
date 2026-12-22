@@ -2,7 +2,7 @@
 
 The parts that hold an app together, beyond single widgets. They are all
 used in one small program: `examples/app-library.cxx`
-(`./ntk run app-library`). `app-notes` shows trees, rich text, dates and popovers.
+(`build/bin/examples/app-library`). `app-notes` shows trees, rich text, dates and popovers.
 
 ![The example app](images/app-library.png)
 
@@ -131,7 +131,7 @@ n_trf(n_trn("%d song", "%d songs", n), n);
 Make the catalogs with GNU gettext, as for any other program; how is in
 `N_Language.H`. Arabic, Hebrew and the like turn the layout around
 (`N_Flex`, `N_Grid`, `N_Split_View`, menus, tabs, sliders, data views); for windows with fixed
-positions call `N_Language::mirror(window)`. Try it: `LANGUAGE=ar ./ntk run app-notes`.
+positions call `N_Language::mirror(window)`. Try it: `LANGUAGE=ar build/bin/examples/app-notes`.
 In text the cursor and selection follow mixed left and right writing (Linux/BSD,
 with Pango; not on Windows and macOS yet).
 
@@ -144,9 +144,61 @@ window.blur_behind(true);                      // where the desktop can
 N_Glass *bar = new N_Glass(20, 320, 560, 60);  // blurs the widgets under it, everywhere
 ```
 
-`./ntk run see-through` shows them. `window.translucent()` tells whether it
+The example `see-through` shows them. `window.translucent()` tells whether it
 works: without a compositor windows stay solid. Desktops that blur are KDE and
 Wayland compositors with `ext-background-effect-v1`; Xfce and GNOME don't.
+
+## Touchscreens and pens
+
+Nothing to do for most apps: a finger presses, scrolls what can scroll, and opens
+the context menu when it stays. Those who draw, or zoom, can ask for more:
+
+```cpp
+int Canvas::handle(int event) {
+  switch (event) {
+    case NTK_PUSH: case NTK_DRAG:
+      if (Ntk::event_pointer() == NTK_POINTER_ERASER) rub_out(Ntk::event_x(), Ntk::event_y());
+      else add_point(Ntk::event_x(), Ntk::event_y(), 8 * Ntk::event_pressure());
+      return 1;
+    case NTK_ZOOM_GESTURE:                       // two fingers; goes to the window first
+      zoom *= 1 + Ntk::event_dy() / 1000.;
+      return 1;
+  }
+  return N_Widget::handle(event);
+}
+```
+
+`event_pointer()` is the mouse, a finger, a pen or its eraser. `event_pressure()` is
+0 to 1 (always 1 for a mouse or a finger), `event_tilt_x()` and `event_tilt_y()` are
+degrees. Example: `sketch`. It works on Wayland (tablet protocol v2), X11 (XInput 2),
+Windows 8 and newer, macOS (pens), Android and iOS.
+
+## 3D: OpenGL, Vulkan, Metal
+
+A window to draw in with the graphics card is a widget like any other, and NTK's
+widgets can be on top of it, see-through ones too.
+
+| Class | Link | Where |
+|---|---|---|
+| `N_Gl_Window` | `ntk::gl` | everywhere but iOS |
+| `N_Vulkan_Window` | `ntk::vulkan` | Linux, BSD, Windows, Android |
+| `N_Metal_Window` | `ntk::metal` | macOS, iOS |
+
+```cpp
+class Scene : public N_Vulkan_Window {
+  void setup() override { /* make the pipeline, for render_pass() and samples() */ }
+  void cleanup() override { /* destroy it */ }
+  void draw() override {
+    vkCmdBindPipeline(commands(), VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    vkCmdDraw(commands(), 3, 1, 0, 0);
+    N_Vulkan_Window::draw();                      // the widgets in it
+  }
+};
+```
+
+NTK makes the instance, the device and the pictures, and copes with resizing.
+Programs find Vulkan when they start: `N_Vulkan_Window::available()` says whether it
+is there. Examples: `gl-cube`, `vulkan-cube`, `metal-cube`.
 
 ## Commands: `N_Action`
 

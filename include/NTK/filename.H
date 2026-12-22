@@ -74,7 +74,7 @@ NTK_EXPORT int n_filename_relative(char *to, int tolen, const char *from, const 
 
 
 // FIXME: We can't do this in 1.4.x - enable this block in 1.5 or higher.
-// See fluid/fluid_filename.{h|cxx} for an implementation using N_String.
+// See nuid/nuid_filename.{h|cxx} for an implementation using N_String.
 
 // NTK_EXPORT std::string n_filename_name(const std::string &filename);
 // NTK_EXPORT std::string n_filename_path(const std::string &filename);

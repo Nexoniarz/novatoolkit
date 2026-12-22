@@ -50,7 +50,7 @@ documentation to satisfy this requirement:
 [program/widget] is based in part on the work of the NTK
 project (https://www.fltk.org).
 .SH SEE ALSO
-ntk\-config(1), fluid(1)
+ntk\-config(1), nuid(1)
 .br
 NTK Programming Manual
 .br

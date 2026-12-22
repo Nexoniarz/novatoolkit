@@ -25,8 +25,6 @@ extern int n_gl_load_plugin;
 #include "N_Window_Driver.H"
 #include <NTK/N_Graphics_Driver.H>
 #include <NTK/n_utf8.h>
-#include "drivers/OpenGL/N_OpenGL_Display_Device.H"
-#include "drivers/OpenGL/N_OpenGL_Graphics_Driver.H"
 
 #include <stdlib.h>
 #  if (HAVE_DLSYM && HAVE_DLFCN_H)
@@ -377,41 +375,15 @@ void N_Gl_Window::draw_overlay() {}
 
 /**
  Supports drawing to an N_Gl_Window with the NTK 2D drawing API.
+
+ Until draw_end(), NTK's drawing functions and widgets work as in any other
+ window, images, clipping, antialiasing and all fonts included. draw_end() lays
+ the result over what OpenGL has drawn: OpenGL calls in between end up under it.
  \see \ref opengl_with_ntk_widgets
  */
 void N_Gl_Window::draw_begin() {
-  if (mode() & NTK_OPENGL3) pGlWindowDriver->switch_to_GL1();
-  damage(NTK_DAMAGE_ALL); // always redraw all GL widgets above the GL scene
-  N_Surface_Device::push_current( N_OpenGL_Display_Device::display_device() );
-  N_OpenGL_Graphics_Driver *drv = (N_OpenGL_Graphics_Driver*)N_Surface_Device::surface()->driver();
-  drv->pixels_per_unit_ = pixels_per_unit();
-
-  if (!valid()) {
-    glViewport(0, 0, pixel_w(), pixel_h());
-    valid(1);
-  }
-
-  glPushAttrib(GL_ALL_ATTRIB_BITS);
-
-  glMatrixMode(GL_PROJECTION);
-  glPushMatrix();
-  glLoadIdentity();
-  glOrtho(0.0, w(), h(), 0.0, -1.0, 1.0);
-
-  glMatrixMode(GL_MODELVIEW);
-  glPushMatrix();
-  glLoadIdentity();
-
-  glDisable(GL_DEPTH_TEST);
-  glDisable(GL_LIGHTING);
-  glDisable(GL_TEXTURE_2D);
-  glEnable(GL_POINT_SMOOTH);
-
-  glLineWidth((GLfloat)(drv->pixels_per_unit_*drv->line_width_));
-  glPointSize((GLfloat)(drv->pixels_per_unit_));
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  glEnable(GL_BLEND);
-  if (!pGlWindowDriver->need_scissor()) glDisable(GL_SCISSOR_TEST);
+  damage(NTK_DAMAGE_ALL); // always redraw all widgets above the GL scene
+  pGlWindowDriver->layer.begin(w(), h(), pixels_per_unit());
 }
 
 /**
@@ -419,16 +391,114 @@ void N_Gl_Window::draw_begin() {
  \see \ref opengl_with_ntk_widgets
  */
 void N_Gl_Window::draw_end() {
-  glMatrixMode(GL_MODELVIEW);
-  glPopMatrix();
+  N_Layer &layer = pGlWindowDriver->layer;
+  layer.end();
+  if (mode() & NTK_OPENGL3) pGlWindowDriver->switch_to_GL1();
+  if (!valid()) {
+    glViewport(0, 0, pixel_w(), pixel_h());
+    valid(1);
+  }
+  int x, y, w, h;
+  if (layer.used(x, y, w, h)) pGlWindowDriver->draw_layer(x, y, w, h);
+  if (mode() & NTK_OPENGL3) pGlWindowDriver->switch_back();
+}
 
+// A part of the layer, in pixels, whatever state the app has left OpenGL in.
+void N_Gl_Window_Driver::draw_layer(int x, int y, int w, int h) {
+#ifndef APIENTRY
+#  define APIENTRY
+#endif
+  typedef void (APIENTRY *one_t)(GLuint);
+  typedef void (APIENTRY *two_t)(GLenum, GLuint);
+  static bool looked = false;
+  static one_t use_program, active_texture;
+  static two_t bind_buffer, bind_sampler;
+  if (!looked) {
+    looked = true;
+    use_program = (one_t)GetProcAddress("glUseProgram");
+    active_texture = (one_t)GetProcAddress("glActiveTexture");
+    bind_buffer = (two_t)GetProcAddress("glBindBuffer");
+    bind_sampler = (two_t)GetProcAddress("glBindSampler");
+  }
+  const GLenum CURRENT_PROGRAM = 0x8B8D, UNPACK_BUFFER = 0x88EC, UNPACK_BINDING = 0x88EF, SAMPLER = 0x8919, BGRA = 0x80E1;
+  const char *v = (const char *)glGetString(GL_VERSION);
+  double version = v ? strtod(v, 0) : 1;
+  if (version < 2) use_program = 0;
+  if (version < 2.1) bind_buffer = 0;             // buffers for pixels
+  if (version < 3.3) bind_sampler = 0;
+  GLint program = 0, buffer = 0, sampler = 0;
+  if (use_program) { glGetIntegerv(CURRENT_PROGRAM, &program); use_program(0); }
+  if (bind_buffer) { glGetIntegerv(UNPACK_BINDING, &buffer); bind_buffer(UNPACK_BUFFER, 0); }
+  glPushAttrib(GL_ALL_ATTRIB_BITS);
+  glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+  if (active_texture) active_texture(0x84C0 /* GL_TEXTURE0 */);
+  if (bind_sampler) { glGetIntegerv(SAMPLER, &sampler); bind_sampler(0, 0); }
+  glMatrixMode(GL_TEXTURE);
+  glPushMatrix();
+  glLoadIdentity();
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glLoadIdentity();
+  glOrtho(0.0, layer.pixel_w(), layer.pixel_h(), 0.0, -1.0, 1.0);
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix();
+  glLoadIdentity();
+  glViewport(0, 0, pWindow->pixel_w(), pWindow->pixel_h());
+  static const GLenum off[] = { GL_DEPTH_TEST, GL_STENCIL_TEST, GL_ALPHA_TEST, GL_LIGHTING, GL_FOG, GL_CULL_FACE, GL_COLOR_LOGIC_OP,
+    GL_TEXTURE_1D, GL_TEXTURE_GEN_S, GL_TEXTURE_GEN_T, GL_CLIP_PLANE0, GL_CLIP_PLANE1, GL_CLIP_PLANE2, GL_CLIP_PLANE3, GL_CLIP_PLANE4, GL_CLIP_PLANE5 };
+  for (unsigned k = 0; k < sizeof(off) / sizeof(*off); k++) glDisable(off[k]);
+  if (version >= 1.2) glDisable(0x806F /* GL_TEXTURE_3D */);
+  if (version >= 1.3) glDisable(0x8513 /* GL_TEXTURE_CUBE_MAP */);
+  if (version >= 3) glDisable(0x8DB9 /* GL_FRAMEBUFFER_SRGB */);
+  if (!need_scissor()) glDisable(GL_SCISSOR_TEST);
+  glColorMask(1, 1, 1, 1);
+  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+  glPixelStorei(GL_UNPACK_SWAP_BYTES, 0);
+  glPixelStorei(GL_UNPACK_LSB_FIRST, 0);
+  glPixelStorei(GL_UNPACK_ROW_LENGTH, layer.pixel_w());
+  glPixelStorei(GL_UNPACK_SKIP_ROWS, y);
+  glPixelStorei(GL_UNPACK_SKIP_PIXELS, x);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+  glPixelTransferi(GL_MAP_COLOR, 0);
+  GLint most = 1024;
+  glGetIntegerv(GL_MAX_TEXTURE_SIZE, &most);
+  GLuint texture;
+  glGenTextures(1, &texture);
+  glEnable(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, texture);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);    // the colours have their alpha in them
+  for (int top = 0; top < h; top += most)
+    for (int left = 0; left < w; left += most) {
+      int tw = w - left < most ? w - left : most, th = h - top < most ? h - top : most, W = tw, H = th;
+      if (version < 2) for (W = H = 1; W < tw || H < th;) { if (W < tw) W *= 2; if (H < th) H *= 2; }
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+      glPixelStorei(GL_UNPACK_SKIP_ROWS, y + top);
+      glPixelStorei(GL_UNPACK_SKIP_PIXELS, x + left);
+      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tw, th, N_Layer::bgra() ? BGRA : GL_RGBA, GL_UNSIGNED_BYTE, layer.pixels());
+      float r = float(tw) / W, b = float(th) / H;
+      int X = x + left, Y = y + top;
+      glBegin(GL_QUADS);
+      glTexCoord2f(0, 0); glVertex2i(X, Y);
+      glTexCoord2f(r, 0); glVertex2i(X + tw, Y);
+      glTexCoord2f(r, b); glVertex2i(X + tw, Y + th);
+      glTexCoord2f(0, b); glVertex2i(X, Y + th);
+      glEnd();
+    }
+  glDeleteTextures(1, &texture);
+  glPopMatrix();
   glMatrixMode(GL_PROJECTION);
   glPopMatrix();
-
-  glPopAttrib(); // GL_ALL_ATTRIB_BITS
-
-  N_Surface_Device::pop_current();
-  if (mode() & NTK_OPENGL3) pGlWindowDriver->switch_back();
+  glMatrixMode(GL_TEXTURE);
+  glPopMatrix();
+  if (bind_sampler) bind_sampler(0, sampler);
+  glPopClientAttrib();
+  glPopAttrib();                                  // the matrix mode and the texture unit, too
+  if (bind_buffer) bind_buffer(UNPACK_BUFFER, buffer);
+  if (use_program) use_program(program);
 }
 
 /** Draws the N_Gl_Window.

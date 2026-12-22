@@ -21,7 +21,7 @@
 // handling is designed so windows themselves work correctly.
 
 #include <NTK/N_Group.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include "N_Window_Driver.H"
 #include <NTK/N_Rect.H>
 #include <NTK/n_draw.H>

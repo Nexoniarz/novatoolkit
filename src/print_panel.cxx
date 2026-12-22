@@ -16,7 +16,7 @@
 
 //
 // This file is "work in progress".  The main parts have been copied
-// from fluid's print_panel{.fl|.h|.cxx} and hand-edited to produce
+// from nuid's print_panel{.fl|.h|.cxx} and hand-edited to produce
 // a working version w/o global variables.  The intention is to move
 // all static variables into an own class, and to name this class
 // N_Printer_Chooser or similar...

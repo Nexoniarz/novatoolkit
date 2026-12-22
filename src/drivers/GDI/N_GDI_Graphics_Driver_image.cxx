@@ -35,6 +35,7 @@
 
 #include <config.h>
 #include "N_GDI_Graphics_Driver.H"
+#include "../Direct2D/n_d2d.h"
 #include "../WinAPI/N_WinAPI_System_Driver.H"
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
@@ -398,6 +399,7 @@ HBITMAP N_GDI_Graphics_Driver::create_bitmask(int w, int h, const uchar *data) {
 }
 
 void N_GDI_Graphics_Driver::delete_bitmask(n_uintptr_t bm) {
+  n_d2d_forget((HGDIOBJ)bm);
   DeleteObject((HGDIOBJ)bm);
 }
 
@@ -657,6 +659,7 @@ void N_GDI_Printer_Graphics_Driver::draw_rgb(N_RGB_Image *rgb, int XP, int YP, i
 void N_GDI_Graphics_Driver::uncache(N_RGB_Image*, n_uintptr_t &id_, n_uintptr_t &mask_)
 {
   if (id_) {
+    n_d2d_forget((HGDIOBJ)id_);
     DeleteObject((HBITMAP)id_);
     id_ = 0;
   }
@@ -822,5 +825,6 @@ void N_GDI_Graphics_Driver::cache(N_Pixmap *img) {
 }
 
 void N_GDI_Graphics_Driver::uncache_pixmap(n_uintptr_t offscreen) {
+  n_d2d_forget((HGDIOBJ)offscreen);
   DeleteObject((HBITMAP)offscreen);
 }

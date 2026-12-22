@@ -8,16 +8,16 @@
 //
 
 #include <NTK/N_Chip.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 N_Chip::N_Chip(int X, int Y, int W, int H, const char *L) : N_Button(X, Y, W, H, L) {
   type(NTK_TOGGLE_BUTTON);
   box(NTK_NO_BOX);          // the chip draws itself
-  labelcolor(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
+  labelcolor(N_Relief::color(RELIEF_TEXT_SECONDARY));
 }
 
 int N_Chip::handle(int event) {
@@ -25,28 +25,28 @@ int N_Chip::handle(int event) {
   return N_Button::handle(event);
 }
 
+// Flat, with a light. It rises under the pointer, stands up while it is on, and its light is lit.
 void N_Chip::draw() {
-  N_Color bg = n_icyus_parent_bg(this);
-  n_rectf(x(), y(), w(), h(), bg);
-  bool on = value() != 0;
-  double hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
-  double press = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_FAST);
-  double sel   = N_Motion::value(this, 2, on ? 1 : 0, N_MOTION_FADE);
-  N_Color chosen = N_Icyus::color(ICYUS_SECONDARY_CONTAINER);
-  N_Color fill = N_Icyus::mix(bg, chosen, (float)sel);
-  N_Color text = on ? N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER) : labelcolor();
-  fill = N_Icyus::mix(fill, text, (float)(ICYUS_STATE_HOVER * hover));
-  if (!active_r()) { fill = n_inactive(fill); text = n_inactive(text); }
-  // corners: 8, tighter top-right when chosen (drift), rounder while pressed
-  double r = N_Icyus::shape(ICYUS_SHAPE_SM) + (N_Icyus::shape(ICYUS_SHAPE_MD) - N_Icyus::shape(ICYUS_SHAPE_SM)) * press;
-  double tr = r + (N_Icyus::shape(ICYUS_SHAPE_XS) - r) * sel;
-  n_icyus_rrect4_fill(x(), y(), w(), h(), r, tr, r, r, fill);
-  if (sel < 1) n_icyus_rrect_line(x(), y(), w(), h(), r,
-                                  N_Icyus::mix(N_Icyus::color(ICYUS_OUTLINE_VARIANT), fill, (float)sel), 1);
+  n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
+  bool on = value() != 0, act = active_r() != 0, over = act && Ntk::belowmouse() == this, held = act && Ntk::pushed() == this;
+  int lip = n_relief_lip(h());
+  double down = N_Motion::value(this, 1, held || !(on || over) ? 1 : 0, N_MOTION_PRESS);
+  if (on || over || down < 1) n_relief_key(x(), y(), w(), h(), -1, N_Relief::color(RELIEF_KEY), down, act, lip, over ? 1 : 0);
+  int ty = y() + (int)(down * lip + 0.5);
+  int lw = 0, lh = 0;
+  measure_label(lw, lh);
+  int all = lw + RELIEF_LED_SIZE + 7, X = x() + (w() - all) / 2;
+  if (X < x() + 8) X = x() + 8;
+  n_relief_led((n_rtl ? 2 * x() + w() - X : X) + (n_rtl ? -3 : 3), ty + (h() - lip) / 2.0, on, act, N_Relief::rgb(RELIEF_ACCENT),
+               on || over ? N_Relief::rgb(RELIEF_KEY) : n_relief_parent_bg(this));
   N_Color lc = labelcolor();
-  labelcolor(text);
-  draw_label(x() + 6, y(), w() - 12, h());
+  if ((on || over) && lc == N_Relief::color(RELIEF_TEXT_SECONDARY)) labelcolor(NTK_FOREGROUND_COLOR);
+  int tx = X + RELIEF_LED_SIZE + 7 - 3, tw = x() + w() - tx - 4;
+  N_Align a = align();
+  align(n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_INSIDE | NTK_ALIGN_CLIP);
+  draw_label(n_rtl ? 2 * x() + w() - tx - tw : tx, ty, tw, h() - lip);
+  align(a);
   labelcolor(lc);
-  if (Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-    n_icyus_rrect_line(x(), y(), w(), h(), r, N_Icyus::color(ICYUS_SIGNAL), 2);   // inside: never clipped
+  if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+    n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
 }

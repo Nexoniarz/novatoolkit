@@ -22,54 +22,8 @@
 #include <NTK/n_draw.H>
 #include "../../N_Screen_Driver.H"
 #include "N_Font.H"
+#include "../Direct2D/n_d2d.h"
 
-#if USE_GDIPLUS
-
-N_GDIplus_Graphics_Driver::N_GDIplus_Graphics_Driver() : N_GDI_Graphics_Driver() {
-  if (!n_current_xmap) color(NTK_BLACK);
-  pen_ = new Gdiplus::Pen(gdiplus_color_, 1);
-  pen_->SetLineJoin(Gdiplus::LineJoinRound);
-  pen_->SetStartCap(Gdiplus::LineCapFlat);
-  pen_->SetEndCap(Gdiplus::LineCapFlat);
-  brush_ = new Gdiplus::SolidBrush(gdiplus_color_);
-  active = true;
-}
-
-N_GDIplus_Graphics_Driver::~N_GDIplus_Graphics_Driver() {
-  delete pen_;
-  delete brush_;
-}
-
-void N_GDIplus_Graphics_Driver::antialias(int state) {
-  active = state;
-}
-
-int N_GDIplus_Graphics_Driver::antialias() {
-  return active;
-}
-
-void N_GDIplus_Graphics_Driver::draw_circle(int x, int y, int d, N_Color c) {
-  N_Graphics_Driver::draw_circle(x, y, d, c);
-}
-
-int N_GDIplus_Graphics_Driver::gdiplus_state_ = N_GDIplus_Graphics_Driver::STATE_CLOSED;
-ULONG_PTR N_GDIplus_Graphics_Driver::gdiplus_token_ = 0;
-
-void N_GDIplus_Graphics_Driver::shutdown() {
-  if (gdiplus_state_ == STATE_OPEN) {
-    gdiplus_state_ = STATE_SHUTDOWN;
-    Gdiplus::GdiplusShutdown(N_GDIplus_Graphics_Driver::gdiplus_token_);
-    gdiplus_token_ = 0;
-    gdiplus_state_ = STATE_CLOSED;
-  } else if (gdiplus_state_ == STATE_CLOSED) {
-//    Ntk::warning("N_GDIplus_Graphics_Driver::shutdown() called, but driver is closed.");
-  } else if (gdiplus_state_ == STATE_SHUTDOWN) {
-//    Ntk::warning("N_GDIplus_Graphics_Driver::shutdown() called recursively.");
-  } else if (gdiplus_state_ == STATE_STARTUP) {
-//    Ntk::warning("N_GDIplus_Graphics_Driver::shutdown() called while driver is starting up.");
-  }
-}
-#endif
 
 // Code used to switch output to an off-screen window.  See macros in
 // win32.H which save the old state in local variables.
@@ -87,7 +41,7 @@ static NTK_BLENDFUNCTION blendfunc = { 0, 0, 255, 1};
 HDC n_gc = 0;
 
 
-HDC n_win32_gc() { return n_gc; }
+HDC n_win32_gc() { n_d2d_flush(); return n_gc; }
 
 
 N_GDI_Graphics_Driver::N_GDI_Graphics_Driver() {
@@ -152,6 +106,7 @@ char N_GDI_Graphics_Driver::can_do_alpha_blending() {
 }
 
 HDC n_makeDC(HBITMAP bitmap) {
+  n_d2d_flush();
   HDC new_gc = CreateCompatibleDC((HDC)N_Graphics_Driver::default_driver().gc());
   SetTextAlign(new_gc, TA_BASELINE|TA_LEFT);
   SetBkMode(new_gc, TRANSPARENT);

@@ -67,7 +67,8 @@ public:
   static void copy_image(const unsigned char *data, int W, int H);
 
   // from the view, in NTK's thread
-  void touch(int action, float x, float y, double seconds);
+  void touch(long id, int action, float x, float y, double seconds);
+  void pen(int action, float x, float y, const struct N_Mobile_Pen &pen, int state, double seconds);
   void mouse(int action, float x, float y, int button, int state, double seconds);
   void wheel(float x, float y, float dx, float dy);
   void key(bool down, int keysym, int letter, int state);

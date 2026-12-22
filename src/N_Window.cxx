@@ -575,7 +575,7 @@ extern bool n_scheme_chosen;
 #include "n_a11y.h"
 
 void N_Window::show() {
-  // The first window shown picks NTK's default scheme (icyus), unless the
+  // The first window shown picks NTK's default scheme (relief), unless the
   // program, NTK_SCHEME or -scheme already chose one.
   if (!n_scheme_chosen) Ntk::scheme(NULL);
   n_a11y_bridge_start();    // screen readers: once, if assistive technology runs

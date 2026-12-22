@@ -222,7 +222,7 @@ struct NTK_EXPORT N_Menu_Item {
 
     \internal Overloading N_Menu_Item::image() would lead to ambiguities
       when used like `item->label(0)`, hence we need our own method name.
-      Otherwise existing programs might not compile w/o error (e.g. fluid).
+      Otherwise existing programs might not compile w/o error (e.g. nuid).
   */
   void multi_label(const N_Multi_Label *ml) {
     label(NTK_MULTI_LABEL, (const char *)ml);
@@ -240,7 +240,7 @@ struct NTK_EXPORT N_Menu_Item {
 
     \internal Overloading N_Menu_Item::image() would lead to ambiguities
       when used like `item->label(0)`, hence we need our own method name.
-      Otherwise existing programs might not compile w/o error (e.g. fluid).
+      Otherwise existing programs might not compile w/o error (e.g. nuid).
   */
   void image_label(const N_Image *image) {
     label(NTK_IMAGE_LABEL, (const char *)image);
@@ -450,18 +450,18 @@ struct NTK_EXPORT N_Menu_Item {
   /** Returns non 0 if NTK_INACTIVE and NTK_INVISIBLE are cleared, 0 otherwise. */
   int activevisible() const {return !(flags & (NTK_MENU_INACTIVE|NTK_MENU_INVISIBLE));}
 
-  // compatibility for FLUID so it can set the image of a menu item...
+  // compatibility for NUID so it can set the image of a menu item...
 
-  /** Compatibility API for FLUID, same as image->label(this).
+  /** Compatibility API for NUID, same as image->label(this).
 
-    \note This method is intended for internal use by fluid and may
+    \note This method is intended for internal use by nuid and may
       not do what you expect.
   */
   void image(N_Image* image) {image->label(this);}
 
-  /** Compatibility API for FLUID, same as image.label(this).
+  /** Compatibility API for NUID, same as image.label(this).
 
-    \note This method is intended for internal use by fluid and may
+    \note This method is intended for internal use by nuid and may
       not do what you expect.
   */
   void image(N_Image& image) {image.label(this);}

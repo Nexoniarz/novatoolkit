@@ -233,6 +233,8 @@ public:
   /** Returns the platform's support for rescaling the application with ctrl/+/-/0 keys.
    */
   virtual APP_SCALING_CAPABILITY rescalable() { return NO_APP_SCALING; }
+  // whether this desktop knows panels, docks and the like: N_Shell_Window
+  virtual bool shell_windows() { return false; }
   // supports N_Window::default_icons()
   virtual void default_icons(const N_RGB_Image *icons[], int count);
   // implement to support copy-to-clipboard

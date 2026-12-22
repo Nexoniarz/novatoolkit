@@ -52,6 +52,7 @@ public:
 #if USE_XFT // scaling does not work without Xft
   float current_xft_dpi; // current value of the Xft.dpi X resource
   APP_SCALING_CAPABILITY rescalable() NTK_OVERRIDE { return PER_SCREEN_APP_SCALING; }
+  bool shell_windows() NTK_OVERRIDE { return true; }
   float scale(int n) NTK_OVERRIDE {return screens[n].scale;}
   void scale(int n, float f) NTK_OVERRIDE { screens[n].scale = f;}
   void desktop_scale_factor() NTK_OVERRIDE;

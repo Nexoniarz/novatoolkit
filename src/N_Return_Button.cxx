@@ -15,7 +15,7 @@
 //
 
 #include <NTK/Ntk.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Return_Button.H>
 #include <NTK/n_draw.H>
 
@@ -39,13 +39,13 @@ int n_return_arrow(int x, int y, int w, int h) {
 
 void N_Return_Button::draw() {
   if (type() == NTK_HIDDEN_BUTTON) return;
-  if (N_Icyus::active()) {
-    // Icyus: the default action is the filled (primary) button; no arrow
+  if (N_Relief::active()) {
+    // ReliefUI: the default action is the key in the accent colour; no arrow
     if (color() == NTK_BACKGROUND_COLOR && labelcolor() == NTK_FOREGROUND_COLOR) {
       N_Color c = color(), lc = labelcolor(), sc = selection_color();
-      color(N_Icyus::color(ICYUS_PRIMARY));
-      labelcolor(N_Icyus::color(ICYUS_ON_PRIMARY));
-      selection_color(N_Icyus::color(ICYUS_PRIMARY));
+      color(N_Relief::color(RELIEF_ACCENT));
+      labelcolor(N_Relief::color(RELIEF_ON_ACCENT));
+      selection_color(N_Relief::color(RELIEF_ACCENT));
       N_Button::draw();
       color(c); labelcolor(lc); selection_color(sc);
     } else {

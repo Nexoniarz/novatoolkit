@@ -121,7 +121,7 @@ wizard
 
 *.app
 
-# fluid generated source files and headers, generated using bash:
+# nuid generated source files and headers, generated using bash:
 # > for f in *.fl;do b=`basename $f .fl`;echo $b.cxx;echo $b.h;done
 
 CubeViewUI.cxx

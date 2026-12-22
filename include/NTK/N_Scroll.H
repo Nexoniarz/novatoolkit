@@ -87,9 +87,9 @@
   normal widgets inside those) gives you a very powerful scrolling list
   of individually-openable panels.
 
-  Fluid lets you create these, but you can only lay out objects that
+  NUID lets you create these, but you can only lay out objects that
   fit inside the N_Scroll without scrolling.  Be sure to leave
-  space for the scrollbars, as Fluid won't show these either.
+  space for the scrollbars, as NUID won't show these either.
 
   <I>You cannot use N_Window as a child of this since the
   clipping is not conveyed to it when drawn, and it will draw over the

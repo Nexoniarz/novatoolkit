@@ -45,7 +45,7 @@
 #define NTK_MINOR_VERSION        12
 
 /** Which release of that month, from 1. */
-#define NTK_RELEASE_VERSION      1
+#define NTK_RELEASE_VERSION      2
 
 /** Which repair of that release, or 0 for the release itself. Programs needn't
     be compiled again for it. */
@@ -305,8 +305,9 @@ enum N_Event { // events
    This event is sent to the window's handle method.
    */
   NTK_FULLSCREEN         = 25,
-  /** The user has made a zoom/pinch/magnification gesture (Mac OS platform only).
-      The Ntk::event_dy() method can be used to find magnification amount,
+  /** The user has made a zoom/pinch/magnification gesture: two fingers on a
+      touchscreen, or on the touchpad of a Mac.
+      Ntk::event_dy() is by how much, in thousandths: 100 is a tenth larger,
       Ntk::event_x() and Ntk::event_y() are set as well.
       This event is sent to the window's handle method.
      */
@@ -495,6 +496,14 @@ enum N_Callback_Reason {
 
 #define NTK_BUTTON(n)   (0x00800000<<(n))  ///< Mouse button n (n = 1..5) is pushed,
                                           ///< *undefined* if n outside 1..5
+
+/** What a mouse event comes from. \see Ntk::event_pointer() */
+enum N_Pointer {
+  NTK_POINTER_MOUSE,                      ///< a mouse, a touchpad or the like
+  NTK_POINTER_FINGER,                     ///< a finger on a touchscreen
+  NTK_POINTER_PEN,                        ///< a pen, on a tablet or on the screen
+  NTK_POINTER_ERASER                      ///< the other end of the pen
+};
 
 #define NTK_KEY_MASK     0x0000ffff      ///< All keys are 16 bit for now
                                         //   FIXME: Unicode needs 21 bits!

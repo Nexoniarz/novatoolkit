@@ -88,7 +88,7 @@ private:
   void clear_to_transparent() NTK_OVERRIDE;
   Window shadow_;                  // under a popup, 0: none
   int shadow_w_, shadow_h_, shadow_pad_;
-  bool shadow_dark_;
+  int shadow_theme_;
   void popup_shadow(double radius, int level) NTK_OVERRIDE;
   void drop_shadow();
   void move_shadow();
@@ -150,6 +150,7 @@ public:
   void capture_titlebar_and_borders(N_RGB_Image*& top, N_RGB_Image*& left, N_RGB_Image*& bottom, N_RGB_Image*& right) NTK_OVERRIDE;
   int scroll(int src_x, int src_y, int src_w, int src_h, int dest_x, int dest_y, void (*draw_area)(void*, int,int,int,int), void* data) NTK_OVERRIDE;
   n_uintptr_t os_id() NTK_OVERRIDE;
+  bool shell_window() NTK_OVERRIDE;
 };
 
 

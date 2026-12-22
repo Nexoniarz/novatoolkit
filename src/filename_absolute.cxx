@@ -286,7 +286,7 @@ int N_System_Driver::filename_relative(char *to, int tolen, const char *dest_dir
  */
 
 // FIXME: '0 &&' => We can't do that in 1.4.x, enable this block in 1.5 or higher.
-// There would be too many naming conflicts with fluid's usage of these functions.
+// There would be too many naming conflicts with nuid's usage of these functions.
 
 #if (0 && NTK_USE_STD)
 

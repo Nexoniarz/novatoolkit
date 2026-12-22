@@ -5,8 +5,8 @@
 #include <string.h>
 #include <NTK/Ntk.H>
 #include <NTK/N_Widget.H>
-#include <NTK/N_Icyus.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/N_Tree_Item.H>
 #include <NTK/N_Tree_Prefs.H>
 #include <NTK/N_Tree.H>
@@ -1066,8 +1066,8 @@ void N_Tree_Item::draw(int X, int &Y, int W, N_Tree_Item *itemfocus,
     if ( drawthis ) {                                           // draw this item at all?
       if ( (tree()->damage() & ~NTK_DAMAGE_CHILD) || !render ) { // non-child damage?
         // Draw connectors
-        // Icyus trees show depth by indent alone, without connector lines
-        if ( render && prefs.connectorstyle() != NTK_TREE_CONNECTOR_NONE && !N_Icyus::active() ) {
+        // ReliefUI trees show depth by indent alone, without connector lines
+        if ( render && prefs.connectorstyle() != NTK_TREE_CONNECTOR_NONE && !N_Relief::active() ) {
           // Horiz connector to center of icon
           draw_horizontal_connector(hconn_x, hconn_x_center, item_y_center, prefs);
           // Small vertical line down to children
@@ -1127,11 +1127,11 @@ void N_Tree_Item::draw(int X, int &Y, int W, N_Tree_Item *itemfocus,
            Ntk::visible_focus() &&
            Ntk::focus() == tree() &&
            prefs.selectmode() != NTK_TREE_SELECT_NONE ) {
-        if (!N_Icyus::active())
+        if (!N_Relief::active())
           n_draw_box_focus(NTK_NO_BOX, label_x()+1, label_y()+1, label_w()-1, label_h()-1, fg, bg);
-        else if (N_Icyus::focus_visible())      // Icyus: ring after keyboard use only
-          n_icyus_rrect_line(label_x()+1, label_y()+1, label_w()-2, label_h()-2, 5,
-                             N_Icyus::color(ICYUS_SIGNAL), 2);
+        else if (N_Relief::focus_visible())      // ReliefUI: ring after keyboard use only
+          n_relief_rrect_line(label_x()+1, label_y()+1, label_w()-2, label_h()-2, 5,
+                             N_Relief::color(RELIEF_ACCENT), 2);
       }
     }                   // end drawthis
   }                     // end clipped
@@ -1175,7 +1175,7 @@ void N_Tree_Item::draw(int X, int &Y, int W, N_Tree_Item *itemfocus,
       int ybot = Y;
       int is_clipped = ((ytop < tree_top) && (ybot < tree_top)) ||   // completely off top of scrn? clip
                        ((ytop > tree_bot) && (ybot > tree_bot));     // completely off bot of scrn? clip
-      if (render && !is_clipped && !N_Icyus::active()) {
+      if (render && !is_clipped && !N_Relief::active()) {
         // Clip vert line to within screen area
         ytop = (ytop < tree_top) ? tree_top : ytop;
         ybot = (ybot > tree_bot) ? tree_bot : ybot;

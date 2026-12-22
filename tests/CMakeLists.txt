@@ -1,6 +1,10 @@
 #
-# NTK's automated tests: one program, ntk-tests. It needs a display;
-# `./ntk test` gives it one without a screen, on X11 and on Wayland.
+# NTK's automated tests: one program, ntk-tests. ctest runs it on every desktop
+# this computer can start without a screen (desktop.sh):
+#
+#   ctest --preset default                              all of them, side by side
+#   ctest --preset default -R sway                      on one
+#   NTK_TESTS="view task" ctest --preset default        only tests with these words in their names
 #
 # Copyright 2026 by the NovaToolkit authors.
 #
@@ -31,6 +35,7 @@ target_sources(ntk-tests PRIVATE
   test_android.cxx
   test_uia.cxx
   test_undo.cxx
+  test_shell.cxx
   test_wayland.cxx
   test_widgets.cxx
   test_windows.cxx
@@ -44,9 +49,19 @@ elseif(APPLE AND NOT NTK_BACKEND_X11)
   target_sources(ntk-tests PRIVATE test_mac.mm)
 endif()
 target_link_libraries(ntk-tests PRIVATE ntk::ntk)
-if(ANDROID AND NTK_USE_GL)
+if(NTK_USE_GL)
   target_sources(ntk-tests PRIVATE test_gl.cxx)
   target_link_libraries(ntk-tests PRIVATE ntk::gl)
+endif()
+if(NTK_USE_METAL)
+  target_sources(ntk-tests PRIVATE test_metal.mm)
+  set_source_files_properties(test_metal.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+  target_link_libraries(ntk-tests PRIVATE ntk::metal)
+endif()
+if(NTK_USE_VULKAN)
+  target_sources(ntk-tests PRIVATE test_vulkan.cxx)
+  target_link_libraries(ntk-tests PRIVATE ntk::vulkan)
+  target_include_directories(ntk-tests PRIVATE ${NTK_VULKAN_INCLUDE_DIR})
 endif()
 find_program(WAYLAND_SCANNER wayland-scanner)
 if(NTK_USE_WAYLAND AND WAYLAND_SCANNER)           # the tests play an input method, such as IBus
@@ -67,6 +82,51 @@ if(NTK_USE_WAYLAND AND WAYLAND_SCANNER)           # the tests play an input meth
 endif()
 set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-add_test(NAME ntk-tests COMMAND ntk-tests)
-set_tests_properties(ntk-tests PROPERTIES
-  ENVIRONMENT "NTK_ICYUS_FOLLOW_SYSTEM=0;NTK_A11Y=0;NTK_REDUCED_MOTION=1")
+# ------------------------------------------------------------------ where ctest runs it
+
+set(NTK_TEST_ENVIRONMENT NTK_RELIEF_FOLLOW_SYSTEM=0 NTK_A11Y=0 NTK_REDUCED_MOTION=1)       # not this desktop's settings
+function(ntk_test_on NAME)
+  add_test(NAME ${NAME} COMMAND ${ARGN})
+  set_tests_properties(${NAME} PROPERTIES ENVIRONMENT "${NTK_TEST_ENVIRONMENT}" TIMEOUT 900)
+endfunction()
+
+if(ANDROID)
+  include(../cmake/ntk-android.cmake)
+  ntk_android_app(ntk-tests ID org.novatoolkit.ntk_tests ALL)
+  ntk_android_sdk(NTK_ANDROID_SDK)
+  ntk_test_on(android sh ${CMAKE_CURRENT_SOURCE_DIR}/android.sh ${NTK_ANDROID_SDK} ${CMAKE_BINARY_DIR}/device ${CMAKE_BINARY_DIR}/ntk-tests.apk)
+elseif(IOS)
+  ntk_test_on(ios bash ${CMAKE_CURRENT_SOURCE_DIR}/ios.sh ${CMAKE_BINARY_DIR})
+elseif(WIN32 AND CMAKE_CROSSCOMPILING)
+  ntk_test_on(wine sh ${CMAKE_CURRENT_SOURCE_DIR}/desktop.sh wine $<TARGET_FILE:ntk-tests>)
+elseif(WIN32 OR (APPLE AND NOT NTK_BACKEND_X11))
+  ntk_test_on(ntk-tests ntk-tests)
+else()
+  # two Wayland desktops: they send the same events in a different order
+  set(places)
+  if(NTK_USE_X11)
+    list(APPEND places x11 Xvfb)
+  endif()
+  if(NTK_USE_WAYLAND)
+    list(APPEND places weston weston sway sway scaled sway)
+  endif()
+  while(places)
+    list(POP_FRONT places place program)
+    find_program(NTK_TEST_${program} ${program})
+    mark_as_advanced(NTK_TEST_${program})
+    if(NTK_TEST_${program})
+      ntk_test_on(${place} sh ${CMAKE_CURRENT_SOURCE_DIR}/desktop.sh ${place} $<TARGET_FILE:ntk-tests>)
+    else()
+      message(STATUS "The tests won't run on ${place}: ${program} is missing")
+    endif()
+  endwhile()
+endif()
+if(TARGET nuid AND NOT CMAKE_CROSSCOMPILING)      # designs stay as they are when saved
+  add_test(NAME nuid COMMAND ${CMAKE_COMMAND} -DNUID=$<TARGET_FILE:nuid> -DSOURCE=${PROJECT_SOURCE_DIR}
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/nuid -P ${CMAKE_CURRENT_SOURCE_DIR}/nuid.cmake)
+endif()
+add_test(NAME names COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/names.cmake)
+if(TARGET ntk-port)                              # the tool that changes FLTK's names
+  add_test(NAME port COMMAND ${CMAKE_COMMAND} -DPORT=$<TARGET_FILE:ntk-port> -DIN=${CMAKE_CURRENT_SOURCE_DIR}/port
+    -DOUT=${CMAKE_CURRENT_BINARY_DIR}/port -P ${CMAKE_CURRENT_SOURCE_DIR}/port/port.cmake)
+endif()

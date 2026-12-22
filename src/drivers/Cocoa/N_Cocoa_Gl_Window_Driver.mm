@@ -30,8 +30,8 @@
 #import <Cocoa/Cocoa.h>
 
 /* macOS offers only core contexts when using GL3. This forbids to draw
- NTK widgets in a GL3-using NSOpenGLContext because these widgets are drawn
- with the GL1-based N_OpenGL_Graphics_Driver. The solution implemented here
+ NTK widgets in a GL3-using NSOpenGLContext because the picture with these
+ widgets is drawn with OpenGL 1, as is the text of gl_draw(). The solution implemented here
  is to create an additional NSView and an associated additional NSOpenGLContext
  (gl1ctxt) placed above and sized as the GL3-based window, to set the new
  NSOpenGLContext non opaque and GL1-based, and to draw the NTK widgets in the

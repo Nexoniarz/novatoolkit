@@ -1,4 +1,4 @@
-# Everything generated goes into build/ (./ntk clean deletes it)
+# Everything generated goes into build/
 /build/
 
 # Nix

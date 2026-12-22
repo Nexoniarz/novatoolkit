@@ -26,7 +26,7 @@
 # - SOURCES: list of source files, separated by ';' (needs quotes)
 #   Sources can be:
 #   - .c/.cxx files, e.g. 'hello.cxx'
-#   - .fl (fluid) files, e.g. 'radio.fl'
+#   - .fl (nuid) files, e.g. 'radio.fl'
 #   - .plist file(macOS), e.g. 'editor.plist'
 #   - .icns file(macOS Icon), e.g. 'checkers.icns'
 #   - .rc file(Windows resource file, e.g. icon definition)
@@ -48,11 +48,12 @@
 ################################################################################
 
 include(${CMAKE_CURRENT_LIST_DIR}/ntk-ios.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/ntk-android.cmake)
 
 function(n_create_example NAME SOURCES LIBRARIES)
 
   set(srcs)                    # source files
-  set(flsrcs)                  # fluid source (.fl) files
+  set(flsrcs)                  # nuid source (.fl) files
   set(TARGET_NAME ${NAME})     # CMake target name
   set(ICON_NAME)               # macOS icon (max. one)
   set(PLIST)                   # macOS .plist file(max. one)
@@ -66,7 +67,7 @@ function(n_create_example NAME SOURCES LIBRARIES)
     set(MAC_BUNDLE 0)
   endif()
 
-  # filter input files for different handling (fluid, icon, plist, source)
+  # filter input files for different handling (nuid, icon, plist, source)
 
   foreach(src ${SOURCES})
     if("${src}" MATCHES "\\.fl$")
@@ -83,13 +84,13 @@ function(n_create_example NAME SOURCES LIBRARIES)
   # generate source files from .fl files, add output to sources
 
   if(flsrcs)
-    if(NOT NTK_FLUID_EXECUTABLE)
-      message(STATUS "Example app \"${NAME}\" will not be built. FLUID executable not found.")
+    if(NOT NTK_NUID_EXECUTABLE)
+      message(STATUS "Example app \"${NAME}\" will not be built. NUID executable not found.")
       return ()
     endif()
-    NTK_RUN_FLUID (FLUID_SOURCES "${flsrcs}")
-    list(APPEND srcs ${FLUID_SOURCES})
-    unset(FLUID_SOURCES)
+    NTK_RUN_NUID (NUID_SOURCES "${flsrcs}")
+    list(APPEND srcs ${NUID_SOURCES})
+    unset(NUID_SOURCES)
   endif(flsrcs)
 
   # set macOS (icon) resource path if applicable
@@ -111,9 +112,8 @@ function(n_create_example NAME SOURCES LIBRARIES)
   endif(MAC_BUNDLE)
 
   set_target_properties   (${TARGET_NAME} PROPERTIES OUTPUT_NAME ${NAME})
-  if(IOS)
-    ntk_ios_app(${TARGET_NAME})
-  endif()
+  ntk_ios_app(${TARGET_NAME})
+  ntk_android_app(${TARGET_NAME})
   target_link_libraries   (${TARGET_NAME} PRIVATE ${LIBRARIES})
 
   # make sure we're "exporting" global symbols like 'n_disable_wayland',
@@ -137,7 +137,7 @@ function(n_create_example NAME SOURCES LIBRARIES)
   endif() # This should no longer be necessary (implied by linking the libs)
 
   # Search the current binary directory for header files created by CMake
-  # or fluid and the source folder for other headers included by test programs
+  # or nuid and the source folder for other headers included by test programs
 
   target_include_directories(${TARGET_NAME} PRIVATE
       ${CMAKE_CURRENT_BINARY_DIR}

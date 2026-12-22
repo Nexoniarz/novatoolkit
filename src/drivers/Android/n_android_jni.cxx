@@ -211,7 +211,11 @@ static int key_of(int code, int letter) {
   return letter;
 }
 
-static void touch(JNIEnv *, jclass, jint action, jfloat x, jfloat y, jlong ms) { n_mobile_touch(action, x, y, ms / 1000.); }
+static void touch(JNIEnv *, jclass, jint id, jint action, jfloat x, jfloat y, jlong ms) { n_mobile_finger(id, action, x, y, ms / 1000.); }
+static void pen(JNIEnv *, jclass, jint action, jfloat x, jfloat y, jint button, jboolean eraser, jfloat pressure, jfloat tilt_x, jfloat tilt_y, jint meta, jlong ms) {
+  N_Mobile_Pen p = { button, eraser != 0, pressure, tilt_x, tilt_y };
+  n_mobile_pen(action, x, y, p, state_of(meta), ms / 1000.);
+}
 static void mouse(JNIEnv *, jclass, jint action, jfloat x, jfloat y, jint, jint button, jint meta, jlong ms) {
   n_mobile_mouse(action, x, y, button, state_of(meta), ms / 1000.);
 }
@@ -295,7 +299,8 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *) {
   static const JNINativeMethod of_view[] = {
     { "size", "(IIIIIIIF)V", (void *)new_size },
     { "redraw", "()V", (void *)redraw },
-    { "touch", "(IFFJ)V", (void *)touch },
+    { "touch", "(IIFFJ)V", (void *)touch },
+    { "pen", "(IFFIZFFFIJ)V", (void *)pen },
     { "mouse", "(IFFIIIJ)V", (void *)mouse },
     { "wheel", "(FFFF)V", (void *)wheel },
     { "key", "(ZIII)V", (void *)key },

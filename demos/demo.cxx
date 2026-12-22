@@ -18,10 +18,10 @@
   General information on directory structure and file handling.
 
   The "classic" autotools/make system creates executables in their source
-  folders, i.e. fluid/fluid, test/demo and test/xyz, resp.. The menu file is
+  folders, i.e. nuid/nuid, test/demo and test/xyz, resp.. The menu file is
   in folder test/, as is the main demo(.exe) program. In the following text
   and directory lists all test and demo executables are represented by "demo"
-  and the fluid executable by "fluid", no matter what OS (under Windows: *.exe).
+  and the nuid executable by "nuid", no matter what OS (under Windows: *.exe).
 
   The CMake build system generates all executables in the build tree and copies
   the supporting test data files to the build tree as well. This structure is
@@ -35,20 +35,20 @@
 
   (1) Autotools / Make:
 
-    ntk/fluid              fluid (../fluid/fluid)
+    ntk/nuid              nuid (../nuid/nuid)
     ntk/test               demo, demo.menu, working directory, data files
     ntk/test/images        images for help_dialog(.html)
 
   (2) CMake + make (e.g. Unix)
 
-    build/bin               fluid
+    build/bin               nuid
     build/bin/test          test and demo programs
     build/data              demo.menu, working directory, data files
     build/data/images       images for help_dialog(.html)
 
   (3) CMake + Visual Studio (TYPE == build type: Debug, Release, ...)
 
-    build/bin/TYPE          fluid
+    build/bin/TYPE          nuid
     build/bin/test/TYPE     test and demo programs
     build/data              demo.menu, working directory, data files
     build/data/images       images for help_dialog(.html)
@@ -117,7 +117,7 @@ char params[256];           // commandline arguments
 // to avoid duplication and dynamic allocation
 
 char app_path     [NTK_PATH_MAX];          // directory of all demo binaries
-char fluid_path   [NTK_PATH_MAX];          // binary directory of fluid
+char nuid_path   [NTK_PATH_MAX];          // binary directory of nuid
 char options_path [NTK_PATH_MAX];          // binary directory of ntk-options
 char data_path    [NTK_PATH_MAX];          // working directory of all demos
 char command      [2 * NTK_PATH_MAX + 40]; // command to be executed
@@ -372,7 +372,7 @@ void dobut(N_Widget *, long arg) {
     return;
   }
 
-  // not a menu: run test/demo/fluid executable
+  // not a menu: run test/demo/nuid executable
   // find and separate "command" and "params"
 
   // skip leading spaces in command
@@ -391,11 +391,11 @@ void dobut(N_Widget *, long arg) {
     params[0] = '\0';             // empty string
   }
 
-  // select application path: either app_path or fluid_path
+  // select application path: either app_path or nuid_path
 
   const char *path = app_path;
-  if (!strncmp(cmdbuf, "fluid", 5))
-    path = fluid_path;
+  if (!strncmp(cmdbuf, "nuid", 5))
+    path = nuid_path;
   else if (!strncmp(cmdbuf, "ntk-options", 5))
     path = options_path;
 
@@ -535,7 +535,7 @@ void fix_path(char *path, int strip_filename = 1) {
 
 int main(int argc, char **argv) {
 
-  n_putenv("NTK_DOCDIR=../documentation/html"); // used by fluid
+  n_putenv("NTK_DOCDIR=../documentation/html"); // used by nuid
 
   char menu[NTK_PATH_MAX];
 
@@ -548,29 +548,29 @@ int main(int argc, char **argv) {
 #endif
   fix_path(app_path);
 
-  // fluid's path is relative to app_path:
-  // - "../fluid" for autoconf/make builds
+  // nuid's path is relative to app_path:
+  // - "../nuid" for autoconf/make builds
   // - ".." (parent directory) for single configuration CMake builds
   // - "../../$CMAKE_INTDIR" for multi-config (Visual Studio or Xcode) CMake builds
 
-  strcpy(fluid_path, app_path);
+  strcpy(nuid_path, app_path);
   strcpy(options_path, app_path);
 
   if (cmake_intdir) {
-    fix_path(fluid_path); // remove intermediate (build type) folder, e.g. "/Debug"
+    fix_path(nuid_path); // remove intermediate (build type) folder, e.g. "/Debug"
     fix_path(options_path);
   }
 
-  fix_path(fluid_path); // remove folder name ("test")
+  fix_path(nuid_path); // remove folder name ("test")
   fix_path(options_path);
 
 #if !defined(GENERATED_BY_CMAKE)
-  strcat(fluid_path, "/fluid");
+  strcat(nuid_path, "/nuid");
   strcat(options_path, "/ntk-options");
 #else
   // CMake: potentially Visual Studio or Xcode (multi config)
   if (cmake_intdir) {
-    strcat(fluid_path, cmake_intdir); // append e.g. "/Debug"
+    strcat(nuid_path, cmake_intdir); // append e.g. "/Debug"
     strcat(options_path, cmake_intdir);
   }
 #endif // GENERATED_BY_CMAKE
@@ -626,7 +626,7 @@ int main(int argc, char **argv) {
     fix_path(cwd, 0);
 
     debug_var("app_path",     app_path);
-    debug_var("fluid_path",   fluid_path);
+    debug_var("nuid_path",   nuid_path);
     debug_var("options_path", options_path);
     debug_var("data_path",    data_path);
     debug_var("menu file",    menu);

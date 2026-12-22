@@ -34,7 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "flstring.h"
-#include "n_icyus.h"
+#include "n_relief.h"
 
 #if defined(DEBUG) || defined(DEBUG_WATCH)
 #  include <stdio.h>
@@ -47,6 +47,9 @@
 N_Widget *n_selection_requestor;
 
 #ifndef NTK_DOXYGEN
+double          Ntk::e_pressure = 1,
+                Ntk::e_tilt_x,
+                Ntk::e_tilt_y;
 N_Widget       *Ntk::belowmouse_,
                 *Ntk::pushed_,
                 *Ntk::focus_,
@@ -59,6 +62,7 @@ int             Ntk::damage_,
                 Ntk::e_y_root,
                 Ntk::e_dx,
                 Ntk::e_dy,
+                Ntk::e_pointer,
                 Ntk::e_state,
                 Ntk::e_clicks,
                 Ntk::e_is_click,
@@ -1698,10 +1702,10 @@ void Ntk::paste(N_Widget &receiver, int clipboard, const char *type)
 ////////////////////////////////////////////////////////////////
 
 void N_Widget::redraw() {
-  // Icyus boxes have round corners, and what shows past them belongs to the
+  // ReliefUI boxes have round corners, and what shows past them belongs to the
   // parent: let the window redraw the whole area, or old pixels would stay
   // in the corners when a box changes shape (a pressed button).
-  if (type() < NTK_WINDOW && n_icyus_box_is_round(box()) && Ntk::is_scheme("icyus")) {
+  if (type() < NTK_WINDOW && n_relief_box_is_round(box()) && Ntk::is_scheme("relief")) {
     N_Window *win = window();
     if (win && win->shown()) {
       win->damage(NTK_DAMAGE_ALL, x(), y(), w(), h());
@@ -2055,7 +2059,7 @@ void Ntk::clear_widget_pointer(N_Widget const *w)
  tooltips for all NTK applications.
 
  Options are set by the user or the administrator on user or machine level.
- In 1.3, FLUID has an Options dialog for that. In 1.4, there is an app named
+ In 1.3, NUID has an Options dialog for that. In 1.4, there is an app named
  `ntk-options` that can be used from the command line or as a GUI tool.
  The machine level setting is read first, and the user setting can override
  the machine setting.
@@ -2076,7 +2080,7 @@ void Ntk::clear_widget_pointer(N_Widget const *w)
  \endcode
 
  \note Since NTK 1.4.0 options can be managed with the \c ntk-options program.
-   In NTK 1.3.x options can be set in FLUID.
+   In NTK 1.3.x options can be set in NUID.
 
  \param opt which option
  \return true or false
@@ -2576,9 +2580,9 @@ NTK_EXPORT const char* n_local_ctrl  = Ntk::system_driver()->control_name();
   \since 1.4.0
 
   \internal This function must not open the display, otherwise
-    commandline processing (e.g. by fluid) would open the display.
+    commandline processing (e.g. by nuid) would open the display.
     OTOH calling it when the display is opened wouldn't work either
-    for the same reasons ('fluid -c' doesn't open the display).
+    for the same reasons ('nuid -c' doesn't open the display).
 */
 int Ntk::args_to_utf8(int argc, char ** &argv) {
   return Ntk::system_driver()->args_to_utf8(argc, argv);

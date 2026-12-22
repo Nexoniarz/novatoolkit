@@ -16,7 +16,7 @@
 //
 
 #include <NTK/N_Flex.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <stdlib.h>       // malloc, free, ...
 
 /**

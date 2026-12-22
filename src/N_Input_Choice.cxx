@@ -25,7 +25,7 @@
 #include <NTK/N_Input_Choice.H>
 
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <string.h>
 
 /**
@@ -347,9 +347,13 @@ int N_Input_Choice::update_menubutton() {
 }
 
 void N_Input_Choice::draw() {
-  if (N_Icyus::active()) {
-    // Icyus: one field (the field colour, soft corners), arrow inside
+  if (N_Relief::active()) {
+    // ReliefUI: one field (the field colour, soft corners), arrow inside
     N_Color fc = (color() == NTK_BACKGROUND_COLOR) ? inp_->color() : color();
+    if (inp_->x() != inp_x() || inp_->y() != inp_y() || inp_->w() != inp_w() || inp_->h() != inp_h()) {
+      inp_->resize(inp_x(), inp_y(), inp_w(), inp_h());      // the scheme's borders may have come after us
+      menu_->resize(menu_x(), menu_y(), menu_w(), menu_h());
+    }
     draw_box(NTK_DOWN_BOX, fc);
     draw_child(*menu_);
     n_push_clip(inp_x(), inp_y(), inp_w(), inp_h());

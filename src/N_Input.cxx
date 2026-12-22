@@ -28,6 +28,8 @@
 #include "N_System_Driver.H"
 #include "N_Screen_Driver.H"
 #include <NTK/N_Input.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/n_draw.H>
 #include <NTK/n_ask.H>
 #include "flstring.h"           // this #includes "<config.h>" !
@@ -64,6 +66,9 @@ void N_Input::draw() {
   if (damage() & NTK_DAMAGE_ALL) draw_box(b, color());
   N_Input_::drawtext(x()+Ntk::box_dx(b), y()+Ntk::box_dy(b),
                       w()-Ntk::box_dw(b), h()-Ntk::box_dh(b));
+  // the field that gets the letters has a ring, after a click, too
+  if (N_Relief::active() && b == NTK_DOWN_BOX && Ntk::focus() == this && visible_focus())
+    n_relief_field_edge(x(), y(), w(), h(), true);
 }
 
 // kludge so shift causes selection to extend:

@@ -137,7 +137,7 @@ public:
   virtual void translucency_changed() {}              // background_opacity() crossed 1
   virtual void blur_behind_changed() {}
   virtual void clear_to_transparent() {}              // inside the clip
-  // Puts an Icyus shadow under a translucent popup. Called whenever it is drawn.
+  // Puts a ReliefUI shadow under a translucent popup. Called whenever it is drawn.
   virtual void popup_shadow(double /*radius*/, int /*level*/) {}
   bool wants_translucency() {                         // popups: for their round corners
     return pWindow->background_opacity() < 1 ||
@@ -228,6 +228,11 @@ public:
 
   virtual n_uintptr_t os_id() { return 0; }
   virtual void allow_expand_outside_parent() {}
+  // --- N_Shell_Window
+  // tells the desktop what kind of shell window this is; false: the caller moves and sizes it
+  virtual bool shell_window() { return false; }
+  // whether the desktop puts it at the edges of the screen
+  virtual bool shell_window_places() { return false; }
 };
 
 #endif // NTK_WINDOW_DRIVER_H

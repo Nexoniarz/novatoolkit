@@ -1,4 +1,4 @@
-# data file for the Ntk User Interface Designer (fluid)
+# data file for the Ntk User Interface Designer (nuid)
 version 1.0401
 utf8_in_src
 header_name {.h}

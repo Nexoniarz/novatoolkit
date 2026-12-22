@@ -74,6 +74,9 @@ static XRRUpdateConfiguration_type XRRUpdateConfiguration_f;
 static int randrEventBase;                  // base of RandR-defined events
 #endif
 
+#include "drivers/X11/n_x11_input.H"
+#include "n_touch.h"
+
 #  if HAVE_XFIXES
 #  include <X11/extensions/Xfixes.h>
 static int xfixes_event_base = 0;
@@ -651,6 +654,8 @@ void open_display_i(Display* d) {
     }
 #endif
 
+  n_x11_input_open(d);
+
   // Listen for changes to _NET_WORKAREA
   XSelectInput(d, RootWindow(d, n_screen), PropertyChangeMask);
 }
@@ -1049,8 +1054,9 @@ static void set_event_xy(N_Window *win) {
   if (n_key_vector[18]&0x18) Ntk::e_state |= NTK_META;
 #  endif
   // turn off is_click if enough time or mouse movement has passed:
-  if (abs(Ntk::e_x_root-px)+abs(Ntk::e_y_root-py) > 3 ||
-      n_event_time >= ptime+1000)
+  // (a finger counts for itself, n_touch.cxx)
+  if (!n_fingers() && (abs(Ntk::e_x_root-px)+abs(Ntk::e_y_root-py) > 3 ||
+      n_event_time >= ptime+1000))
     Ntk::e_is_click = 0;
 }
 
@@ -1320,6 +1326,7 @@ static bool remove_xid_vector(Window xid) {
 int n_handle(const XEvent& thisevent)
 {
   XEvent xevent = thisevent;
+  if (n_x11_input_event(&xevent)) { in_a_window = true; return 1; }
   n_xevent = &thisevent;
   Window xid = xevent.xany.window;
 
@@ -2095,6 +2102,7 @@ int n_handle(const XEvent& thisevent)
 
     Ntk::e_keysym = 0;       // init: not used (zero) for scroll wheel events
     set_event_xy(window);
+    n_x11_input_mouse(xevent.xbutton.time);
     Ntk::e_dx = Ntk::e_dy = 0;
 
     if (mb == Button4 && !Ntk::event_shift()) {
@@ -2147,6 +2155,7 @@ int n_handle(const XEvent& thisevent)
     }
     Ntk::e_keysym = NTK_Button + mb;  // == NTK_BUTTON1 .. NTK_BUTTON5
     set_event_xy(window);
+    n_x11_input_mouse(xevent.xbutton.time);
 
     Ntk::e_state &= ~(NTK_BUTTON1 << (mb-1));
     if (mb == 4) xbutton_state &= ~NTK_BUTTON4; // clear internal button state
@@ -2194,6 +2203,13 @@ int n_handle(const XEvent& thisevent)
   case MotionNotify:
     set_event_xy(window);
     in_a_window = true;
+    if (n_x11_input_mouse(xevent.xmotion.time)) { // a pen draws: every place counts
+      event = NTK_MOVE;
+#  if NTK_CONSOLIDATE_MOTION
+      n_xmousewin = window;
+#  endif
+      break;
+    }
 #  if NTK_CONSOLIDATE_MOTION
     send_motion = n_xmousewin = window;
     return 0;
@@ -2757,6 +2773,7 @@ void N_X::make_xid(N_Window* win, XVisualInfo *visual, Colormap colormap)
                                visual->visual,
                                mask, &attr));
   int showit = 1;
+  if (!win->parent()) n_x11_input_window(n_display, xp->xid);
 
   // Set WM_CLIENT_MACHINE and WM_LOCALE_NAME
   XSetWMProperties(n_display, xp->xid, NULL, NULL, NULL, 0, NULL, NULL, NULL);
@@ -2853,6 +2870,8 @@ void N_X::make_xid(N_Window* win, XVisualInfo *visual, Colormap colormap)
 
     N_X11_Window_Driver::driver(win)->set_icons();
   }
+
+  if (!win->parent()) N_Window_Driver::driver(win)->shell_window();     // a panel, dock...
 
   // set the window type for menu and tooltip windows to avoid animations (compiz)
   if (win->menu_window() || win->tooltip_window()) {

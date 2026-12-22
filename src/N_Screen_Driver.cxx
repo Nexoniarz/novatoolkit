@@ -280,6 +280,9 @@ N_RGB_Image *N_Screen_Driver::traverse_to_gl_subwindows(N_Group *g, int x, int y
     if (!plugin) return full_img;
     full_img = plugin->rectangle_capture(g, x, y, w, h);
   }
+  else if (g->as_window() && g->as_window()->has_own_surface()) {
+    full_img = g->as_window()->own_surface_image(x, y, w, h);
+  }
   else if ( g->as_window() ) {
     full_img = Ntk::screen_driver()->read_win_rectangle(x, y, w, h, g->as_window(), true, &captured_subwin);
   }
@@ -301,7 +304,7 @@ N_RGB_Image *N_Screen_Driver::traverse_to_gl_subwindows(N_Group *g, int x, int y
       if (width > 0 && height > 0) {
         N_RGB_Image *img = traverse_to_gl_subwindows(c->as_window(),  origin_x - c->x(),
                                                       origin_y - c->y(), width, height, full_img);
-        if (img == full_img) continue;
+        if (!img || img == full_img) continue;    // it has shown nothing yet
         write_image_inside(full_img, img, int((origin_x - x) * full_img_scale), int((origin_y - y) * full_img_scale));
         delete img;
       }

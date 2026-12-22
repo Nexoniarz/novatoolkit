@@ -1,4 +1,4 @@
-// OpenGL ES in a window, with a widget on top.
+// OpenGL (on Android: OpenGL ES) in a window, with widgets on top.
 #include "test.h"
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
@@ -33,7 +33,10 @@ TEST(gl_window) {
   gl.end();
   win.resizable(gl);
   win.end();
+#ifdef __ANDROID__
   CHECK(N_Gl_Window::can_do(NTK_RGB | NTK_DEPTH | NTK_DOUBLE));
+#endif
+  if (!N_Gl_Window::can_do(NTK_RGB | NTK_DEPTH | NTK_DOUBLE)) { win.hide(); printf("    (no OpenGL here)\n"); return; }
   show(&win);
   wait_until([&] { return !win.damage() && !gl.damage(); });
   auto at = [&](int x, int y) {
@@ -61,3 +64,112 @@ TEST(gl_window) {
   wait_until([&] { return !win.damage() && !gl.damage(); });
   CHECK_EQ(at(60, 240), 0x00ff00u);
 }
+
+#ifndef __ANDROID__
+// All of NTK's drawing works on top of OpenGL, whatever state the app has left it in.
+struct Messy : N_Gl_Window {
+  Messy(int X, int Y, int W, int H) : N_Gl_Window(X, Y, W, H) {}
+  void draw() override {
+    glViewport(0, 0, pixel_w(), pixel_h());
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(1, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    GLuint t;
+    glGenTextures(1, &t);
+    glBindTexture(GL_TEXTURE_2D, t);
+    glEnable(GL_TEXTURE_2D);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_NEVER);
+    glEnable(GL_LIGHTING);
+    glEnable(GL_CULL_FACE);
+    glCullFace(GL_FRONT_AND_BACK);
+    glColorMask(0, 1, 0, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 3);
+    glMatrixMode(GL_TEXTURE);
+    glScalef(.1f, .1f, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glTranslatef(5, 5, 0);
+    draw_begin();
+    n_color(n_rgb_color(0, 0, 255));
+    n_rectf(10, 10, 20, 20);
+    Ntk::set_color(NTK_FREE_COLOR, 0, 255, 0, 128);              // half of it
+    n_color(NTK_FREE_COLOR);
+    n_rectf(40, 10, 20, 20);
+    static const uchar white[4 * 4 * 3] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+      255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+      255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+    N_RGB_Image i(white, 4, 4, 3);
+    i.draw(70, 10);
+    n_push_clip(10, 40, 10, 10);
+    n_color(NTK_BLACK);
+    n_rectf(0, 0, 100, 100);
+    n_pop_clip();
+    n_color(NTK_WHITE);
+    n_begin_complex_polygon();                    // with a hole
+    n_vertex(40, 40); n_vertex(80, 40); n_vertex(80, 80); n_vertex(40, 80);
+    n_gap();
+    n_vertex(50, 50); n_vertex(50, 70); n_vertex(70, 70); n_vertex(70, 50);
+    n_end_complex_polygon();
+    draw_end();
+    GLint line = 0, func = 0, mode = 0;
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &line);
+    glGetIntegerv(GL_DEPTH_FUNC, &func);
+    glGetIntegerv(GL_MATRIX_MODE, &mode);
+    CHECK_EQ(line, 3);                            // the app finds its own state again
+    CHECK_EQ(func, (int)GL_NEVER);
+    CHECK_EQ(mode, (int)GL_MODELVIEW);
+    CHECK_EQ((int)glGetError(), 0);
+    glDeleteTextures(1, &t);
+    glPopMatrix();
+    glGetError();
+    glColorMask(1, 1, 1, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glMatrixMode(GL_TEXTURE);
+    glLoadIdentity();
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+  }
+};
+
+TEST(gl_window_draws_everything) {
+  if (!N_Gl_Window::can_do(NTK_RGB | NTK_DEPTH | NTK_DOUBLE)) { printf("    (no OpenGL here)\n"); return; }
+  N_Double_Window win(100, 100);
+  Messy gl(0, 0, 100, 100);
+  win.end();
+  show(&win);
+  wait_until([&] { return !win.damage() && !gl.damage(); });
+  auto at = [&](int x, int y) {
+    N_RGB_Image *i = n_capture_window(&win, x, y, 4, 4);
+    unsigned v = 0;
+    if (i) {
+      const uchar *p = (const uchar *)i->data()[0] + (i->ld() ? i->ld() : i->data_w() * i->d()) * (i->data_h() / 2) + i->data_w() / 2 * i->d();
+      v = p[0] << 16 | p[1] << 8 | p[2];
+    }
+    delete i;
+    return v;
+  };
+  CHECK_EQ(at(90, 90), 0xff0000u);
+  CHECK_EQ(at(18, 18), 0x0000ffu);
+  unsigned half = at(48, 18);
+  CHECK(half >> 16 > 100 && half >> 16 < 155 && (half >> 8 & 255) > 100 && (half >> 8 & 255) < 155 && !(half & 255));
+  CHECK_EQ(at(70, 10), 0xffffffu);
+  CHECK_EQ(at(13, 43), 0x000000u);
+  CHECK_EQ(at(24, 44), 0xff0000u);
+  CHECK_EQ(at(43, 58), 0xffffffu);
+  CHECK_EQ(at(58, 58), 0xff0000u);                // through the hole
+}
+
+TEST(gl_window_alone) {                           // a window of its own keeps drawing
+  if (!N_Gl_Window::can_do(NTK_RGB | NTK_DEPTH | NTK_DOUBLE)) { printf("    (no OpenGL here)\n"); return; }
+  struct Counting : N_Gl_Window {
+    int draws;
+    Counting() : N_Gl_Window(120, 90), draws(0) {}
+    void draw() override { draws++; glClear(GL_COLOR_BUFFER_BIT); }
+  } gl;
+  show(&gl);
+  wait_until([&] { return gl.draws && !gl.damage(); });
+  int before = gl.draws;
+  for (int k = 0; k < 5; k++) { gl.redraw(); wait_until([&] { return !gl.damage(); }); }
+  CHECK(gl.draws >= before + 5);
+}
+#endif

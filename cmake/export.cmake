@@ -20,41 +20,45 @@
 # final config and export
 #######################################################################
 
-# Set the fluid executable path used to create .cxx/.h from .fl files
+# Set the nuid executable path used to create .cxx/.h from .fl files
 
-if(NTK_BUILD_FLUID AND NOT CMAKE_CROSSCOMPILING)
-  # Use the fluid executable we build using its namespaced target name
+if(NTK_BUILD_NUID AND NOT CMAKE_CROSSCOMPILING)
+  # Use the nuid executable we build using its namespaced target name
   if(WIN32)
-    set(NTK_FLUID_EXECUTABLE ntk::fluid-cmd)
-    set(FLUID_EXPORT fluid fluid-cmd)      # export fluid and fluid-cmd
+    set(NTK_NUID_EXECUTABLE ntk::nuid-cmd)
+    set(NUID_EXPORT nuid nuid-cmd)      # export nuid and nuid-cmd
   else()
-    set(NTK_FLUID_EXECUTABLE ntk::fluid)
-    set(FLUID_EXPORT fluid)                # export fluid
+    set(NTK_NUID_EXECUTABLE ntk::nuid)
+    set(NUID_EXPORT nuid)                # export nuid
   endif()
 else()
-  # We don't build fluid /or/ we are cross-compiling (or both):
-  # we need to find a fluid executable on the build host.
+  # We don't build nuid /or/ we are cross-compiling (or both):
+  # we need to find a nuid executable on the build host.
   # The search is restricted to the user's PATH (environment).
-  find_program(NTK_FLUID_HOST
-    NAMES fluid fluid.exe
+  find_program(NTK_NUID_HOST
+    NAMES nuid nuid.exe
     PATHS ENV PATH
     NO_DEFAULT_PATH
     NO_CMAKE_FIND_ROOT_PATH
   )
-  if(NOT NTK_FLUID_HOST)
-    message(STATUS "Warning: fluid not found on the build system!")
+  if(NTK_NUID_HOST AND NOT EXISTS "${NTK_NUID_HOST}")
+    message(FATAL_ERROR "NUID writes code during the build and has to run on this computer, but there is no\n"
+      "${NTK_NUID_HOST}\nBuild NTK for this computer first: cmake --preset default && cmake --build --preset default")
   endif()
-  # Note: this *may* assign "NTK_FLUID_HOST-NOTFOUND"
-  set(NTK_FLUID_EXECUTABLE "${NTK_FLUID_HOST}")
-  set(FLUID_EXPORT "")                     # don't export fluid
-endif(NTK_BUILD_FLUID AND NOT CMAKE_CROSSCOMPILING)
+  if(NOT NTK_NUID_HOST)
+    message(STATUS "Warning: nuid not found on the build system!")
+  endif()
+  # Note: this *may* assign "NTK_NUID_HOST-NOTFOUND"
+  set(NTK_NUID_EXECUTABLE "${NTK_NUID_HOST}")
+  set(NUID_EXPORT "")                     # don't export nuid
+endif(NTK_BUILD_NUID AND NOT CMAKE_CROSSCOMPILING)
 
 if(0) # Debug
   message(STATUS "##############################################################")
-  message(STATUS "[export.cmake] INFO: Did we find fluid?")
-  n_debug_var(NTK_FLUID_HOST)
-  n_debug_var(NTK_FLUID_EXECUTABLE)
-  n_debug_var(NTK_BUILD_FLUID)
+  message(STATUS "[export.cmake] INFO: Did we find nuid?")
+  n_debug_var(NTK_NUID_HOST)
+  n_debug_var(NTK_NUID_EXECUTABLE)
+  n_debug_var(NTK_BUILD_NUID)
   n_debug_var(CMAKE_CROSSCOMPILING)
   message(STATUS "##############################################################")
 endif()
@@ -73,7 +77,7 @@ endif()
 set(export_targets
     ${NTK_LIBRARIES}
     ${NTK_LIBRARIES_SHARED}
-    ${FLUID_EXPORT}
+    ${NUID_EXPORT}
     ${NTK_OPTIONS_EXPORT}
 )
 export(TARGETS
@@ -89,11 +93,7 @@ configure_file(
   ${CMAKE_CURRENT_BINARY_DIR}/NTK-Functions.cmake
   COPYONLY
 )
-if(IOS)
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios.cmake ${CMAKE_CURRENT_BINARY_DIR}/ntk-ios.cmake COPYONLY)
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios-Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/ntk-ios-Info.plist.in COPYONLY)
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf ${CMAKE_CURRENT_BINARY_DIR}/fonts/MonaSans.ttf COPYONLY)
-endif()
+set(NTK_APPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/cmake)           # ntk-ios.cmake, ntk-android.cmake
 
 # generate NTKConfig.cmake for build directory use
 set(INCLUDE_DIRS "${NTK_INCLUDE_DIRS}")
