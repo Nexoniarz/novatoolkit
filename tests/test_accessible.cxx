@@ -127,7 +127,10 @@ TEST(a11y_open_menu) {
   picked = 0;
   seen.clear();
   // While the menu is open its own loop runs: look at it, and pick, from there.
-  Ntk::add_timeout(0.3, [](void *) {
+  static int tries;                               // a slow desktop needs time to show it
+  static N_Timeout_Handler look;
+  tries = 0;
+  look = [](void *) {
     for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) {
       if (A::role(w) != N_ROLE_MENU) continue;
       seen = std::string(A::name(w)) + ":";
@@ -138,9 +141,12 @@ TEST(a11y_open_menu) {
       A::select_item(w, 0);
       return;
     }
-    key(Ntk::first_window(), NTK_Escape);
-  });
+    if (tries++ >= 50) key(Ntk::first_window(), NTK_Escape);
+    Ntk::repeat_timeout(0.1, look);
+  };
+  Ntk::add_timeout(0.3, look);
   CHECK(A::select_item(&bar, 0));                 // returns when the menu is closed
+  Ntk::remove_timeout(look);
   CHECK_EQ(seen, "File: Open Grid+ Old-");
   CHECK_EQ(picked, 1);
 }

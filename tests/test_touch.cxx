@@ -60,6 +60,7 @@ TEST(touch_taps_and_presses) {
   CHECK_EQ(clicks, 1);
   CHECK(!Ntk::pushed());
   f.down(200, 50);                                // long: the right button
+  Ntk::e_x_root = Ntk::e_y_root = -5;             // the mouse moves meanwhile: not the finger's business
   f.hold();
   f.up(200, 50);
   CHECK_EQ(p.got, 1);

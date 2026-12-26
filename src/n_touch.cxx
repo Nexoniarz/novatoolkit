@@ -144,6 +144,7 @@ static double per_unit(N_Scrollbar *s) {
 
 static enum { UP, WAITING, HOLDING, DRAGGING, SCROLLING } is = UP;
 static int down_x, down_y;
+static int at_x, at_y;                            // where it is now: Ntk::event_x_root() may be the mouse's
 static double down_time;
 static N_Widget_Tracker *bar = 0;                 // what is scrolled
 static double rest = 0;                           // of a step
@@ -186,7 +187,7 @@ void n_touch_stop() {
 static void long_cb(void *) {
   n_pointer_is finger(NTK_POINTER_FINGER);
   if (is == WAITING) { is = HOLDING; if (n_touch_long) n_touch_long(); }
-  else if (is == DRAGGING && (!Ntk::pushed() || Ntk::pushed()->as_window()) && !Ntk::grab() && abs(Ntk::e_x_root - down_x) <= SLOP && abs(Ntk::e_y_root - down_y) <= SLOP) {
+  else if (is == DRAGGING && (!Ntk::pushed() || Ntk::pushed()->as_window()) && !Ntk::grab() && abs(at_x - down_x) <= SLOP && abs(at_y - down_y) <= SLOP) {
     n_pointer(NTK_RELEASE, down_x, down_y, 1, 0, down_time);            // nothing wanted the left button
     is = HOLDING;
     if (n_touch_long) n_touch_long();
@@ -198,7 +199,7 @@ void n_touch_down(int X, int Y, double t) {
   bool was_flinging = speed != 0;
   n_touch_stop();
   if (is != UP) n_touch_cancel();
-  down_x = X; down_y = Y; down_time = t;
+  down_x = at_x = X; down_y = at_y = Y; down_time = t;
   trail_n = 0;
   rest = 0;
   N_Window *win = n_touch_window(X, Y);
@@ -224,6 +225,7 @@ static void start_drag(double t) {
 
 void n_touch_move(int X, int Y, double t) {
   if (is == UP) return;
+  at_x = X; at_y = Y;
   n_pointer_is finger(NTK_POINTER_FINGER);
   if (is == WAITING || is == HOLDING) {
     int dx = X - down_x, dy = Y - down_y;
