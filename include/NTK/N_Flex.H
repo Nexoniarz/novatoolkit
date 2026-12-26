@@ -19,6 +19,7 @@
 #define N_Flex_H
 
 #include <NTK/N_Group.H>
+#include <vector>
 
 /**
   N_Flex is a container (layout) widget for one row or one column of widgets.
@@ -122,8 +123,12 @@ class NTK_EXPORT N_Flex : public N_Group {
   int fixed_size_alloc_;      // allocated size of fixed size array
   N_Widget **fixed_size_;    // array of fixed size widgets
   bool need_layout_;          // true if layout needs to be calculated
+  std::vector<N_Widget *> fit_; // children that take their natural size
+  int layout_gen_;            // n_layout_generation when last laid out
+  bool fit_all_;              // fit_all(): every child takes its natural size
 
 public:
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
 
   enum { // values for type(int)
     VERTICAL   = 0,     ///< vertical layout (one column)
@@ -161,6 +166,20 @@ public:
 
   void fixed(N_Widget *w, int size);
   int fixed(N_Widget *w) const;
+
+  /**
+    Gives a child its natural size (N_Widget::natural_size()) along the
+    row or column, like CSS's flex: none. It follows the label, the font
+    and the theme: a longer text or a larger density makes it larger, and
+    nothing is cut off. The other children share what is left.
+    \p on false makes it flexible again.
+  */
+  void fit(N_Widget *w, bool on = true);
+  void fit(N_Widget &w, bool on = true) { fit(&w, on); }
+  /** True if \p w takes its natural size (fit() or fit_all()). */
+  bool fits(N_Widget *w) const;
+  /** Every child, now and later, takes its natural size (a toolbar, a row of buttons). */
+  void fit_all();
 
 protected:
 

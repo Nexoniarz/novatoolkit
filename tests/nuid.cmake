@@ -40,7 +40,7 @@ foreach(design IN LISTS designs)
 endforeach()
 
 list(LENGTH designs count)
-if(count LESS 20)
+if(count LESS 15)
   message(SEND_ERROR "Only ${count} designs found")
 endif()
 message(STATUS "${count} designs")

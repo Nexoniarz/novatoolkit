@@ -34,7 +34,7 @@
 @end
 
 typedef std::pair<N_Widget *, int> Key;
-static std::map<Key, NtkElement *> objects;       // each once: VoiceOver compares them
+static std::map<Key, NtkElement *> &objects = *new std::map<Key, NtkElement *>; // each once: VoiceOver compares them; never destroyed, as widgets kept in statics are deleted after it
 static std::atomic<bool> listens(false);
 
 static NtkElement *object(N_Widget *w, int item = -1) {

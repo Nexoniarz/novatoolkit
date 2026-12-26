@@ -1,0 +1,25 @@
+{
+  // Graphite: neutral greys and one strong accent. For tools and editors,
+  // where the work should be the most colourful thing on the screen.
+  "name": "Graphite",
+  "accent": "#c8102e",
+  "density": "compact",
+  "colors": {
+    "ground":         { "light": "#f4f4f5", "dark": "#1e1e20" },
+    "hover":          { "light": "#e9e9ec", "dark": "#2a2a2d" },
+    "plane":          { "light": "#ffffff", "dark": "#232326" },
+    "line":           { "light": "#dcdce0", "dark": "#36363a" },
+    "key":            { "light": "#ffffff", "dark": "#2e2e32" },
+    "key-edge":       { "light": "#c9c9cf", "dark": "#404046" },
+    "key-lip":        { "light": "#c9c9cf", "dark": "#121214" },
+    "key-highlight":  { "light": "#ffffff", "dark": "#3a3a3f" },
+    "key-hover":      { "light": "#f7f7f8", "dark": "#36363b" },
+    "well":           { "light": "#ececee", "dark": "#161618" },
+    "well-edge":      { "light": "#c9c9cf", "dark": "#36363a" },
+    "well-inset":     { "light": "#dcdce0", "dark": "#0e0e10" },
+    "text":           { "light": "#18181b", "dark": "#ececee" },
+    "text-secondary": { "light": "#52525b", "dark": "#a8a8b0" },
+    "text-muted":     { "light": "#686871", "dark": "#8e8e97" }
+  },
+  "radii": { "key": 4 }
+}

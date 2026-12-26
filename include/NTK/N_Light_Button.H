@@ -37,6 +37,7 @@ class NTK_EXPORT N_Light_Button : public N_Button {
 protected:
     void draw() NTK_OVERRIDE;
 public:
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
     int handle(int) NTK_OVERRIDE;
     N_Light_Button(int x,int y,int w,int h,const char *l = 0);
 };

@@ -24,6 +24,11 @@ void n_relief_install_boxtypes();
 extern bool n_keyboard_focus;           // last input was the keyboard: show focus rings
 int  n_relief_box_is_round(N_Boxtype b);   // a box type the relief scheme draws with round corners
 void n_relief_notify();                 // tell N_Relief listeners
+void n_layout_changed();                // sizes may have changed: layouts are done again (N_Flex.cxx)
+extern int n_layout_generation;         // counts those
+bool n_relief_coming();                 // the scheme is relief, or will be when the first window is shown
+void n_relief_theme_changed();          // N_Theme::use(): colours, sizes, fonts
+unsigned n_relief_named_accent(int a);  // 0xRRGGBB
 
 enum { N_RELIEF_FONTS = 6 };
 extern const char *const n_relief_font_files[N_RELIEF_FONTS];   // sans: plain, bold, italic, both; mono: plain, bold
@@ -47,6 +52,7 @@ void n_relief_circle_fill(double cx, double cy, double r, N_Color c);
 void n_relief_edged(double x, double y, double w, double h, double r, N_Color edge, N_Color face);   // a 1px edge around a face
 
 // ---------------------------------------------------------------- the three heights
+// These and the parts below are drawn by the theme in use (N_Theme).
 
 int  n_relief_lip(int h);               // the lip of a key that is h high, lip included
 // A key fills its rectangle, lip included. down: 0 up .. 1 pressed. r < 0: the usual corners.

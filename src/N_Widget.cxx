@@ -127,6 +127,10 @@ N_Widget::N_Widget(int X, int Y, int W, int H, const char* L) {
   user_data_     = 0;
   type_          = 0;
   flags_         = VISIBLE_FOCUS;
+  if (L) {                      // the widget keeps its own copy (see label())
+    label_.value = n_strdup(L);
+    flags_ |= COPIED_LABEL;
+  }
   damage_        = 0;
   box_           = NTK_NO_BOX;
   color_         = NTK_GRAY;
@@ -290,30 +294,20 @@ int N_Widget::contains(const N_Widget *o) const {
 }
 
 
+// Labels are copied: the text may be a temporary (a std::string's c_str(), a buffer
+// on the stack) without the widget showing garbage later. (FLTK kept the pointer.)
 void N_Widget::label(const char *a) {
-  if (flags() & COPIED_LABEL) {
-    // reassigning a copied label remains the same copied label
-    if (label_.value == a)
-      return;
-    free((void *)(label_.value));
-    clear_flag(COPIED_LABEL);
-  }
-  label_.value=a;
+  // reassigning a copied label remains the same copied label
+  if ((flags() & COPIED_LABEL) && label_.value == a) return;
+  char *mine = a ? n_strdup(a) : 0;      // (before the old one goes: a may point into it)
+  if (flags() & COPIED_LABEL) free((void *)(label_.value));
+  label_.value = mine;
+  if (mine) set_flag(COPIED_LABEL); else clear_flag(COPIED_LABEL);
   redraw_label();
 }
 
 
-void N_Widget::copy_label(const char *a) {
-  // reassigning a copied label remains the same copied label
-  if ((flags() & COPIED_LABEL) && (label_.value == a))
-    return;
-  if (a) {
-    label(n_strdup(a));
-    set_flag(COPIED_LABEL);
-  } else {
-    label(0);
-  }
-}
+void N_Widget::copy_label(const char *a) { label(a); }
 
 void N_Widget::image(N_Image* img) {
   if (image_bound()) {

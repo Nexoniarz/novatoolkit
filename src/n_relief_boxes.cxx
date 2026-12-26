@@ -14,7 +14,9 @@
 
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Graphics_Driver.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Theme.H>
 #include "n_relief.h"
 #include "relief_themes.h"
 #include "N_Window_Driver.H"
@@ -32,6 +34,30 @@
 // one lies outside the widget, where nobody clears it.
 static const double HALF = 0.5;
 
+// At 125% or 150% an edge at a whole NTK unit can fall inside a pixel of the screen, and a line
+// of 1 unit then spreads over two half-grey pixels: sharp in some places, soft in others. So
+// there, edges and lines go to whole pixels. (At 100% or 200% they are on them already.)
+static double pixels() {                         // of the screen in a unit; 0: nothing to do
+  double s = n_graphics_driver->scale();
+  return s > 0 && s != floor(s) ? s : 0;
+}
+static double snap(double v) {
+  double s = pixels();
+  return s ? floor(v * s + 0.5) / s : v;
+}
+static void snap_box(double &x, double &y, double &w, double &h) {
+  double x1 = snap(x + w), y1 = snap(y + h);
+  x = snap(x); y = snap(y);
+  w = x1 - x; h = y1 - y;
+}
+// So wide that it is whole pixels, and at least one.
+static double snap_width(double w) {
+  double s = pixels();
+  if (!s || w <= 0) return w;
+  double n = floor(w * s + 0.5);
+  return (n < 1 ? 1 : n) / s;
+}
+
 // A rounded rectangle path for n_begin_complex_polygon()/n_begin_loop().
 static void rrect_path(double x, double y, double w, double h, double r) {
   x -= HALF; y -= HALF;
@@ -45,18 +71,43 @@ static void rrect_path(double x, double y, double w, double h, double r) {
   n_arc(x + r,     y + r,     r, 180,  90);
 }
 
+// The same the other way round: a hole in it.
+static void rrect_path_back(double x, double y, double w, double h, double r) {
+  x -= HALF; y -= HALF;
+  if (r <= 0.5) {
+    n_vertex(x, y); n_vertex(x, y + h); n_vertex(x + w, y + h); n_vertex(x + w, y);
+    return;
+  }
+  n_arc(x + r,     y + r,     r,  90, 180);
+  n_arc(x + r,     y + h - r, r, 180, 270);
+  n_arc(x + w - r, y + h - r, r, 270, 360);
+  n_arc(x + w - r, y + r,     r,   0,  90);
+}
+
 void n_relief_rrect_fill(double x, double y, double w, double h, double r, N_Color c) {
   if (w <= 0 || h <= 0) return;
+  snap_box(x, y, w, h);
   n_color(c);
   n_begin_complex_polygon();
   rrect_path(x, y, w, h, r);
   n_end_complex_polygon();
 }
 
-void n_relief_rrect_line(double x, double y, double w, double h, double r, N_Color c, int width) {
+void n_relief_rrect_line(double x, double y, double w, double h, double r, N_Color c, int line) {
   if (w <= 0 || h <= 0) return;
+  snap_box(x, y, w, h);
+  double width = snap_width(line);
+  if (width != line) {                           // a line style has whole units: a ring, filled
+    n_color(c);
+    n_begin_complex_polygon();
+    rrect_path(x, y, w, h, r);
+    n_gap();
+    rrect_path_back(x + width, y + width, w - 2 * width, h - 2 * width, r > width ? r - width : 0);
+    n_end_complex_polygon();
+    return;
+  }
   n_color(c);
-  n_line_style(NTK_SOLID, width);
+  n_line_style(NTK_SOLID, line);
   // stroke along the middle of the line so it stays inside the box
   double d = width / 2.0;
   n_begin_loop();
@@ -74,8 +125,10 @@ void n_relief_circle_fill(double cx, double cy, double r, N_Color c) {
 
 // As CSS does it: the edge's colour on all of it, and the face inside.
 void n_relief_edged(double x, double y, double w, double h, double r, N_Color edge, N_Color face) {
+  snap_box(x, y, w, h);
+  double l = snap_width(1);
   n_relief_rrect_fill(x, y, w, h, r, edge);
-  n_relief_rrect_fill(x + 1, y + 1, w - 2, h - 2, r > 1 ? r - 1 : 0, face);
+  n_relief_rrect_fill(x + l, y + l, w - 2 * l, h - 2 * l, r > l ? r - l : 0, face);
 }
 
 // A rounded rectangle with its own radius per corner (top-left, top-right,
@@ -83,6 +136,7 @@ void n_relief_edged(double x, double y, double w, double h, double r, N_Color ed
 void n_relief_rrect4_fill(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c) {
   if (w <= 0 || h <= 0) return;
+  snap_box(x, y, w, h);
   double m = (w < h ? w : h) / 2;
   if (tl > m) tl = m; if (tr > m) tr = m; if (br > m) br = m; if (bl > m) bl = m;
   x -= HALF; y -= HALF;
@@ -103,7 +157,7 @@ static bool same(N_Color a, N_Color b) { return Ntk::get_color(a) >> 8 == Ntk::g
 
 int n_relief_lip(int h) {
   int l = N_Relief::size(RELIEF_LIP);
-  return h < 16 ? 1 : h < 24 && l > 2 ? 2 : l;
+  return h < 16 && l > 1 ? 1 : h < 24 && l > 2 ? 2 : l;
 }
 
 double n_relief_key_radius(int w, int h) {
@@ -124,7 +178,17 @@ N_Color n_relief_key_hover(N_Color c) {
   return N_Relief::mix(c, NTK_WHITE, 0.12f);
 }
 
+// Widgets call these; the theme in use draws.
+static N_Theme &theme() { return N_Theme::current(); }
+
 void n_relief_key(double x, double y, double w, double h, double r, N_Color fill, double down, bool active, int lip, double hover) {
+  theme().key(x, y, w, h, r, fill, down, active, lip, hover);
+}
+void n_relief_well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip) {
+  theme().well(x, y, w, h, r, fill, active, lip);
+}
+
+void N_Theme::key(double x, double y, double w, double h, double r, N_Color fill, double down, bool active, int lip, double hover) {
   if (w <= 0 || h <= 0) return;
   if (lip < 0) lip = n_relief_lip((int)h);
   if (r < 0) r = n_relief_key_radius((int)w, (int)h);
@@ -140,17 +204,19 @@ void n_relief_key(double x, double y, double w, double h, double r, N_Color fill
     light = N_Relief::mix(fill, NTK_WHITE, 0.22f);
   }
   if (hover > 0) fill = N_Relief::mix(fill, n_relief_key_hover(fill), (float)hover);
-  double fh = h - lip, fy = y + down * lip;
+  snap_box(x, y, w, h);
+  double l = snap_width(1), deep = snap_width(lip);
+  double fh = h - deep, fy = y + snap(down * deep);
   if (r > fh / 2) r = fh / 2;
   if (r > w / 2) r = w / 2;
-  if (down < 1) n_relief_rrect_fill(x, y + lip, w, fh, r, shown(under, active));
+  if (down < 1) n_relief_rrect_fill(x, y + deep, w, fh, r, shown(under, active));
   if (w < 3 || fh < 4) { n_relief_rrect_fill(x, fy, w, fh, r, shown(fill, active)); return; }
   // the light along the top follows the corners: the face lies on it, 1px lower
   n_relief_edged(x, fy, w, fh, r, shown(edge, active), shown(light, active));
-  n_relief_rrect_fill(x + 1, fy + 2, w - 2, fh - 3, r > 1 ? r - 1 : 0, shown(fill, active));
+  n_relief_rrect_fill(x + l, fy + 2 * l, w - 2 * l, fh - 3 * l, r > l ? r - l : 0, shown(fill, active));
 }
 
-void n_relief_well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip) {
+void N_Theme::well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip) {
   if (w <= 0 || h <= 0) return;
   if (lip < 0) lip = n_relief_lip((int)h);
   if (r < 0) r = n_relief_key_radius((int)w, (int)h);
@@ -159,11 +225,13 @@ void n_relief_well(double x, double y, double w, double h, double r, N_Color fil
   bool own = same(fill, N_Relief::rgb(RELIEF_WELL));
   N_Color shade = own ? N_Relief::rgb(RELIEF_WELL_INSET) : N_Relief::mix(fill, NTK_BLACK, 0.15f);
   // the shade lies below the edge
-  N_Color edge = role(RELIEF_WELL_EDGE, active);
+  N_Color edge = ::role(RELIEF_WELL_EDGE, active);
+  snap_box(x, y, w, h);
   if (lip > 0 && h > lip + 3) {
     n_relief_edged(x, y, w, h, r, edge, shown(shade, active));
-    double fh = h - 2 - lip, rr = r > 1 ? r - 1 : 0;
-    n_relief_rrect_fill(x + 1, y + 1 + lip, w - 2, fh, rr < fh / 2 ? rr : fh / 2, shown(fill, active));
+    double l = snap_width(1), deep = snap_width(lip);
+    double fh = h - 2 * l - deep, rr = r > l ? r - l : 0;
+    n_relief_rrect_fill(x + l, y + l + deep, w - 2 * l, fh, rr < fh / 2 ? rr : fh / 2, shown(fill, active));
   } else n_relief_edged(x, y, w, h, r, edge, shown(fill, active));
 }
 
@@ -174,7 +242,9 @@ static double plane_radius(int w, int h) {
   return s < 24 ? n_relief_key_radius(w, h) : r;
 }
 
-void n_relief_popup_box(N_Window *w, N_Color fill, bool edge) {
+void n_relief_popup_box(N_Window *w, N_Color fill, bool edge) { theme().popup(w, fill, edge); }
+
+void N_Theme::popup(N_Window *w, N_Color fill, bool edge) {
   N_Color line = N_Relief::rgb(RELIEF_KEY_EDGE);
   if (!w->translucent()) {
     n_rectf(0, 0, w->w(), w->h(), fill);
@@ -182,7 +252,8 @@ void n_relief_popup_box(N_Window *w, N_Color fill, bool edge) {
     return;
   }
   N_Window_Driver::driver(w)->clear_to_transparent();
-  double r = w->tooltip_window() ? 6 : N_Relief::radius(RELIEF_RADIUS_KEY);
+  double r = N_Relief::radius(RELIEF_RADIUS_KEY);
+  if (w->tooltip_window() && r > 6) r = 6;
   n_relief_rrect_fill(0, 0, w->w(), w->h(), r, fill);
   if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, 1);
   if (!w->tooltip_window()) N_Window_Driver::driver(w)->popup_shadow(r, 1);
@@ -212,9 +283,13 @@ static bool cell_box(int x, int y, int w, int h, N_Color c) {
   return true;
 }
 
+void N_Theme::plane(double x, double y, double w, double h, double r, N_Color fill, bool active) {
+  if (w < 3 || h < 3) n_relief_rrect_fill(x, y, w, h, r, shown(fill, active));
+  else n_relief_edged(x, y, w, h, r, ::role(RELIEF_LINE, active), shown(fill, active));
+}
+
 static void plane(int x, int y, int w, int h, double r, N_Color c) {
-  if (w < 3 || h < 3) n_relief_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c), on()));
-  else n_relief_edged(x, y, w, h, r, role(RELIEF_LINE, on()), shown(Ntk::box_color(c), on()));
+  theme().plane(x, y, w, h, r, Ntk::box_color(c), on());
 }
 
 static void up_box(int x, int y, int w, int h, N_Color c) {
@@ -256,11 +331,30 @@ static void round_down_box(int x, int y, int w, int h, N_Color c) {
   else n_relief_well(x, y, w, h, r, Ntk::box_color(c), on());
 }
 
+void N_Theme::box(N_Boxtype type, int x, int y, int w, int h, N_Color c) {
+  switch (type) {
+    case NTK_UP_BOX:          up_box(x, y, w, h, c); break;
+    case NTK_DOWN_BOX:        down_box(x, y, w, h, c); break;
+    case NTK_THIN_UP_BOX:     thin_up_box(x, y, w, h, c); break;
+    case NTK_THIN_DOWN_BOX:   thin_down_box(x, y, w, h, c); break;
+    case NTK_UP_FRAME:        up_frame(x, y, w, h, c); break;
+    case NTK_DOWN_FRAME:      down_frame(x, y, w, h, c); break;
+    case NTK_THIN_UP_FRAME: case NTK_THIN_DOWN_FRAME: thin_frame(x, y, w, h, c); break;
+    case _FL_ROUND_UP_BOX:    round_up_box(x, y, w, h, c); break;
+    case _FL_ROUND_DOWN_BOX:  round_down_box(x, y, w, h, c); break;
+    default: break;
+  }
+}
+
+template <N_Boxtype T> static void themed(int x, int y, int w, int h, N_Color c) { theme().box(T, x, y, w, h, c); }
+
 // ------------------------------------------------------------------ focus
 // A 2px ring in the accent, just inside the box, following its corners. On a key it
 // goes with the face. Wells show it after a click, too: that is where letters go.
 
-void n_relief_focus_ring(double x, double y, double w, double h, double r) {
+void n_relief_focus_ring(double x, double y, double w, double h, double r) { theme().focus_ring(x, y, w, h, r); }
+
+void N_Theme::focus_ring(double x, double y, double w, double h, double r) {
   N_Color save = n_color();
   n_relief_rrect_line(x, y, w, h, r, N_Relief::rgb(RELIEF_ACCENT), 2);
   n_color(save);
@@ -290,16 +384,16 @@ void n_relief_install_boxtypes() {
   // dx, dy, dw, dh: how far inside the box its content starts. Wells keep
   // their text clear of the corners and below the shade.
   const int lip = N_Relief::size(RELIEF_LIP);
-  Ntk::set_boxtype(NTK_UP_BOX,          up_box,         1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_BOX,        down_box,       8, lip, 16, lip + 2, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_UP_BOX,     thin_up_box,    1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_DOWN_BOX,   thin_down_box,  1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_UP_FRAME,        up_frame,       1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_FRAME,      down_frame,     4, 4, 8, 8, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_UP_FRAME,   thin_frame,     1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_THIN_DOWN_FRAME, thin_frame,     1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(_FL_ROUND_UP_BOX,    round_up_box,   2, 2, 4, 4, focus_ring);
-  Ntk::set_boxtype(_FL_ROUND_DOWN_BOX,  round_down_box, 2, 2, 4, 4, focus_ring);
+  Ntk::set_boxtype(NTK_UP_BOX,          themed<NTK_UP_BOX>,         1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(NTK_DOWN_BOX,        themed<NTK_DOWN_BOX>,       8, lip, 16, lip + 2, focus_ring);
+  Ntk::set_boxtype(NTK_THIN_UP_BOX,     themed<NTK_THIN_UP_BOX>,    1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(NTK_THIN_DOWN_BOX,   themed<NTK_THIN_DOWN_BOX>,  1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(NTK_UP_FRAME,        themed<NTK_UP_FRAME>,       1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(NTK_DOWN_FRAME,      themed<NTK_DOWN_FRAME>,     4, 4, 8, 8, focus_ring);
+  Ntk::set_boxtype(NTK_THIN_UP_FRAME,   themed<NTK_THIN_UP_FRAME>,     1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(NTK_THIN_DOWN_FRAME, themed<NTK_THIN_DOWN_FRAME>,     1, 1, 2, 2, focus_ring);
+  Ntk::set_boxtype(_FL_ROUND_UP_BOX,    themed<_FL_ROUND_UP_BOX>,   2, 2, 4, 4, focus_ring);
+  Ntk::set_boxtype(_FL_ROUND_DOWN_BOX,  themed<_FL_ROUND_DOWN_BOX>, 2, 2, 4, 4, focus_ring);
 }
 
 int n_relief_box_is_round(N_Boxtype b) {
@@ -318,15 +412,27 @@ int n_relief_box_is_round(N_Boxtype b) {
 static double clamp01(double t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
 
 void n_relief_led(double cx, double cy, bool lit, bool active, N_Color c, N_Color under, double size) {
+  theme().led(cx, cy, lit, active, c, under, size);
+}
+void n_relief_draw_check(int x, int y, int s, double t, int active, N_Color) { theme().check(x, y, s, t, active != 0); }
+void n_relief_draw_radio(int x, int y, int s, double t, int active, N_Color) { theme().radio(x, y, s, t, active != 0); }
+void n_relief_draw_switch(int x, int y, int h, double place, int active, double press, double t) {
+  theme().toggle(x, y, h, place, active != 0, press, t);
+}
+int n_relief_switch_width(int h) { return theme().toggle_width(h); }
+void n_relief_draw_slider(int x, int y, int w, int h, double pos, int thumb, int horizontal, int active, int from_end, double down) {
+  theme().slider(x, y, w, h, pos, thumb, horizontal != 0, active != 0, from_end != 0, down);
+}
+
+void N_Theme::led(double cx, double cy, bool lit, bool active, N_Color c, N_Color under, double size) {
   double r = (size > 0 ? size : RELIEF_LED_SIZE) / 2.0;
   if (lit) n_relief_circle_fill(cx, cy, r + 2, shown(N_Relief::mix(under, c, 0.14f), active));
   n_relief_circle_fill(cx, cy, r, shown(lit ? c : N_Relief::rgb(RELIEF_LED_OFF), active));
 }
 
 // The check box: a small well that fills with the accent. t: 0 off .. 1 on.
-void n_relief_draw_check(int x, int y, int s, double t, int active, N_Color) {
+void N_Theme::check(int x, int y, int s, double t, bool act) {
   t = clamp01(t);
-  bool act = active != 0;
   double r = s * 6.0 / 22;
   N_Color acc = N_Relief::rgb(RELIEF_ACCENT), lip = N_Relief::rgb(RELIEF_ACCENT_LIP);
   if (t < 1) n_relief_well(x, y, s, s, r, N_Relief::rgb(RELIEF_WELL), act, s < 16 ? 1 : 2);
@@ -345,21 +451,19 @@ void n_relief_draw_check(int x, int y, int s, double t, int active, N_Color) {
 }
 
 // The radio button: a round well with a dot of the accent.
-void n_relief_draw_radio(int x, int y, int s, double t, int active, N_Color) {
+void N_Theme::radio(int x, int y, int s, double t, bool act) {
   t = clamp01(t);
-  bool act = active != 0;
   int in = s < 16 ? 1 : 2;
   N_Color edge = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_ACCENT), (float)t);
-  n_relief_edged(x, y, s, s, s / 2.0, shown(edge, act), role(RELIEF_WELL_INSET, act));
-  n_relief_rrect_fill(x + 1, y + 1 + in, s - 2, s - 2 - in, s / 2.0 - 1, role(RELIEF_WELL, act));
-  if (t > 0) n_relief_circle_fill(x + s / 2.0, y + s / 2.0, s * 5.0 / 22 * t, role(RELIEF_ACCENT, act));
+  n_relief_edged(x, y, s, s, s / 2.0, shown(edge, act), ::role(RELIEF_WELL_INSET, act));
+  n_relief_rrect_fill(x + 1, y + 1 + in, s - 2, s - 2 - in, s / 2.0 - 1, ::role(RELIEF_WELL, act));
+  if (t > 0) n_relief_circle_fill(x + s / 2.0, y + s / 2.0, s * 5.0 / 22 * t, ::role(RELIEF_ACCENT, act));
 }
 
 // The switch: a well, filled with the accent when on, with a key in it. place: where that is, from the left.
-void n_relief_draw_switch(int x, int y, int h, double place, int active, double press, double t) {
+void N_Theme::toggle(int x, int y, int h, double place, bool act, double press, double t) {
   int w = n_relief_switch_width(h), lip = n_relief_lip(h);
   t = clamp01(t);
-  bool act = active != 0;
   double r = N_Relief::radius(RELIEF_RADIUS_KEY) * h / (N_Relief::size(RELIEF_CONTROL) - 10.0);
   if (r > N_Relief::radius(RELIEF_RADIUS_KEY)) r = N_Relief::radius(RELIEF_RADIUS_KEY);
   N_Color edge = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_ACCENT_LIP), (float)t);
@@ -372,12 +476,11 @@ void n_relief_draw_switch(int x, int y, int h, double place, int active, double 
   n_relief_key(x + 3 + (w - 6 - kw) * clamp01(place), y + 3, kw, h - 4, r > 4 ? r - 2 : 2, N_Relief::rgb(RELIEF_KEY), clamp01(press), act, lip);
 }
 
-int n_relief_switch_width(int h) { return h + 24 * h / (N_Relief::size(RELIEF_CONTROL) - 10); }
+int N_Theme::toggle_width(int h) { return h + 24 * h / (N_Relief::size(RELIEF_CONTROL) - 10); }
 
 // The slider: a thin well that fills with the accent, and a key to drag. Without one it is a meter.
-void n_relief_draw_slider(int x, int y, int w, int h, double pos, int thumb, int horizontal, int active,
-                          int from_end, double down) {
-  bool act = active != 0;
+void N_Theme::slider(int x, int y, int w, int h, double pos, int thumb, bool horizontal, bool act,
+                     bool from_end, double down) {
   int len = horizontal ? w : h, thick = horizontal ? h : w;
   int t = thumb ? (thick < 20 ? 6 : 8) : (thick > 16 ? 16 : thick);
   double r = thumb ? t / 2.0 : t * 0.35;
@@ -392,7 +495,7 @@ void n_relief_draw_slider(int x, int y, int w, int h, double pos, int thumb, int
     if (b > len - 1) b = len - 1;
     if (b > a) {                                 // cut straight at the key
       if (horizontal) n_push_clip(tx + a, ty, b - a, t); else n_push_clip(tx, ty + a, t, b - a);
-      n_relief_rrect_fill(tx + 1, ty + 1, (horizontal ? len : t) - 2, (horizontal ? t : len) - 2, r - 1, role(RELIEF_ACCENT, act));
+      n_relief_rrect_fill(tx + 1, ty + 1, (horizontal ? len : t) - 2, (horizontal ? t : len) - 2, r - 1, ::role(RELIEF_ACCENT, act));
       n_pop_clip();
     }
   } else {
@@ -401,8 +504,8 @@ void n_relief_draw_slider(int x, int y, int w, int h, double pos, int thumb, int
     double rr = r - 2 > 1 ? r - 2 : 1;
     if (rr > (b - a) / 2.0) rr = (b - a) / 2.0;
     if (b - a > 1) {
-      if (horizontal) n_relief_rrect_fill(tx + a, ty + 2, b - a, t - 4, rr, role(RELIEF_ACCENT, act));
-      else            n_relief_rrect_fill(tx + 2, ty + a, t - 4, b - a, rr, role(RELIEF_ACCENT, act));
+      if (horizontal) n_relief_rrect_fill(tx + a, ty + 2, b - a, t - 4, rr, ::role(RELIEF_ACCENT, act));
+      else            n_relief_rrect_fill(tx + 2, ty + a, t - 4, b - a, rr, ::role(RELIEF_ACCENT, act));
     }
     return;
   }
@@ -442,7 +545,9 @@ N_Color n_relief_parent_bg(const N_Widget *w) {
 
 // An arrow: small, round-cornered lines. In the text colour it would be the
 // darkest thing on the widget, so it takes the quiet one.
-int n_relief_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
+int n_relief_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) { return theme().arrow(r, t, o, col); }
+
+int N_Theme::arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
   if (t == NTK_ARROW_CHOICE) o = NTK_ORIENT_DOWN;
   int dx = 0, dy = 0;
   switch (o) {
@@ -489,15 +594,26 @@ struct Shadow {
   uchar ink[3];
   double reach;                                  // outside of the box
   Shadow(double X, double Y, double W, double H, double k) {
-    const Relief_Shadow &s = relief_shadows[N_Relief::theme()];
+    const N_Theme::Shadow *own = N_Theme::current().shadow();
+    Relief_Shadow s = relief_shadows[N_Relief::theme()];
+    if (own) { Relief_Shadow t = { own->rgb, own->opacity, own->dx, own->dy, own->blur, own->spread }; s = t; }
     double sp = s.spread * k;
     x = X + s.dx * k - sp; y = Y + s.dy * k - sp; w = W + 2 * sp; h = H + 2 * sp;
     blur = s.blur * k; alpha = s.alpha;
     ink[0] = (uchar)(s.rgb >> 16); ink[1] = (uchar)(s.rgb >> 8); ink[2] = (uchar)s.rgb;
     int far = abs(s.dx) > abs(s.dy) ? abs(s.dx) : abs(s.dy);
     reach = (s.blur + s.spread + far) * k;
+    if (reach < 0) reach = 0;
   }
-  double at(double px, double py) const { return alpha * blurred(px, x, x + w, blur) * blurred(py, y, y + h, blur); }
+  // how strong it is at each of n pixels from here on: along x and y on their own, then multiplied
+  std::vector<double> across(double from, int n) const { return line(from, n, x, x + w, alpha); }
+  std::vector<double> down(double from, int n) const { return line(from, n, y, y + h, 1); }
+private:
+  std::vector<double> line(double from, int n, double a, double b, double by) const {
+    std::vector<double> v((size_t)n);
+    for (int i = 0; i < n; i++) v[i] = by * blurred(from + i + 0.5, a, b, blur);
+    return v;
+  }
 };
 
 // The box itself has to be drawn on top of it.
@@ -513,11 +629,12 @@ void n_relief_shadow(int x, int y, int w, int h, double r) {
     if (part[i][2] <= 0 || part[i][3] <= 0) continue;
     n_clip_box(part[i][0], part[i][1], part[i][2], part[i][3], X, Y, W, H);
     if (W <= 0 || H <= 0) continue;
+    std::vector<double> ax = s.across(X, W), ay = s.down(Y, H);
     uchar *img = new uchar[(size_t)W * H * 4], *p = img;
     for (int yy = 0; yy < H; yy++)
       for (int xx = 0; xx < W; xx++, p += 4) {
         memcpy(p, s.ink, 3);
-        p[3] = (uchar)(s.at(X + xx + 0.5, Y + yy + 0.5) * 255 + 0.5);
+        p[3] = (uchar)(ax[xx] * ay[yy] * 255 + 0.5);
       }
     N_RGB_Image(img, W, H, 4).draw(X, Y);
     delete[] img;
@@ -530,11 +647,12 @@ void n_relief_shadow_pixels(int w, int h, int, double r, double scale, int &pad,
   Shadow s(pad, pad, w, h, scale);
   int W = w + 2 * pad, H = h + 2 * pad;
   out.assign((size_t)W * H, 0);
+  std::vector<double> ax = s.across(0, W), ay = s.down(0, H);
   int corner = (int)ceil(r * scale);             // the popup hides all but its corners
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++) {
       if (x >= pad && x < pad + w && y >= pad + corner && y < pad + h - corner) { x = pad + w - 1; continue; }
-      double a = s.at(x + 0.5, y + 0.5);
+      double a = ax[x] * ay[y];
       out[(size_t)y * W + x] = (unsigned)(a * 255 + 0.5) << 24 | (unsigned)(s.ink[0] * a + 0.5) << 16 |
                                (unsigned)(s.ink[1] * a + 0.5) << 8 | (unsigned)(s.ink[2] * a + 0.5);
     }

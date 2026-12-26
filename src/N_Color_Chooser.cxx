@@ -16,6 +16,8 @@
 
 #include <NTK/Ntk.H>
 #include <NTK/N_Color_Chooser.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/n_draw.H>
 #include <NTK/math.h>
 #include <stdio.h>
@@ -90,10 +92,10 @@ enum {
   M_HSV         /**< mode() of N_Color_Chooser showing HSV values */
 };
 static const N_Menu_Item mode_menu[] = {
-  {"rgb"},
-  {"byte"},
-  {"hex"},
-  {"hsv"},
+  {"0\xE2\x80\x93" "1"},
+  {"0\xE2\x80\x93" "255"},
+  {"Hex"},
+  {"HSV"},
   {0}
 };
 
@@ -299,34 +301,52 @@ int Flcc_HueBox::handle_key(int key) {
 #endif // !NTK_DOXYGEN
 
 #ifndef NTK_DOXYGEN
+static const int HANDLE = 9;                    // the round handle's radius
+
+// ReliefUI's colour picker: pictures in wells, with small handles.
+// Fills what lies outside of round corners (a picture is square) and draws the well's edge.
+static void well_round(N_Widget *w, int x, int y, int ww, int h, double r) {
+  int k = (int)(r + 1);
+  n_push_clip(x, y, ww, h);
+  n_relief_rrect_line(x - k, y - k, ww + 2 * k, h + 2 * k, r + k, n_relief_parent_bg(w), k);
+  n_pop_clip();
+  n_relief_rrect_line(x, y, ww, h, r, N_Relief::rgb(RELIEF_WELL_EDGE), 1);
+}
+
+// The colour under it, in a white ring with a thin dark line; an accent ring with the keyboard.
+static void handle_at(double x, double y, double w, double h, double r, N_Color c, bool focused) {
+  n_relief_rrect_fill(x - 1, y - 1, w + 2, h + 2, r + 1, focused ? N_Relief::rgb(RELIEF_ACCENT) : n_rgb_color(60, 60, 60));
+  n_relief_rrect_fill(x, y, w, h, r, NTK_WHITE);
+  n_relief_rrect_fill(x + 2, y + 2, w - 4, h - 4, r > 3 ? r - 2 : 1, c);
+}
+
+static N_Color picked(double h, double s, double v) {
+  double r = 0, g = 0, b = 0;
+  N_Color_Chooser::hsv2rgb(h, s, v, r, g, b);
+  return n_rgb_color(uchar(255 * r + .5), uchar(255 * g + .5), uchar(255 * b + .5));
+}
+
+static int within(int a, int least, int most) { return a > most ? most : a < least ? least : a; }
+
 void Flcc_HueBox::draw() {
-  if (damage()&NTK_DAMAGE_ALL) draw_box();
-  int x1 = x()+Ntk::box_dx(box());
-  int yy1 = y()+Ntk::box_dy(box());
-  int w1 = w()-Ntk::box_dw(box());
-  int h1 = h()-Ntk::box_dh(box());
-  if (w1>0 && h1>0) {
-    if (damage() == NTK_DAMAGE_EXPOSE) n_push_clip(x1+px,yy1+py,6,6);
-    n_draw_image(generate_image, this, x1, yy1, w1, h1);
-    if (damage() == NTK_DAMAGE_EXPOSE) n_pop_clip();
-  }
+  int w1 = w(), h1 = h();
+  if (w1 <= 0 || h1 <= 0) return;
+  n_draw_image(generate_image, this, x(), y(), w1, h1);
+  well_round(this, x(), y(), w1, h1, N_Relief::radius(RELIEF_RADIUS_KEY));
   N_Color_Chooser* c = (N_Color_Chooser*)parent();
-#ifdef CIRCLE
-  int X = int(.5*(cos(c->hue()*(M_PI/3.0))*c->saturation()+1) * (w1-6));
-  int Y = int(.5*(1-sin(c->hue()*(M_PI/3.0))*c->saturation()) * (h1-6));
+#ifdef CIRCLE // as tohs(): the hue round the middle, the saturation out from it
+  int X = int(.5*(cos(c->hue()*(M_PI/3.0))*c->saturation()+1) * w1);
+  int Y = int(.5*(1-sin(c->hue()*(M_PI/3.0))*c->saturation()) * h1);
 #else
-  int X = int(c->hue()/6.0*(w1-6));
-  int Y = int((1-c->saturation())*(h1-6));
+  int X = int(c->hue()/6.0*w1);
+  int Y = int((1-c->saturation())*h1);
 #endif
-  if (X < 0) X = 0; else if (X > w1-6) X = w1-6;
-  if (Y < 0) Y = 0; else if (Y > h1-6) Y = h1-6;
-  //  n_color(c->value()>.75 ? NTK_BLACK : NTK_WHITE);
-  if (w1>0 && h1>0) {
-    n_push_clip(x1,yy1,w1,h1);
-    draw_box(NTK_UP_BOX,x1+X,yy1+Y,6,6,Ntk::focus() == this ? NTK_FOREGROUND_COLOR : NTK_GRAY);
-    n_pop_clip();
-  }
-  px = X; py = Y;
+  px = within(X, HANDLE + 1, w1 - HANDLE - 1);   // all of it inside
+  py = within(Y, HANDLE + 1, h1 - HANDLE - 1);
+  n_push_clip(x(), y(), w1, h1);
+  handle_at(x() + px - HANDLE, y() + py - HANDLE, 2 * HANDLE, 2 * HANDLE, HANDLE,
+            picked(c->hue(), c->saturation(), c->value()), Ntk::focus() == this && N_Relief::focus_visible());
+  n_pop_clip();
 }
 #endif // !NTK_DOXYGEN
 
@@ -378,22 +398,20 @@ static void generate_vimage(void* vv, int X, int Y, int W, uchar* buf) {
 
 #ifndef NTK_DOXYGEN
 void Flcc_ValueBox::draw() {
-  if (damage()&NTK_DAMAGE_ALL) draw_box();
+  const int in = 3, half = 7;                    // the handle is wider than the strip; half its height
   N_Color_Chooser* c = (N_Color_Chooser*)parent();
   c->hsv2rgb(c->hue(),c->saturation(),1.0,tr,tg,tb);
-  int x1 = x()+Ntk::box_dx(box());
-  int yy1 = y()+Ntk::box_dy(box());
-  int w1 = w()-Ntk::box_dw(box());
-  int h1 = h()-Ntk::box_dh(box());
-  if (w1>0 && h1>0) {
-    if (damage() == NTK_DAMAGE_EXPOSE) n_push_clip(x1,yy1+py,w1,6);
-    n_draw_image(generate_vimage, this, x1, yy1, w1, h1);
-    if (damage() == NTK_DAMAGE_EXPOSE) n_pop_clip();
-  }
-  int Y = int((1-c->value()) * (h1-6));
-  if (Y < 0) Y = 0; else if (Y > h1-6) Y = h1-6;
-  draw_box(NTK_UP_BOX,x1,yy1+Y,w1,6,Ntk::focus() == this ? NTK_FOREGROUND_COLOR : NTK_GRAY);
-  py = Y;
+  int w1 = w() - 2 * in, h1 = h();
+  if (w1 <= 0 || h1 <= 0) return;
+  n_push_clip(x(), y(), w(), h());
+  n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
+  n_draw_image(generate_vimage, this, x() + in, y(), w1, h1);
+  double r = N_Relief::radius(RELIEF_RADIUS_KEY);
+  well_round(this, x() + in, y(), w1, h1, r > w1 / 2.0 ? w1 / 2.0 : r);
+  py = within(int((1-c->value()) * h1), half + 1, h1 - half - 1);
+  handle_at(x() + 1, y() + py - half, w() - 2, 2 * half, 4,
+            picked(c->hue(), c->saturation(), c->value()), Ntk::focus() == this && N_Relief::focus_visible());
+  n_pop_clip();
 }
 #endif // !NTK_DOXYGEN
 
@@ -565,16 +583,38 @@ N_Color_Chooser::N_Color_Chooser(int X, int Y, int W, int H, const char* L)
   hue_ = 0.0;
   saturation_ = 0.0;
   value_ = 0.0;
-  huebox.box(NTK_DOWN_FRAME);
-  valuebox.box(NTK_DOWN_FRAME);
+  huebox.box(NTK_NO_BOX);
+  valuebox.box(NTK_NO_BOX);
   choice.menu(mode_menu);
   set_valuators();
   rvalue.callback(rgb_cb);
   gvalue.callback(rgb_cb);
   bvalue.callback(rgb_cb);
   choice.callback(mode_cb);
-  choice.box(NTK_THIN_UP_BOX);
-  choice.textfont(NTK_HELVETICA_BOLD_ITALIC);
+  choice.copy_tooltip("How the numbers are written");
+  rvalue.copy_tooltip("Red"); gvalue.copy_tooltip("Green"); bvalue.copy_tooltip("Blue");
+  resize(x(), y(), w(), h());
+}
+
+/**
+  Lays out the picker: the picture and the brightness bar take what the column
+  of numbers (the mode and three fields) leaves.
+*/
+void N_Color_Chooser::resize(int X, int Y, int W, int H) {
+  N_Widget::resize(X, Y, W, H);
+  const int gap = 8, bar = 20, col = W >= 260 ? 104 : 72;
+  int fh = (H - 3 * gap) / 4;
+  if (fh > N_Relief::size(RELIEF_CONTROL_SMALL)) fh = N_Relief::size(RELIEF_CONTROL_SMALL);
+  int hw = W - col - bar - 2 * gap - 2;
+  if (hw < 20) hw = 20;
+  huebox.resize(X, Y, hw, H);
+  valuebox.resize(X + hw + gap + 1, Y, bar, H);
+  int cx = X + W - col;
+  choice.resize(cx, Y, col, fh);
+  rvalue.resize(cx, Y + (fh + gap), col, fh);
+  gvalue.resize(cx, Y + 2 * (fh + gap), col, fh);
+  bvalue.resize(cx, Y + 3 * (fh + gap), col, fh);
+  resize_box.resize(X, Y, hw, H);
 }
 
 ////////////////////////////////////////////////////////////////
@@ -588,16 +628,20 @@ class ColorChip : public N_Widget {
   void draw() NTK_OVERRIDE;
 public:
   uchar r,g,b;
+  uchar r0, g0, b0;     // what it was (the left half)
   ColorChip(int X, int Y, int W, int H) : N_Widget(X,Y,W,H) {
-    box(NTK_ENGRAVED_FRAME);}
+    box(NTK_NO_BOX); r = g = b = r0 = g0 = b0 = 0; }
 };
 
+// Before and after, side by side in one rounded swatch.
 void ColorChip::draw() {
-  if (damage()&NTK_DAMAGE_ALL) draw_box();
-  n_rectf(x()+Ntk::box_dx(box()),
-           y()+Ntk::box_dy(box()),
-           w()-Ntk::box_dw(box()),
-           h()-Ntk::box_dh(box()),r,g,b);
+  double rad = N_Relief::radius(RELIEF_RADIUS_KEY);
+  n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
+  n_relief_rrect_fill(x(), y(), w(), h(), rad, n_rgb_color(r, g, b));
+  n_push_clip(x(), y(), w() / 2, h());
+  n_relief_rrect_fill(x(), y(), w(), h(), rad, n_rgb_color(r0, g0, b0));
+  n_pop_clip();
+  n_relief_rrect_line(x(), y(), w(), h(), rad, N_Relief::rgb(RELIEF_WELL_EDGE), 1);
 }
 
 static void chooser_cb(N_Widget* o, void* vv) {
@@ -649,19 +693,23 @@ static void cc_cancel_cb (N_Widget *o, void *p) {
  */
 int n_color_chooser(const char* name, double& r, double& g, double& b, int cmode) {
   int ret = 0;
-  N_Window window(215,200,name);
+  const int pad = 16, bh = N_Relief::size(RELIEF_CONTROL_SMALL) + N_Relief::size(RELIEF_LIP), W = 360, ch = 200;
+  N_Window window(W, pad + ch + pad + bh + pad, name);
   window.callback(cc_cancel_cb,&ret);
-  N_Color_Chooser chooser(10, 10, 195, 115);
-  ColorChip ok_color(10, 130, 95, 25);
-  N_Return_Button ok_button(10, 165, 95, 25, n_ok);
-  ok_button.callback(cc_ok_cb,&ret);
-  ColorChip cancel_color(110, 130, 95, 25);
-  cancel_color.r = uchar(255*r+.5); ok_color.r = cancel_color.r;
-  ok_color.g = cancel_color.g = uchar(255*g+.5);
-  ok_color.b = cancel_color.b = uchar(255*b+.5);
-  N_Button cancel_button(110, 165, 95, 25, n_cancel);
+  N_Color_Chooser chooser(pad, pad, W - 2 * pad, ch);
+  const int by = pad + ch + pad;
+  ColorChip ok_color(pad, by, 96, bh);
+  ok_color.copy_tooltip("Before and after");
+  ok_color.r0 = ok_color.r = uchar(255*r+.5);
+  ok_color.g0 = ok_color.g = uchar(255*g+.5);
+  ok_color.b0 = ok_color.b = uchar(255*b+.5);
+  N_Button cancel_button(W - pad - 2 * 96 - 8, by, 96, bh, n_cancel);
   cancel_button.callback(cc_cancel_cb,&ret);
+  N_Return_Button ok_button(W - pad - 96, by, 96, bh, n_ok);
+  N_Relief::style(&ok_button, RELIEF_STYLE_PRIMARY);
+  ok_button.callback(cc_ok_cb,&ret);
   window.resizable(chooser);
+  window.size_range(260, 200);
   chooser.rgb(r,g,b);
   chooser.callback(chooser_cb, &ok_color);
   if (cmode!=-1) chooser.mode(cmode);

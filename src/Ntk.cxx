@@ -1088,7 +1088,6 @@ void Ntk::focus(N_Widget *o)
   if (o && !o->visible_focus()) return;
   N_Widget *p = focus_;
   if (o != p) {
-    Ntk::compose_reset();
     focus_ = o;
     // make sure that n_xfocus is set to the top level window
     // of this widget, or n_fix_focus will clear our focus again
@@ -1112,6 +1111,9 @@ void Ntk::focus(N_Widget *o)
       n_oldfocus = p;
     }
     e_number = old_event;
+    // after NTK_UNFOCUS, so that a text widget still sees what was being composed in it
+    // (Ntk::compose_state) and keeps it as typed text
+    Ntk::compose_reset();
     if (o && n_show_focus && n_keyboard_focus) n_show_focus(o);
   }
 }

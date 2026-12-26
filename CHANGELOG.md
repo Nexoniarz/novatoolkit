@@ -5,6 +5,29 @@ means that it only repairs that release: 26.12.01.01.
 
 ## 26.12.02
 
+- **Your own themes:** `N_Theme` is the look of every widget, in one place. A theme
+  only says what is different from ReliefUI: colours, corners, sizes, fonts, accent,
+  density, shadow, or how parts are drawn. From a JSON file (`N_Theme::load()`, mistakes
+  reported with line and column), from code, or by overriding parts.
+  `NTK_THEME=file.json` tries one on any app. See [docs/themes.md](docs/themes.md).
+- **`N_Dock`:** panels round a centre that are moved, resized, torn off into windows and
+  docked again. Example: `relief-dock`.
+- **New controls:** `N_Segmented` (one of a few choices side by side), `N_Slider_Field`
+  (a number you drag, or click to type) and `N_Color_Button`.
+- **Colour chooser** in the ReliefUI look, with the old and the new colour side by side.
+- **Natural sizes:** `N_Widget::natural_size()` says how big a widget needs to be;
+  `N_Flex::fit()` and `fit_all()` give children that size, so labels are never cut off.
+- **Labels are copied:** a `std::string`'s `c_str()` is safe in `label()` and constructors.
+  (FLTK kept the pointer.) `label(type, data)` still keeps its data as given.
+- **Sharp lines at 125%, 150% and 175%:** edges lie on whole pixels of the screen.
+- **Input methods on Windows:** what Chinese, Japanese and Korean input methods compose is
+  in the field itself, and their list never covers it. They are off in password fields.
+- **Demos and examples:** about 40 old or nearly equal ones removed, the rest sorted.
+- **Faster:** sorting and searching text models (`N_Model::text_ref()`), shadows, and
+  motion that keeps its speed when frames are late.
+- **Fixed:** a widget kept in a static could crash the program at its end on Windows,
+  macOS, iOS and Android.
+- **Fixed:** a field without the focus showed the end of a long value; it shows the start.
 - **NTK's look is now [ReliefUI](https://github.com/Nexoniarz/ReliefUI)**; Icyus is gone.
   Keys stand up, data goes into wells, colour is for state. `N_Icyus` became `N_Relief`,
   `N_Icyus.H` `N_Relief.H`, the scheme `"icyus"` `"relief"`, `NTK_ICYUS_*` `NTK_RELIEF_*`,

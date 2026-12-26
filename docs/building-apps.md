@@ -24,6 +24,28 @@ volume_changed.connect(label, [=](int v) { show(label, v); });   // ends when la
 volume_changed.emit(11);
 ```
 
+## Panels: `N_Dock`
+
+```cpp
+N_Dock *dock = new N_Dock(0, 0, 1200, 800);
+dock->center(view);
+N_Dock_Panel *objects = new N_Dock_Panel(260, 300, "Objects");
+objects->content(tree);
+dock->add(objects, NTK_DOCK_RIGHT);
+std::string kept = dock->layout();              // the arrangement as text, for next time
+```
+
+People drag panels by their titles: to another side, or out into windows of their
+own. Example: `relief-dock`.
+
+## Rows that fit: `N_Flex::fit()`
+
+```cpp
+row->fit(button);                               // as wide as its label needs, in any language
+```
+
+See [Themes](themes.md#sizes-and-layouts).
+
 ## Data: `N_Model` and `N_Data_View`
 
 The data is in a model, the view shows it. The view asks only for the rows

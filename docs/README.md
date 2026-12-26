@@ -5,6 +5,7 @@
 - [Building apps](building-apps.md): lambdas, data views, trees, rich text, dates, languages, actions, background work, touch and pens, 3D
 - [NUID](nuid.md): the studio for apps, phone layouts and parts of a desktop
 - [ReliefUI](relief.md): NTK's look; themes, accents, colour roles, motion, modern widgets
+- [Themes](themes.md): a look of your own, from a file or from code
 - [Accessibility](accessibility.md): screen readers; names, roles, checklist for new widgets
 - [Fitting into the desktop](desktop.md): portal, file dialogs, environment variables
 - [Android](android.md): build an app for phones and tablets

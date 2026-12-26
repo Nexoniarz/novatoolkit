@@ -233,6 +233,7 @@ protected:
   int apply_undo();
 
 public:
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
 
   /* Change the size of the widget. */
   void resize(int, int, int, int) NTK_OVERRIDE;

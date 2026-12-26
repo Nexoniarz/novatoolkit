@@ -10,11 +10,13 @@
 //
 
 #include <NTK/N_Relief.H>
+#include <NTK/N_Theme.H>
 #include <NTK/Ntk.H>
 #include <NTK/N_Window.H>
 #include <NTK/N_Button.H>
 #include <NTK/N_Tooltip.H>
 #include <NTK/n_utf8.h>
+#include <NTK/n_string_functions.h>
 #include "relief_themes.h"
 #include "n_relief.h"
 
@@ -66,7 +68,8 @@ static unsigned text_on(unsigned rgb) {
 
 static unsigned lip_of(unsigned rgb) { return blend(0, rgb, 0.62); }
 
-static void compute(Relief_Theme t, unsigned accent, unsigned on_accent, bool contrast, unsigned out[]) {
+// own: the theme that changes some of them, or 0
+static void compute(Relief_Theme t, unsigned accent, unsigned on_accent, bool contrast, N_Theme *own, unsigned out[]) {
   if (t < 0 || t >= RELIEF_THEME_COUNT) t = RELIEF_OLED;
   const unsigned *c = relief_themes[t];
   for (int r = 0; r < RELIEF_THEME_ROLES; r++) {
@@ -78,6 +81,7 @@ static void compute(Relief_Theme t, unsigned accent, unsigned on_accent, bool co
     out[RELIEF_TEXT_MUTED] = out[RELIEF_TEXT_SECONDARY];
     out[RELIEF_TEXT_SECONDARY] = out[RELIEF_TEXT];
   }
+  if (own) for (int r = 0; r < RELIEF_THEME_ROLES; r++) out[r] = own->role((Relief_Role)r, t, contrast, out[r]) & 0xffffff;
   out[RELIEF_ACCENT] = accent & 0xffffff;
   out[RELIEF_ON_ACCENT] = on_accent & 0xffffff;
   out[RELIEF_ACCENT_LIP] = lip_of(accent);
@@ -90,20 +94,25 @@ static void compute(Relief_Theme t, unsigned accent, unsigned on_accent, bool co
   out[RELIEF_DANGER] = relief_status[3] & 0xffffff;
   out[RELIEF_ON_DANGER] = 0xffffff;
   out[RELIEF_DANGER_LIP] = relief_status[4] & 0xffffff;
+  if (own) for (int r = RELIEF_THEME_ROLES; r < RELIEF_ROLE_COUNT; r++) out[r] = own->role((Relief_Role)r, t, contrast, out[r]) & 0xffffff;
 }
 
-void N_Relief::roles_for(Relief_Theme t, unsigned accent_rgb, bool contrast, unsigned out[]) {
+static void make_roles(Relief_Theme t, unsigned accent_rgb, bool contrast, N_Theme *own, unsigned out[]) {
   accent_rgb &= 0xffffff;
   unsigned on = text_on(accent_rgb);
   if (t >= 0 && t < RELIEF_THEME_COUNT)        // ReliefUI's own accents know theirs
     for (int a = 0; a < RELIEF_ACCENT_COUNT; a++)
       if ((relief_accents[a][t][0] & 0xffffff) == accent_rgb) on = relief_accents[a][t][1];
-  compute(t, accent_rgb, on, contrast, out);
+  compute(t, accent_rgb, on, contrast, own, out);
+}
+
+void N_Relief::roles_for(Relief_Theme t, unsigned accent_rgb, bool contrast, unsigned out[]) {
+  make_roles(t, accent_rgb, contrast, 0, out);
 }
 
 static void update_roles() {
   roles_ready = true;
-  N_Relief::roles_for(N_Relief::theme(), N_Relief::accent(), N_Relief::high_contrast(), roles);
+  make_roles(N_Relief::theme(), N_Relief::accent(), N_Relief::high_contrast(), &N_Theme::current(), roles);
 }
 
 // ------------------------------------------------------------------ state API
@@ -113,16 +122,33 @@ static void changed() {
   if (Ntk::is_scheme("relief")) N_Relief::apply();
 }
 
+void n_relief_theme_changed() {
+  ensure_state();
+  bool on = Ntk::is_scheme("relief") != 0;
+  if (on) {
+    n_relief_unload_font();
+    n_relief_load_font();
+    n_relief_install_boxtypes();                 // the lip is part of a well's inside
+  }
+  changed();
+  n_layout_changed();
+  if (!on) n_relief_notify();
+}
+
+unsigned n_relief_named_accent(int a) { return relief_accents[a][RELIEF_OLED][0] & 0xffffff; }
+
 void N_Relief::theme(Relief_Theme t) {
   ensure_state();
   app_theme = t >= 0 && t < RELIEF_THEME_COUNT ? t : RELIEF_OLED;
   changed();
 }
 
-// The app's choice, else the desktop's, else ReliefUI's.
+// The app's choice, else the N_Theme's, else the desktop's, else ReliefUI's.
 Relief_Theme N_Relief::theme() {
   ensure_state();
   if (app_theme >= 0) return (Relief_Theme)app_theme;
+  int base = N_Theme::current().base();
+  if (base >= 0 && base < RELIEF_THEME_COUNT) return (Relief_Theme)base;
   return follow && sys_dark == 0 ? RELIEF_LIGHT : RELIEF_OLED;
 }
 
@@ -145,6 +171,7 @@ void N_Relief::accent(unsigned rgb) {
 
 unsigned N_Relief::accent() {
   ensure_state();
+  if (!accent_pinned && N_Theme::current().accent() >= 0) return (unsigned)N_Theme::current().accent() & 0xffffff;
   if (!accent_pinned && want_sys_accent && sys_accent >= 0) return (unsigned)sys_accent;
   return named_accent < 0 ? app_accent : relief_accents[named_accent][theme()][0] & 0xffffff;
 }
@@ -197,13 +224,13 @@ void N_Relief::density(Relief_Density d) {
   cur_density = d == RELIEF_COMPACT ? RELIEF_COMPACT : RELIEF_COMFORTABLE;
   NTK_NORMAL_SIZE = relief_sizes[cur_density].font;
   if (Ntk::is_scheme("relief")) n_relief_install_boxtypes();       // a well's text starts below its shade
-  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
+  n_layout_changed();
   n_relief_notify();
 }
 
 Relief_Density N_Relief::density() { ensure_state(); return cur_density; }
 
-int N_Relief::size(Relief_Size s) {
+static int density_size(Relief_Size s) {
   ensure_state();
   const Relief_Sizes &d = relief_sizes[cur_density];
   switch (s) {
@@ -217,10 +244,14 @@ int N_Relief::size(Relief_Size s) {
   }
 }
 
+int N_Relief::size(Relief_Size s) { return N_Theme::current().size_px(s, density_size(s)); }
+
 int N_Relief::radius(Relief_Radius r) {
   ensure_state();
-  int key = relief_sizes[cur_density].radius;
-  return r == RELIEF_RADIUS_SMALL ? key - 3 : r == RELIEF_RADIUS_PLANE ? key + 4 : key;
+  N_Theme &t = N_Theme::current();
+  int key = t.radius_px(RELIEF_RADIUS_KEY, relief_sizes[cur_density].radius);
+  if (r == RELIEF_RADIUS_KEY) return key;
+  return t.radius_px(r, r == RELIEF_RADIUS_PLANE ? (key ? key + 4 : 0) : key > 3 ? key - 3 : 0);
 }
 
 int N_Relief::space(int px) {
@@ -232,7 +263,7 @@ int N_Relief::space(int px) {
 Relief_Type_Style N_Relief::type(Relief_Type t) {
   ensure_state();
   const Relief_Text_Sizes &s = relief_text;
-  int body = relief_sizes[cur_density].font;
+  int own = N_Theme::current().font_size(), body = own > 0 ? own : relief_sizes[cur_density].font;
   Relief_Type_Style o = { body, RELIEF_WEIGHT_REGULAR };
   switch (t) {
     case RELIEF_TYPE_CAPTION: o.size = s.xs; break;
@@ -321,7 +352,7 @@ static N_Color saved_tip[2];
 // Live entries are handed out while relief is on, and also before the first
 // window is shown when relief is going to be the scheme (NTK's default), so
 // colours set up while building the UI are live too.
-static bool relief_coming() {
+bool n_relief_coming() {
   extern bool n_scheme_chosen;
   if (applied) return true;
   if (n_scheme_chosen) return Ntk::is_scheme("relief") != 0;
@@ -332,7 +363,7 @@ static bool relief_coming() {
 N_Color N_Relief::color(Relief_Role role) {
   if (!roles_ready) update_roles();
   if (role < 0 || role >= RELIEF_ROLE_COUNT) return NTK_BLACK;
-  if (relief_coming())
+  if (n_relief_coming())
     for (int i = 0; i < LIVE_COUNT; i++)
       if (live[i].role == role) return live[i].index;
   return rgb(role);
@@ -369,6 +400,7 @@ void N_Relief::apply() {
   }
   N_Tooltip::color(N_Relief::rgb(RELIEF_TOOLTIP));
   N_Tooltip::textcolor(N_Relief::rgb(RELIEF_TOOLTIP_TEXT));
+  if (!applied) n_layout_changed();
   applied = true;
   for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
   n_relief_notify();
@@ -383,6 +415,7 @@ void N_Relief::restore() {
   Ntk::background((uchar)(bg >> 24), (uchar)(bg >> 16), (uchar)(bg >> 8));
   saved = false;
   applied = false;
+  n_layout_changed();
 }
 
 // ------------------------------------------------------------------ listeners
@@ -475,28 +508,36 @@ static const char *saved_fonts[8];
 static bool font_on = false;
 
 void n_relief_load_font() {
-#if HAVE_FONTS
-  static int loaded = -1;                        // -1 not tried, 0 not found, 1 loaded
   if (font_on) return;
-  if (loaded < 0) {
+  static int loaded = -1;                        // ReliefUI's: -1 not tried, 0 not found, 1 loaded
+  const char *own[2] = { N_Theme::current().font(), N_Theme::current().mono_font() };
+#if HAVE_FONTS
+  if (loaded < 0 && !(own[0] && own[1])) {
     const char *folders[] = { n_getenv("NTK_RELIEF_FONTS"), NTK_RELIEF_FONTS_INSTALLED, NTK_RELIEF_FONTS_SOURCE };
     loaded = n_relief_open_fonts(folders, 3);
   }
-  if (!loaded) return;
-  static char names[8][40];
+#endif
+  if (loaded == 1) {
+    if (!own[0]) own[0] = "IBM Plex Sans";
+    if (!own[1]) own[1] = "IBM Plex Mono";
+  }
+  if (!own[0] && !own[1]) return;
   for (int i = 0; i < 8; i++) {                  // NTK_HELVETICA.., NTK_COURIER..: plain, bold, italic, both
-    const char *family = i < 4 ? "IBM Plex Sans" : "IBM Plex Mono";
-#  ifdef _WIN32
-    snprintf(names[i], sizeof(names[i]), "%c%s", " BIP"[i % 4], family);      // how names are written there
-#  else
-    static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
-    snprintf(names[i], sizeof(names[i]), "%s%s", family, styles[i % 4]);
-#  endif
     saved_fonts[i] = Ntk::get_font((N_Font)(NTK_HELVETICA + i));
-    Ntk::set_font((N_Font)(NTK_HELVETICA + i), names[i]);
+    const char *family = own[i / 4];
+    if (!family) continue;
+    char name[200];
+#ifdef _WIN32
+    snprintf(name, sizeof(name), "%c%s", " BIP"[i % 4], family);      // how names are written there
+#else
+    static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
+    snprintf(name, sizeof(name), "%s%s", family, styles[i % 4]);
+#endif
+    static char *kept[8];                        // NTK keeps the pointer
+    if (!kept[i] || strcmp(kept[i], name)) kept[i] = n_strdup(name);  // (the old one may be in use)
+    Ntk::set_font((N_Font)(NTK_HELVETICA + i), kept[i]);
   }
   font_on = true;
-#endif
 }
 
 void n_relief_unload_font() {

@@ -129,6 +129,7 @@ More: [Project layout](docs/project-layout.md).
 | [Getting started](docs/getting-started.md) | Build NTK and write the first app |
 | [Building apps](docs/building-apps.md) | Data views, actions, command palette, background work, adaptive windows |
 | [ReliefUI](docs/relief.md) | NTK's look: themes, accents, colour roles |
+| [Themes](docs/themes.md) | A look of your own, from a file or from code |
 | [Android](docs/android.md) | Build an app for phones and tablets |
 | [iOS](docs/ios.md) | Build an app for iPhones and iPads |
 | [Fitting into the desktop](docs/desktop.md) | Portal, file dialogs, environment variables |

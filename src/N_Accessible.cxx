@@ -44,6 +44,8 @@
 #include <NTK/N_Text_Editor.H>
 #include <NTK/N_Terminal.H>
 #include <NTK/N_Nav.H>
+#include <NTK/N_Segmented.H>
+#include <NTK/N_Color_Button.H>
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Card.H>
 #include <NTK/N_Badge.H>
@@ -162,6 +164,8 @@ N_Role N_Accessible::role(const N_Widget *cw) {
 
   // lists and containers
   if (dynamic_cast<N_Nav *>(w)) return N_ROLE_LIST;
+  if (dynamic_cast<N_Segmented *>(w)) return N_ROLE_TAB_LIST;
+  if (dynamic_cast<N_Color_Button *>(w)) return N_ROLE_BUTTON;
   if (dynamic_cast<N_Data_View *>(w)) return columns(w) ? N_ROLE_TABLE : tree_model(w) ? N_ROLE_TREE : N_ROLE_LIST;
   if (dynamic_cast<N_Browser_ *>(w)) return N_ROLE_LIST;
   if (dynamic_cast<N_Tree *>(w)) return N_ROLE_TREE;
@@ -358,6 +362,10 @@ bool N_Accessible::do_action(N_Widget *w, int i) {
     if (N_Menu_Button *mb = dynamic_cast<N_Menu_Button *>(w)) { mb->popup(); return true; }
     const N_Menu_Item *v = m->menu()->pulldown(m->x(), m->y(), m->w(), m->h(), m->mvalue(), m);
     if (!alive.deleted() && v && !v->submenu()) m->picked(v);
+    return true;
+  }
+  if (N_Color_Button *c = dynamic_cast<N_Color_Button *>(w)) {  // the chooser, until it closes
+    c->choose();
     return true;
   }
   N_Button *b = dynamic_cast<N_Button *>(w);
@@ -615,6 +623,7 @@ int N_Accessible::items(const N_Widget *w) {
   }
   if (int c = columns(w)) return rows(w) * c;
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) return n->size();
+  if (const N_Segmented *g = dynamic_cast<const N_Segmented *>(w)) return g->size();
   if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->model() ? d->model()->rows() : 0;
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w)) return b->size();
   if (dynamic_cast<const N_Tree *>(w)) return (int)tree_items(w).size();
@@ -631,6 +640,7 @@ N_Role N_Accessible::item_role(const N_Widget *w, int i) {
   if (columns(w)) return N_ROLE_TABLE_CELL;
   if (const N_Menu_Item *m = menu_item(w, i)) return m->submenu() ? N_ROLE_MENU : N_ROLE_MENU_ITEM;
   if (tree_model(w) || dynamic_cast<const N_Tree *>(w)) return N_ROLE_TREE_ITEM;
+  if (dynamic_cast<const N_Segmented *>(w)) return N_ROLE_TAB;
   return N_ROLE_LIST_ITEM;
 }
 
@@ -709,6 +719,10 @@ const char *N_Accessible::item_name(const N_Widget *w, int i) {
     const char *t = clean_label(n->text(i));
     return t ? t : "";
   }
+  if (const N_Segmented *g = dynamic_cast<const N_Segmented *>(w)) {
+    const char *t = g->text(i);
+    return t ? t : "";
+  }
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w))
     if (i >= 0 && i < b->size()) return clean_browser_line(b, b->text(i + 1));
   if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) {
@@ -735,6 +749,7 @@ bool N_Accessible::item_selected(const N_Widget *w, int i) {
     return ((N_Table *)w)->is_selected(i / c, i % c) != 0;
   }
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) return n->value() == i;
+  if (const N_Segmented *g = dynamic_cast<const N_Segmented *>(w)) return g->value() == i;
   if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->selected(i);
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w))
     return i >= 0 && i < b->size() && b->selected(i + 1);
@@ -754,6 +769,7 @@ int N_Accessible::current_item(const N_Widget *w) {
     return t->current_row < 0 || t->current_col < 0 ? -1 : t->current_row * c + t->current_col;
   }
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) return n->value();
+  if (const N_Segmented *g = dynamic_cast<const N_Segmented *>(w)) return g->value();
   if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->value();
   if (const N_Browser *b = dynamic_cast<const N_Browser *>(w)) return b->value() - 1;
   return -1;
@@ -792,6 +808,11 @@ bool N_Accessible::select_item(N_Widget *w, int i) {
   }
   if (N_Nav *n = dynamic_cast<N_Nav *>(w)) {
     if (n->value() != i) { n->value(i); n->do_callback(); }
+    return true;
+  }
+  if (N_Segmented *g = dynamic_cast<N_Segmented *>(w)) {
+    if (i < 0 || i >= g->size()) return false;
+    if (g->value() != i) { g->value(i); g->do_callback(); }
     return true;
   }
   if (N_Data_View *d = dynamic_cast<N_Data_View *>(w)) {
@@ -839,6 +860,11 @@ bool N_Accessible::item_box(const N_Widget *w, int i, int &X, int &Y, int &W, in
   if (const N_Nav *n = dynamic_cast<const N_Nav *>(w)) {
     if (i < 0 || i >= n->size()) return false;
     n->item_box(i, X, Y, W, H);
+    return true;
+  }
+  if (const N_Segmented *g = dynamic_cast<const N_Segmented *>(w)) {
+    if (i < 0 || i >= g->size()) return false;
+    g->item_box(i, X, Y, W, H);
     return true;
   }
   if (const N_Data_View *d = dynamic_cast<const N_Data_View *>(w)) return d->row_box(i, X, Y, W, H);

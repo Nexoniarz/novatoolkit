@@ -125,6 +125,7 @@ class NTK_EXPORT N_Color_Chooser : public N_Group {
 public:
 
   int handle(int e) NTK_OVERRIDE;
+  void resize(int X, int Y, int W, int H) NTK_OVERRIDE;
 
   /**
    Returns which N_Color_Chooser variant is currently active

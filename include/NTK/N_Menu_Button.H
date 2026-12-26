@@ -58,6 +58,7 @@ protected:
   void draw() NTK_OVERRIDE;
   static N_Menu_Button* pressed_menu_button_;
 public:
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
   /**
    \brief indicate what mouse buttons pop up the menu.
 

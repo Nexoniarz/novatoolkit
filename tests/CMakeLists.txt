@@ -19,18 +19,22 @@ target_sources(ntk-tests PRIVATE
   test_accessible.cxx
   test_bidi.cxx
   test_calendar.cxx
+  test_controls.cxx
   test_data_view.cxx
+  test_dock.cxx
   test_export.cxx
   test_file_chooser.cxx
   test_glass.cxx
   test_header_bar.cxx
   test_keyboard.cxx
   test_language.cxx
+  test_layout.cxx
   test_model.cxx
   test_relief.cxx
   test_rich.cxx
   test_signal.cxx
   test_task.cxx
+  test_theme.cxx
   test_touch.cxx
   test_action.cxx
   test_android.cxx
@@ -50,6 +54,9 @@ elseif(APPLE AND NOT NTK_BACKEND_X11)
   target_sources(ntk-tests PRIVATE test_mac.mm)
 endif()
 target_link_libraries(ntk-tests PRIVATE ntk::ntk ntk::images)
+if(WIN32)
+  target_link_libraries(ntk-tests PRIVATE imm32)  # what an input method was told
+endif()
 file(GLOB PICTURES CONFIGURE_DEPENDS relief/*.png)
 add_custom_command(                               # ReliefUI's CSS, photographed (cmake/relief-pictures.cmake)
   OUTPUT relief_pictures.h
@@ -59,6 +66,7 @@ add_custom_command(                               # ReliefUI's CSS, photographed
 )
 target_sources(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/relief_pictures.h)
 target_include_directories(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_compile_definitions(ntk-tests PRIVATE NTK_THEMES_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/../examples/themes")
 if(NTK_USE_GL)
   target_sources(ntk-tests PRIVATE test_gl.cxx)
   target_link_libraries(ntk-tests PRIVATE ntk::gl)

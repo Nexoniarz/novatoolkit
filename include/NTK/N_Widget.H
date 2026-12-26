@@ -503,15 +503,14 @@ public:
    */
   const char* label() const {return label_.value;}
 
-  /** Sets the current label pointer.
+  /** Sets the label.
 
       The label is shown somewhere on or next to the widget.
       See \ref common_labels for details about what can be put in a label.
-      The passed pointer is stored unchanged in the widget (the string is \em not copied), so if
-      you need to set the label to a formatted value, make sure the buffer is
-      static, global, or allocated. The copy_label() method can be used
-      to make a copy of the label string automatically.
-      \param[in] text pointer to new label text
+      The widget keeps its own copy of the text (unlike FLTK, which kept the
+      pointer), so a temporary such as a std::string's c_str() is fine.
+      Constructors copy their label too.
+      \param[in] text the new label text, or 0
       \see copy_label()
    */
   void label(const char* text);
@@ -528,10 +527,11 @@ public:
    */
   void copy_label(const char *new_label);
 
-  /** Shortcut to set the label text and type in one call.
+  /** Sets the label type and its data in one call. \p b is kept as it is,
+      not copied: for some types it is an object (N_Multi_Label, an image).
       \see label(const char *), labeltype(N_Labeltype)
    */
-  void label(N_Labeltype a, const char* b) {label_.type = a; label_.value = b;}
+  void label(N_Labeltype a, const char* b) {if (b != label_.value) {label((const char *)0); label_.value = b;} label_.type = a;}
 
   /** Gets the label type.
       \return the current label type.
@@ -1214,6 +1214,19 @@ public:
       \see n_measure(const char*, int&, int&, int)
    */
   void measure_label(int& ww, int& hh) const {label_.measure(ww, hh);}
+
+  /** The size this widget needs to show its label and content.
+
+    Layouts ask it: N_Flex::fit() gives a child its natural size, and a
+    whole N_Flex reports the sum of its children. Sizes follow the theme
+    (control heights, padding) and the label's font, so they change with
+    the density, the text size and the language.
+
+    The default: the label inside the box, the box's edges and a little
+    room, at least as large as the widget's label alone; widgets without a
+    label keep the size they have. Widgets that know better override it.
+  */
+  virtual void natural_size(int &w, int &h);
 
   N_Window* window() const ;
   N_Window* top_window() const;

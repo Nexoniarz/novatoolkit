@@ -387,7 +387,7 @@ you do a swapbuffers.
     setting the variable, cause NTK to assume that the
     back buffer must be completely redrawn after a swap.
 
-This is easily tested by running the \ref examples_gl_overlay demo
+This is easily tested by running the \ref examples_cube demo
 program and seeing if the display is correct when you drag
 another window over it or if you drag the window off the screen
 and back on. You have to exit and run the program again for it
@@ -515,8 +515,6 @@ after this call.
 
 The examples subdirectory contains OpenGL3test.cxx, a toy program
 showing how to use OpenGL 3.0 (or higher versions) with NTK in a cross-platform fashion.
-It contains also OpenGL3-glut-test.cxx which shows how to use NTK's GLUT compatibility
-and OpenGL 3.
 
 To access OpenGL 3.0 (or higher versions), use the <tt>NTK_OPENGL3</tt> flag
 when calling N_Gl_Window::mode(int a) or glutInitDisplayMode().

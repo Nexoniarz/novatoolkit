@@ -42,6 +42,8 @@ static bool allowed(const std::vector<char> &e, int column) {
 }
 
 int N_Model::compare(int a, int b, int column) const {
+  const char *x = text_ref(a, column), *y = text_ref(b, column);   // (no copies, if it can)
+  if (x && y) return compare_text(x, y);
   return compare_text(text(a, column).c_str(), text(b, column).c_str());
 }
 
@@ -107,6 +109,11 @@ void N_Model::removed(int first, int count) { if (count > 0) tell(this, N_Model_
 void N_Model::updated(int first, int count) { if (count > 0) tell(this, N_Model_Change::UPDATED, first, count); }
 
 // ------------------------------------------------------------------ N_Text_Model
+
+const char *N_Text_Model::text_ref(int r, int c) const {
+  if (r < 0 || r >= rows() || c < 0 || c >= (int)rows_[r].size()) return "";
+  return rows_[r][c].c_str();
+}
 
 std::string N_Text_Model::text(int r, int c) const {
   if (r < 0 || r >= rows() || c < 0 || c >= (int)rows_[r].size()) return std::string();
@@ -254,12 +261,17 @@ void N_Sort_Filter_Model::rebuild() {
   }
   int n = source_->rows(), nc = source_->columns();
   map_.clear();
+  std::string all;                             // (one buffer for every row)
   for (int r = 0; r < n; r++) {
     if (filter_ && !filter_(r)) continue;
     bool keep = true;
     if (!words.empty()) {
-      std::string all;
-      for (int c = 0; c < nc; c++) { all += source_->text(r, c); all += '\n'; }
+      all.clear();
+      for (int c = 0; c < nc; c++) {
+        const char *ref = source_->text_ref(r, c);
+        if (ref) all += ref; else all += source_->text(r, c);
+        all += '\n';
+      }
       for (size_t w = 0; keep && w < words.size(); w++)
         keep = contains_text(all.c_str(), words[w].c_str());
     }

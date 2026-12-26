@@ -169,6 +169,12 @@ set(CPPFILES
   n_relief_portal.cxx
   n_relief_windows.cxx
   N_Relief.cxx
+  N_Theme.cxx
+  N_Color_Button.cxx
+  N_Dock.cxx
+  N_Segmented.cxx
+  N_Slider_Field.cxx
+  n_natural_size.cxx
   N_Motion.cxx
   N_Accessible.cxx
   N_Notify.cxx
