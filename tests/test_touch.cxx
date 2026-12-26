@@ -41,7 +41,7 @@ struct Pad : N_Widget {                           // takes what it is told to
 };
 
 TEST(touch_taps_and_presses) {
-  N_Double_Window win(300, 200);
+  N_Double_Window win(40, 60, 300, 200);  // a place of its own: else a slow X server moves it in the middle of the test
   N_Button b(10, 10, 100, 40, "b");
   Pad p(150, 10, 100, 100, 3);
   N_Slider s(10, 120, 200, 30);
@@ -71,7 +71,7 @@ TEST(touch_taps_and_presses) {
 }
 
 TEST(touch_scrolls) {
-  N_Double_Window win(300, 300);
+  N_Double_Window win(40, 60, 300, 300);
   N_Browser l(10, 10, 200, 200);
   win.end();
   l.type(NTK_HOLD_BROWSER);
@@ -93,7 +93,7 @@ TEST(touch_scrolls) {
 }
 
 TEST(touch_long_press_selects_text) {
-  N_Double_Window win(300, 200);
+  N_Double_Window win(40, 60, 300, 200);
   N_Text_Buffer buf;
   N_Text_Editor e(10, 10, 250, 100);
   e.buffer(&buf);
@@ -171,7 +171,7 @@ TEST(touch_two_fingers_zoom) {
 }
 
 TEST(pen_says_how_hard) {
-  N_Double_Window win(300, 200);
+  N_Double_Window win(40, 60, 300, 200);
   Paper p(0, 0, 300, 200);
   win.end();
   show(&win);
@@ -202,7 +202,7 @@ TEST(pen_says_how_hard) {
 }
 
 TEST(touch_window_goes_away) {                    // while the finger is on it
-  N_Double_Window win(200, 100);
+  N_Double_Window win(40, 60, 200, 100);
   N_Button b(0, 0, 200, 100, "b");
   win.end();
   b.when(NTK_WHEN_CHANGED);
