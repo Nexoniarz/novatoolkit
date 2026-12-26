@@ -126,6 +126,16 @@ static LONG WINAPI crashed(EXCEPTION_POINTERS *e) {
 }
 #endif
 
+bool wine_edges() {
+#ifdef _WIN32
+  static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != 0;
+  if (wine) printf("    (not on Wine: its shapes have fat edges)\n");
+  return wine;
+#else
+  return false;
+#endif
+}
+
 int main(int argc, char **argv) {
 #ifdef _WIN32
   AddVectoredExceptionHandler(1, crashed);

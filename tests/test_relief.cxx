@@ -80,6 +80,7 @@ struct Pixels {                         // red, green and blue of one, from 0 to
 // edges two programs smooth a little differently: those may differ, but not by much.
 // Mac windows and Windows' smooth edges aren't Cairo's: they get more room there, not in flat parts.
 TEST(relief_looks_like_reliefui) {
+  if (wine_edges()) return;
   Look look;
   const char *save = getenv("NTK_RELIEF_PICTURES");                   // a folder: keep what NTK drew
   if (save && !*save) save = 0;

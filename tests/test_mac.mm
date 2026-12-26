@@ -1,6 +1,8 @@
 // macOS: VoiceOver, the system's settings, see-through windows
 #import <Cocoa/Cocoa.h>
 #include "test.h"
+#include <stdlib.h>
+#include <string.h>
 #include <NTK/N_Browser.H>
 #include <NTK/N_Button.H>
 #include <NTK/N_Check_Button.H>
@@ -59,7 +61,8 @@ TEST(mac_voiceover) {
   NSRect r = [ob accessibilityFrame];
   CHECK(fabs(r.size.width - 100 * Ntk::screen_scale(0)) < 1);
   id found = [[(NSWindow *)n_mac_xid(&win) contentView] accessibilityHitTest:NSMakePoint(NSMidX(r), NSMidY(r))];
-  CHECK(found == nil || found == ob);             // nil: NTK_A11Y=0 in the tests' environment
+  const char *off = getenv("NTK_A11Y");           // then it is what the system says
+  CHECK(found == ob || (off && !strcmp(off, "0")));
   { N_Button gone(0, 0, 1, 1, "x"); ob = [n_mac_a11y_object(&gone, -1) retain]; }
   CHECK_EQ(s([ob accessibilityLabel]), "");       // a deleted widget is no trouble
   [ob release];
@@ -90,7 +93,8 @@ TEST(mac_has_plex) {
   n_font(NTK_HELVETICA_BOLD, 14);
   CHECK(n_width("Hamburgefonstiv") > plain + 1);  // really the heavier one
   n_font(NTK_HELVETICA_ITALIC, 14);
-  CHECK(fabs(n_width("Hamburgefonstiv") - plain) < 1);
+  double italic = n_width("Hamburgefonstiv");     // letters of its own, not slanted ones: a little narrower
+  CHECK(italic != plain && fabs(italic - plain) < plain / 10);
 }
 
 TEST(mac_see_through_window) {

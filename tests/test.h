@@ -56,6 +56,8 @@ void key(N_Window *w, int keysym, int state = 0, const char *text = "");
 #  define BY_WORD NTK_CTRL
 #endif
 void type(N_Window *w, const char *text);     // plain letters
+// Wine draws a little of every Direct2D shape outside of it, Windows doesn't: no use to look at its pixels.
+bool wine_edges();
 bool wait_until(std::function<bool()> done, double seconds = 5);
 
 #endif

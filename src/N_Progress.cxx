@@ -72,10 +72,10 @@ void N_Progress::draw()
     if (!act) { fill = n_inactive(fill); stripe = n_inactive(stripe); }
     n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
     int th = h() > 16 ? 16 : h(), ty = y() + (h() - th) / 2;
-    int in = th < 6 ? 1 : 3, low = th < 12 ? in : 2;       // the bar is 2px from the well's edge, 1px at the bottom of a high one
+    int in = th < 8 ? 1 : th < 10 ? 2 : 3, low = th < 12 ? in : 2;       // the bar is 2px from the well's edge, 1px at the bottom of a high one
     double r = N_Relief::radius(RELIEF_RADIUS_KEY);
     if (r > th / 2.0) r = th / 2.0;
-    n_relief_well(x(), ty, w(), th, r, color(), act, th < 6 ? 0 : th < 10 ? 1 : N_Relief::size(RELIEF_LIP));
+    n_relief_well(x(), ty, w(), th, r, color(), act, th < 8 ? 0 : th < 10 ? 1 : N_Relief::size(RELIEF_LIP));
     double room = w() - 2 * in, a = 0, b = floor(room * f + 0.5);
     if (busy_) {                                 // no value: a part 40% long runs along; it rests in the middle with reduced motion
       double seg = room * 0.4, pos = N_Motion::reduced() ? (room - seg) / 2 : -seg + (room + seg) * phase_;

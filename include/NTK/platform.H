@@ -69,7 +69,7 @@ public:
 #  endif
 };
 
-#  if defined(__OBJC__) && defined(__has_feature)
+#  if defined(__OBJC__) && defined(__has_feature) && !defined(NTK_USE_UIKIT)      // an iPhone's Window is no object
 #    if __has_feature(objc_arc)
 #      define NTK_BRIDGED_XID
 #    endif

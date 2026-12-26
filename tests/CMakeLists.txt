@@ -95,6 +95,9 @@ set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 # ------------------------------------------------------------------ where ctest runs it
 
 set(NTK_TEST_ENVIRONMENT NTK_RELIEF_FOLLOW_SYSTEM=0 NTK_A11Y=0 NTK_REDUCED_MOTION=1)       # not this desktop's settings
+if(APPLE)
+  list(REMOVE_ITEM NTK_TEST_ENVIRONMENT NTK_A11Y=0)          # mac_voiceover needs it, and nothing listens
+endif()
 function(ntk_test_on NAME)
   add_test(NAME ${NAME} COMMAND ${ARGN})
   set_tests_properties(${NAME} PROPERTIES ENVIRONMENT "${NTK_TEST_ENVIRONMENT}" TIMEOUT 900)

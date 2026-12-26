@@ -160,6 +160,7 @@ TEST(relief_follows_the_desktop) {
 
 // A key sinks into its lip; the widget around it stays where it is.
 TEST(relief_key_sinks) {
+  if (wine_edges()) return;
   auto face_top = [](bool down) {
     N_Image_Surface s(80, 60);
     N_Surface_Device::push_current(&s);
@@ -204,6 +205,7 @@ TEST(relief_live_roles_follow_the_theme) {
 
 // Edges lie on pixels: nothing outside the widget, full colour just inside.
 TEST(relief_edges_are_sharp) {
+  if (wine_edges()) return;
   N_Image_Surface s(120, 60);
   N_Surface_Device::push_current(&s);
   n_rectf(0, 0, 120, 60, NTK_WHITE);

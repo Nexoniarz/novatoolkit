@@ -18,6 +18,14 @@ struct Finger {                                   // on a window, in its coordin
   ~Finger() { n_touch_cancel(); n_touch_stop(); n_touch_window = was; }
   void down(int x, int y) { n_touch_down(only->x() + x, only->y() + y, now += 0.01); }
   void move(int x, int y) { n_touch_move(only->x() + x, only->y() + y, now += 0.02); }
+  void hold() {                                   // until it counts as long: half a second, more on a slow computer
+    static bool is_long;
+    void (*before)() = n_touch_long;
+    is_long = false;
+    n_touch_long = [] { is_long = true; };
+    CHECK(wait_until([] { return is_long; }, 20));
+    n_touch_long = before;
+  }
   void up(int x, int y) { n_touch_up(only->x() + x, only->y() + y, now += 0.01); }
 };
 
@@ -52,7 +60,7 @@ TEST(touch_taps_and_presses) {
   CHECK_EQ(clicks, 1);
   CHECK(!Ntk::pushed());
   f.down(200, 50);                                // long: the right button
-  wait_until([] { return false; }, 0.6);
+  f.hold();
   f.up(200, 50);
   CHECK_EQ(p.got, 1);
   f.down(30, 135);
@@ -99,7 +107,7 @@ TEST(touch_long_press_selects_text) {
   f.up(30, 5);
   CHECK(!buf.selected());                         // moved, not selected
   f.down(20, 40);
-  wait_until([] { return false; }, 0.6);
+  f.hold();
   f.move(60, 40); f.move(120, 40);
   f.up(120, 40);
   CHECK(buf.selected());

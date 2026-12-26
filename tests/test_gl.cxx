@@ -47,6 +47,9 @@ TEST(gl_window) {
     delete i;
     return v;
   };
+  // the picture comes from the desktop on a Mac, which shows a frame when it likes
+  auto shows = [&](int x, int y, unsigned colour) { return wait_until([&] { return at(x, y) == colour; }, 5); };
+  CHECK(shows(100, 120, 0x0000ff));
   CHECK_EQ(at(60, 60), 0xff0000u);                // OpenGL's up is up
   CHECK_EQ(at(60, 140), 0x00ff00u);
   CHECK_EQ(at(100, 120), 0x0000ffu);              // the widget
@@ -56,13 +59,14 @@ TEST(gl_window) {
   CHECK_EQ(gl.valids, 1);
   win.size(300, 300);
   wait_until([&] { return !win.damage() && !gl.damage(); });
+  CHECK(shows(60, 240, 0x00ff00));
   CHECK_EQ(gl.valids, 2);
   CHECK_EQ(at(60, 60), 0xff0000u);
   CHECK_EQ(at(60, 240), 0x00ff00u);
   win.hide();                                     // and again
   show(&win);
   wait_until([&] { return !win.damage() && !gl.damage(); });
-  CHECK_EQ(at(60, 240), 0x00ff00u);
+  CHECK(shows(60, 240, 0x00ff00));
 }
 
 #ifndef __ANDROID__
@@ -148,6 +152,7 @@ TEST(gl_window_draws_everything) {
     delete i;
     return v;
   };
+  wait_until([&] { return at(18, 18) == 0x0000ffu; }, 5);              // a Mac's desktop takes its time
   CHECK_EQ(at(90, 90), 0xff0000u);
   CHECK_EQ(at(18, 18), 0x0000ffu);
   unsigned half = at(48, 18);
