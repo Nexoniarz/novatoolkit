@@ -1062,6 +1062,7 @@ const N_Menu_Item* N_Menu_Item::pulldown(
     menuwindow::parent_->cursor(NTK_CURSOR_DEFAULT);
   menustate pp; p = &pp;
   Open_Menus as_open(&pp);
+  const N_Menu_Item *oldi = 0;
   pp.p[0] = &mw;
   pp.nummenus = 1;
   pp.menubar = menubar;
@@ -1095,6 +1096,8 @@ const N_Menu_Item* N_Menu_Item::pulldown(
   // widget is deleted (e.g. from a timer callback, see STR #3503):
   for (;;) {
 
+    oldi = pp.current_item;
+
     // make sure all the menus are shown:
     {
       for (int k = menubar; k < pp.nummenus; k++) {
@@ -1106,9 +1109,10 @@ const N_Menu_Item* N_Menu_Item::pulldown(
     }
 
     // get events:
+    // (some may have come while the menus were shown: those count, too)
     {
-      const N_Menu_Item* oldi = pp.current_item;
-      Ntk::wait();
+      if (pp.state != DONE_STATE && pp.current_item == oldi && !(pbutton && wp.deleted()))
+        Ntk::wait();
       if (pbutton && wp.deleted()) // menu widget has been deleted (STR #3503)
         break;
       if (pp.state == DONE_STATE) break; // done.

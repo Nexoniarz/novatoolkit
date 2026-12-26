@@ -149,4 +149,8 @@ TEST(a11y_open_menu) {
   Ntk::remove_timeout(look);
   CHECK_EQ(seen, "File: Open Grid+ Old-");
   CHECK_EQ(picked, 1);
+  // Closed at once, while it is still being shown: it must not wait for more
+  Ntk::add_timeout(0, [](void *) { if (Ntk::grab()) key(Ntk::grab(), NTK_Escape); });
+  CHECK(A::select_item(&bar, 0));
+  CHECK_EQ(picked, 1);
 }
