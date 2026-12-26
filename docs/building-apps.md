@@ -26,6 +26,8 @@ volume_changed.emit(11);
 
 ## Panels: `N_Dock`
 
+![A window with docked panels](images/dock.png)
+
 ```cpp
 N_Dock *dock = new N_Dock(0, 0, 1200, 800);
 dock->center(view);
