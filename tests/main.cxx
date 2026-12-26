@@ -70,7 +70,7 @@ void drag(N_Window *w, int x1, int y1, int x2, int y2) {
     if (abs(Ntk::e_x - x1) + abs(Ntk::e_y - y1) > 3) Ntk::e_is_click = 0;   // as the drivers do
     Ntk::handle(NTK_DRAG, w);
   }
-  Ntk::e_state = 0;
+  point(w, x2, y2, 0);                           // (a window shown meanwhile may have asked the real mouse)
   Ntk::handle(NTK_RELEASE, w);
 }
 

@@ -42,14 +42,14 @@
   (2) CMake + make (e.g. Unix)
 
     build/bin               nuid
-    build/bin/test          test and demo programs
+    build/bin/demos         test and demo programs
     build/data              demo.menu, working directory, data files
     build/data/images       images for help_dialog(.html)
 
   (3) CMake + Visual Studio (TYPE == build type: Debug, Release, ...)
 
     build/bin/TYPE          nuid
-    build/bin/test/TYPE     test and demo programs
+    build/bin/demos/TYPE    test and demo programs
     build/data              demo.menu, working directory, data files
     build/data/images       images for help_dialog(.html)
 
@@ -576,14 +576,14 @@ int main(int argc, char **argv) {
 #endif // GENERATED_BY_CMAKE
 
   // construct data_path for the menu file and all resources (data files)
-  // CMake: replace "/bin/test/*" with "/data"
+  // CMake: replace "/bin/demos/*" with "/data"
   // autotools: use app_path directly
 
   strcpy(data_path, app_path);
 
 #if defined(GENERATED_BY_CMAKE)
   {
-    char *pos = strstr(data_path, "/bin/test");
+    char *pos = strstr(data_path, "/bin/demos");
     if (pos)
       strcpy(pos, "/data");
   }
