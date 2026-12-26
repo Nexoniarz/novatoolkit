@@ -34,6 +34,9 @@ means that it only repairs that release: 26.12.01.01.
 - **Fixed:** timeouts stopped, or all came at once, when the computer's clock was set.
 - **Fixed:** a program with an OpenGL window ended on Wayland computers without an OpenGL
   driver. `N_Gl_Window::can_do()` now says false there.
+- **Fixed:** on Wayland, a program hung or crashed when the desktop closed a menu while it
+  was opening, for instance because another window got the focus.
+- **Fixed:** a long press was lost when the mouse moved meanwhile.
 - **CMake only:** `./ntk` and the Python scripts are gone. `cmake --workflow --preset default`
   builds and tests; `ntk_android_app()` makes Android apps; `ntk-port` is a program.
   See [docs/working-on-ntk.md](docs/working-on-ntk.md).

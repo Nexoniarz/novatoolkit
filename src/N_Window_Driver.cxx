@@ -216,7 +216,7 @@ int N_Window_Driver::set_cursor(const N_RGB_Image*, int, int) {
 void N_Window_Driver::wait_for_expose() {
   if (!shown()) return;
   N_X *i = N_X::flx(pWindow);
-  while (!i || wait_for_expose_value) {
+  while (shown() && (!i || wait_for_expose_value)) {     // the desktop may close it meanwhile
     Ntk::wait();
   }
 }

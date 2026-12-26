@@ -1101,9 +1101,10 @@ const N_Menu_Item* N_Menu_Item::pulldown(
     // make sure all the menus are shown:
     {
       for (int k = menubar; k < pp.nummenus; k++) {
+        if (pp.state == DONE_STATE) break;           // the desktop took it away already
         if (!pp.p[k]->shown()) {
           if (pp.p[k]->title) pp.p[k]->title->show();
-          pp.p[k]->show();
+          if (pp.state != DONE_STATE) pp.p[k]->show();
         }
       }
     }
@@ -1366,6 +1367,18 @@ const char *n_menu_name(const N_Widget *w) {
     return i ? i->text : 0;
   }
   return button ? button->label() : 0;
+}
+
+// The desktop closed this window, for instance because another program got the focus: no menu then.
+void n_menu_dismissed(const N_Window *w) {
+  if (!open_menus) return;
+  menustate &pp = *open_menus;
+  bool ours = pp.fakemenu && (pp.fakemenu == w || pp.fakemenu->title == w);
+  for (int i = 0; i < pp.nummenus; i++) if (pp.p[i] == w || pp.p[i]->title == w) ours = true;
+  if (!ours) return;
+  pp.current_item = 0;
+  pp.state = DONE_STATE;
+  Ntk::add_timeout(0, [](void *) {});            // the menu's loop may be about to sleep
 }
 
 void n_menu_pick(N_Widget *w, int i) {

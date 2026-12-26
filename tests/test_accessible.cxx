@@ -1,5 +1,6 @@
 // What screen readers are told about tables, trees and menus (the same on every platform).
 #include "test.h"
+#include "../src/n_a11y.h"
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Double_Window.H>
@@ -153,4 +154,36 @@ TEST(a11y_open_menu) {
   Ntk::add_timeout(0, [](void *) { if (Ntk::grab()) key(Ntk::grab(), NTK_Escape); });
   CHECK(A::select_item(&bar, 0));
   CHECK_EQ(picked, 1);
+}
+
+// Some desktops (sway) close menus when another program gets the focus. That ends the menu,
+// whenever it happens: while its window is being shown, too.
+TEST(menu_closed_by_the_desktop) {
+  N_Double_Window win(320, 200);
+  N_Menu_Bar bar(0, 0, 320, 30);
+  bar.add("&File/&Open/&This");
+  bar.add("&File/&Grid");
+  win.end();
+  show(&win);
+  static int skip;                                // how often the menu may wait first
+  auto desktop = [](void *) {
+    for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) {
+      if (A::role(w) != N_ROLE_MENU || skip-- != 0) continue;
+      n_menu_dismissed(w);
+      w->hide();
+      return;
+    }
+  };
+  Ntk::add_check(desktop);
+  static N_Timeout_Handler tick;                  // so that it does wait that often
+  tick = [](void *) { Ntk::repeat_timeout(0.02, tick); };
+  Ntk::add_timeout(0.02, tick);
+  for (int i = 0; i < 5; i++) {
+    skip = i;
+    CHECK(A::select_item(&bar, 0));
+    CHECK(skip < 0);
+    CHECK(!Ntk::grab());
+  }
+  Ntk::remove_check(desktop);
+  Ntk::remove_timeout(tick);
 }

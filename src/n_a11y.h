@@ -48,6 +48,7 @@ const N_Menu_Item *n_menu_item(const N_Widget *w, int i);
 int n_menu_current(const N_Widget *w);           // -1: none
 const char *n_menu_name(const N_Widget *w);      // the item it belongs to, or 0
 void n_menu_pick(N_Widget *w, int i);            // as a click would
+void n_menu_dismissed(const N_Window *w);        // the desktop closed it
 bool n_menu_box(const N_Widget *w, int i, int &X, int &Y, int &W, int &H);
 
 #endif

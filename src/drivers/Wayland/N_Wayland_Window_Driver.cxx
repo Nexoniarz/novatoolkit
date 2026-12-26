@@ -42,6 +42,7 @@
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Menu_Button.H>
 #include "../../n_relief.h"
+#include "../../n_a11y.h"
 #include <NTK/N_Relief.H>
 #include <sys/mman.h>
 #include <string.h>
@@ -1391,9 +1392,15 @@ static void popup_done(void *data, struct xdg_popup *xdg_popup) {
 }
 
 
+static void popup_dismissed(void *data, struct xdg_popup *xdg_popup) {         // by the compositor
+  n_menu_dismissed(((struct win_positioner *)data)->window->n_win);
+  popup_done(data, xdg_popup);
+}
+
+
 static const struct xdg_popup_listener popup_listener = {
   .configure = popup_configure,
-  .popup_done = popup_done,
+  .popup_done = popup_dismissed,
 };
 
 
@@ -1874,11 +1881,12 @@ void N_Wayland_Window_Driver::makeWindow()
   if (pWindow->menu_window() && popup_window() && !is_floatingtitle) {
     // make sure each menu window is mapped with its constraints before mapping next popup
     pWindow->wait_for_expose();
+    bool gone = !pWindow->shown(); // the compositor closed it at once
     if (previous_floatingtitle) { // a menuwindow with a menutitle
       //puts("previous_floatingtitle");
       int HH;
       N_Window_Driver::menu_parent(&HH);
-      if (pWindow->h() > HH) {
+      if (gone || pWindow->h() > HH) {
         // a tall menuwindow with a menutitle: don't create the menutitle at all
         // and undo what has been created/allocated before
         struct wld_window *xid = n_wl_xid(previous_floatingtitle);

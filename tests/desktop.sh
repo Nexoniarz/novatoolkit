@@ -35,7 +35,8 @@ start_x11() {
   unset WAYLAND_DISPLAY XAUTHORITY
 }
 start_sway() {
-  { echo 'for_window [title=".*"] floating enable'; echo "$1"; } > "$dir/conf"      # windows keep their sizes
+  # Windows keep their sizes. No Xwayland: its display may be the one the X11 tests just chose.
+  { echo 'for_window [title=".*"] floating enable'; echo 'xwayland disable'; echo "$1"; } > "$dir/conf"
   WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c "$dir/conf" >"$dir/log" 2>&1 &
   server=$!
   appears "$dir/wayland-1"
