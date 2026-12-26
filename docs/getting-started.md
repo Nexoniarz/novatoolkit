@@ -41,7 +41,7 @@ cmake --install build
 
 ```sh
 ./ntk run welcome       # the smallest NTK app
-./ntk run icyus-gallery # every control in NTK's look (Icyus)
+./ntk run relief-gallery # every control in NTK's look (ReliefUI)
 ./ntk run demo          # launcher for all demos
 ./ntk run               # list everything
 ./ntk fluid             # visual UI designer

@@ -17,14 +17,14 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Menu_Bar.H>
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 
 void N_Menu_Bar::draw() {
-  if (N_Icyus::active() && (box() == NTK_UP_BOX || box() == NTK_THIN_UP_BOX)) {
-    // Icyus: the bar is part of the surface, with a rim line below it
+  if (N_Relief::active() && (box() == NTK_UP_BOX || box() == NTK_THIN_UP_BOX)) {
+    // ReliefUI: the bar is part of the surface, with a rim line below it
     n_rectf(x(), y(), w(), h(), color());
-    n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
+    n_color(N_Relief::color(RELIEF_LINE));
     n_xyline(x(), y() + h() - 1, x() + w() - 1);
   } else
   draw_box();

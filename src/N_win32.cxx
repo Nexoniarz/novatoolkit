@@ -542,7 +542,7 @@ void N_WinAPI_Screen_Driver::update_scaling_capability() {
   }
 }
 
-extern float n_text_scale;                     // in N_Icyus.cxx: the system's text size
+extern float n_text_scale;                     // in N_Relief.cxx: the system's text size
 
 void N_WinAPI_Screen_Driver::desktop_scale_factor() {
   typedef HRESULT(WINAPI * GetDpiForMonitor_type)(HMONITOR, int, UINT *, UINT *);
@@ -1301,8 +1301,8 @@ bool N_WinAPI_Window_Driver::user_resize(int edges) {
   return edges > 0 && edges < 11 && part[edges] && press_frame(n_xid(pWindow), part[edges]);
 }
 
-void n_icyus_windows_changed();                 // n_icyus_windows.cxx
-void n_icyus_windows_dress(N_Window *);
+void n_relief_windows_changed();                 // n_relief_windows.cxx
+void n_relief_windows_dress(N_Window *);
 void n_windows_cloak(HWND h, bool on);
 // in n_uia.cxx: screen readers
 extern bool n_uia_get_object(N_Window *win, WPARAM wp, LPARAM lp, LRESULT *result);
@@ -1916,7 +1916,7 @@ content  key    keyboard layout
 
       case WM_SETTINGCHANGE:
       case 0x0320: // WM_DWMCOLORIZATIONCOLORCHANGED: the accent colour
-        n_icyus_windows_changed();
+        n_relief_windows_changed();
         break;
 
       case WM_DISPLAYCHANGE: {// when screen configuration (number, size, position) changes
@@ -2471,7 +2471,7 @@ void N_WinAPI_Window_Driver::makeWindow() {
   N_X::first = x;
 
   set_icons();
-  n_icyus_windows_dress(w);
+  n_relief_windows_dress(w);
   if (has_header_bar())                          // it was created before we could answer WM_NCCALCSIZE
     SetWindowPos((HWND)x->xid, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 

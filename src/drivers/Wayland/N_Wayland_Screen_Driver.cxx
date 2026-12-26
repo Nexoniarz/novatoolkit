@@ -2164,7 +2164,7 @@ int N_Wayland_Screen_Driver::get_key(int k) {
 }
 
 
-extern float n_text_scale;                     // in N_Icyus.cxx
+extern float n_text_scale;                     // in N_Relief.cxx
 
 float N_Wayland_Screen_Driver::base_scale(int numscreen) {
   const char *p;

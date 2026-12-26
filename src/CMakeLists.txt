@@ -164,11 +164,11 @@ set(CPPFILES
   n_file_dir.cxx
   n_font.cxx
   n_gleam.cxx
-  n_icyus_boxes.cxx
-  n_icyus_export.cxx
-  n_icyus_portal.cxx
-  n_icyus_windows.cxx
-  N_Icyus.cxx
+  n_relief_boxes.cxx
+  n_relief_export.cxx
+  n_relief_portal.cxx
+  n_relief_windows.cxx
+  N_Relief.cxx
   N_Motion.cxx
   N_Accessible.cxx
   N_Notify.cxx
@@ -271,7 +271,7 @@ if(IOS)
     drivers/Quartz/N_Quartz_Graphics_Driver_line_style.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
     drivers/Quartz/n_apple_keys.cxx
-    drivers/Quartz/n_mona_sans.cxx
+    drivers/Quartz/n_plex_sans.cxx
     drivers/UIKit/N_UIKit_Graphics_Driver.cxx
     N_Native_File_Chooser_NTK.cxx
   )
@@ -281,7 +281,7 @@ if(IOS)
     drivers/Mobile/N_Mobile_Screen_Driver.H
     drivers/Mobile/N_Mobile_Window_Driver.H
     drivers/Quartz/N_Font.H
-    drivers/Quartz/n_mona_sans.h
+    drivers/Quartz/n_plex_sans.h
     drivers/Quartz/n_quartz.h
     drivers/Quartz/N_Quartz_Graphics_Driver.H
     drivers/Quartz/N_Quartz_Image_Surface_Driver.H
@@ -456,7 +456,7 @@ elseif(APPLE)
     drivers/Quartz/N_Quartz_Copy_Surface_Driver.cxx
     drivers/Quartz/N_Quartz_Image_Surface_Driver.cxx
     drivers/Quartz/n_apple_keys.cxx
-    drivers/Quartz/n_mona_sans.cxx
+    drivers/Quartz/n_plex_sans.cxx
     drivers/Cocoa/N_Cocoa_Window_Driver.cxx
     drivers/Cocoa/N_Cocoa_Screen_Driver.cxx
     drivers/Posix/N_Posix_System_Driver.cxx
@@ -733,7 +733,7 @@ elseif(APPLE AND NOT NTK_BACKEND_X11)
     drivers/Cocoa/N_Cocoa_Printer_Driver.mm
     N_Native_File_Chooser_MAC.mm
     N_MacOS_Sys_Menu_Bar.mm
-    n_icyus_mac.mm
+    n_relief_mac.mm
     n_notify_mac.mm
     n_nsaccessibility.mm
   )
@@ -851,21 +851,21 @@ if(HAVE_XRENDER)
   list(APPEND OPTIONAL_LIBS ${X11_Xrender_LIB})
 endif(HAVE_XRENDER)
 
-# Icyus scheme: where to find its font (Mona Sans), installed or in the source tree
+# ReliefUI scheme: where to find its font (IBM Plex Sans), installed or in the source tree
 if(WIN32)                                        # GDI needs plain files: scripts/windows-font.py
-  set(ICYUS_FONT_INSTALLED NTKSans-Regular.ttf)
-  set(ICYUS_FONT_SOURCE ntk-sans/NTKSans-Regular.ttf)
+  set(RELIEF_FONT_INSTALLED NTKSans-Regular.ttf)
+  set(RELIEF_FONT_SOURCE ntk-sans/NTKSans-Regular.ttf)
 else()
-  set(ICYUS_FONT_INSTALLED MonaSans.ttf)
-  set(ICYUS_FONT_SOURCE mona-sans/MonaSans.ttf)
+  set(RELIEF_FONT_INSTALLED IBMPlexSans.ttf)
+  set(RELIEF_FONT_SOURCE ibm-plex-sans/IBMPlexSans.ttf)
 endif()
-set_source_files_properties(N_Icyus.cxx PROPERTIES COMPILE_DEFINITIONS
-  "NTK_ICYUS_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/${ICYUS_FONT_INSTALLED}\";NTK_ICYUS_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/${ICYUS_FONT_SOURCE}\"")
+set_source_files_properties(N_Relief.cxx PROPERTIES COMPILE_DEFINITIONS
+  "NTK_RELIEF_FONT_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/fonts/${RELIEF_FONT_INSTALLED}\";NTK_RELIEF_FONT_SOURCE=\"${PROJECT_SOURCE_DIR}/third_party/fonts/${RELIEF_FONT_SOURCE}\"")
 
-# Icyus scheme: follow the desktop through the freedesktop portal (D-Bus)
+# ReliefUI scheme: follow the desktop through the freedesktop portal (D-Bus)
 if(NTK_USE_DBUS AND DBUS_FOUND)
-  set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_PORTAL=1)
-  set_property(SOURCE n_icyus_portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+  set_property(SOURCE n_relief_portal.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_RELIEF_PORTAL=1)
+  set_property(SOURCE n_relief_portal.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
   # accessibility: AT-SPI2 for screen readers
   set_property(SOURCE n_atspi.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_A11Y_ATSPI=1)
   set_property(SOURCE n_atspi.cxx APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
@@ -881,10 +881,10 @@ if(NTK_USE_DBUS AND DBUS_FOUND)
 endif()
 
 if(USE_PANGO)
-  # The Icyus scheme loads its font through fontconfig and Pango's fontconfig map
+  # The ReliefUI scheme loads its font through fontconfig and Pango's fontconfig map
   pkg_check_modules(PANGOFT2 IMPORTED_TARGET pangoft2)
   if(PANGOFT2_FOUND AND LIB_fontconfig)
-    set_property(SOURCE N_Icyus.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_ICYUS_FONTCONFIG=1)
+    set_property(SOURCE N_Relief.cxx APPEND PROPERTY COMPILE_DEFINITIONS NTK_RELIEF_FONTCONFIG=1)
     append_optional_libs(PkgConfig::PANGOFT2)
     list(APPEND OPTIONAL_LIBS ${LIB_fontconfig})
   endif()

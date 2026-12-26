@@ -17,6 +17,8 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Browser.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include "flstring.h"
 #include <stdlib.h>
 #include <math.h>
@@ -577,7 +579,7 @@ void N_Browser::item_draw(void* item, int X, int Y, int W, int H) const {
   BREAK:
     n_font(font, tsize);
     if (l->flags & SELECTED)
-      lcol = n_contrast(lcol, selection_color());
+      lcol = n_contrast(lcol, N_Relief::active() ? n_relief_chosen(selection_color()) : selection_color());
     if (!active_r()) lcol = n_inactive(lcol);
     n_color(lcol);
     n_draw(str, X+3, Y, w1-6, H, e ? N_Align(talign|NTK_ALIGN_CLIP) : talign, 0, 0);

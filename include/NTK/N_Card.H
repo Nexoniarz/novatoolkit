@@ -1,5 +1,5 @@
 //
-// N_Card: a group drawn as an Icyus card.
+// N_Card: a group drawn as a ReliefUI card.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -18,13 +18,13 @@
 
 #include "N_Group.H"
 
-/** The kinds of card (Icyus card styles). */
+/** The kinds of card (ReliefUI card styles). */
 enum N_Card_Style {
-  N_CARD_FILLED,     ///< default: low container colour and a rim
+  N_CARD_FILLED,     ///< default: a plane
   N_CARD_OUTLINED,   ///< just an outline, the page shows through
-  N_CARD_INSET,      ///< sunk into the page (deepest container colour)
-  N_CARD_ELEVATED,   ///< lifted: a small shadow
-  N_CARD_FLOATING    ///< floats over everything: big shadow and corners
+  N_CARD_INSET,      ///< sunk into the page , a well
+  N_CARD_ELEVATED,   ///< lifted, with a shadow
+  N_CARD_FLOATING    ///< floats over everything: the same as ELEVATED
 };
 
 class NTK_EXPORT N_Card : public N_Group {

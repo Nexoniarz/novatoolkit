@@ -8,25 +8,24 @@
 //
 
 #include <NTK/N_Nav.H>
-#include <NTK/N_Icyus.H>
-#include <NTK/N_Motion.H>
+#include <NTK/N_Relief.H>
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <stdlib.h>
 #include <string.h>
 
-// Icyus: rows 48 tall with 4 between, inside 16/12 padding
-#define ROW (N_Icyus::size(ICYUS_SIZE_ROW))
-#define GAP (N_Icyus::space(ICYUS_SPACE_1))
-#define PADX (N_Icyus::space(ICYUS_SPACE_3))
-#define PADY (N_Icyus::space(ICYUS_SPACE_4))
+// ReliefUI: rows 48 tall with 4 between, inside 16/12 padding
+#define ROW ((N_Relief::control() - 4))
+#define GAP (N_Relief::space(4))
+#define PADX (N_Relief::space(12))
+#define PADY (N_Relief::space(16))
 
 N_Nav::N_Nav(int X, int Y, int W, int H, const char *L)
 : N_Widget(X, Y, W, H, L), items_(0), count_(0), cap_(0), value_(-1), hover_(-1) {
   box(NTK_FLAT_BOX);
-  color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_LOW));
-  labelcolor(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
+  color(N_Relief::color(RELIEF_PLANE));
+  labelcolor(N_Relief::color(RELIEF_TEXT_SECONDARY));
   when(NTK_WHEN_CHANGED);
 }
 
@@ -52,7 +51,6 @@ void N_Nav::value(int i) {
   if (i < -1 || i >= count_) i = -1;
   if (i == value_) return;
   value_ = i;
-  N_Motion::set(this, 0, 0);        // the indicator grows in from the start
   redraw();
 }
 
@@ -77,27 +75,19 @@ void N_Nav::draw() {
     int X, Y, W, H;
     item_box(i, X, Y, W, H);
     if (Y > y() + h()) break;
-    double r = H / 2.0;
-    bool cur = i == value_;
-    if (cur) {
-      // the indicator grows from 15% to full width (Icyus: it never slides)
-      double t = N_Motion::value(const_cast<N_Nav *>(this), 0, 1, N_MOTION_DEFAULT);
-      double ww = W * (0.15 + 0.85 * t);
-      double sharp = r + (N_Icyus::shape(ICYUS_SHAPE_DRIFT) - r) * (t > 1 ? 1 : t);
-      n_icyus_rrect4_fill(n_rtl ? X + W - ww : X, Y, ww, H, n_rtl ? sharp : r, n_rtl ? r : sharp, r, r,
-                          N_Icyus::color(ICYUS_SECONDARY_CONTAINER));
+    // rows are quiet keys: flat, and the chosen one stands up
+    bool cur = i == value_, over = i == hover_ && active_r();
+    int lip = n_relief_lip(H), top = Y + lip;
+    if (cur || over) {
+      n_relief_key(X, Y, W, H, N_Relief::radius(), N_Relief::color(RELIEF_KEY), 0, over ? 1 : 0);
+      top = Y;
     }
-    if (i == hover_ && active_r()) {
-      N_Color under = cur ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : color();
-      n_icyus_rrect4_fill(X, Y, W, H, cur && n_rtl ? N_Icyus::shape(ICYUS_SHAPE_DRIFT) : r, cur && !n_rtl ? N_Icyus::shape(ICYUS_SHAPE_DRIFT) : r, r, r,
-                          N_Icyus::mix(under, NTK_FOREGROUND_COLOR, ICYUS_STATE_HOVER));
-    }
-    N_Color tc = cur ? N_Icyus::color(ICYUS_ON_SECONDARY_CONTAINER) : labelcolor();
+    N_Color tc = cur || over ? N_Relief::color(RELIEF_TEXT) : labelcolor();
     n_color(active_r() ? tc : n_inactive(tc));
-    n_font(cur ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
-    n_draw(items_[i], X + N_Icyus::space(ICYUS_SPACE_4), Y, W - 2 * N_Icyus::space(ICYUS_SPACE_4), H, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
-    if (cur && Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(X - 2, Y - 2, W + 4, H + 4, r + 2, N_Icyus::color(ICYUS_SIGNAL), 2);
+    n_font(NTK_HELVETICA_BOLD, labelsize());
+    n_draw(items_[i], X + N_Relief::space(16), top, W - 2 * N_Relief::space(16), H - lip, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
+    if (cur && Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+      n_relief_rrect_line(X, Y, W, H - lip, N_Relief::radius(), N_Relief::color(RELIEF_ACCENT), 2);
   }
   n_pop_clip();
 }

@@ -8,28 +8,29 @@
 //
 
 #include <NTK/N_Avatar.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Image.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <string.h>
 
 N_Avatar::N_Avatar(int X, int Y, int W, int H, const char *L) : N_Widget(X, Y, W, H, L) {
   box(NTK_NO_BOX);
-  color(N_Icyus::color(ICYUS_PRIMARY_CONTAINER));
-  labelcolor(N_Icyus::color(ICYUS_ON_PRIMARY_CONTAINER));
+  color(N_Relief::color(RELIEF_KEY));
+  labelcolor(N_Relief::color(RELIEF_TEXT));
   labelfont(NTK_HELVETICA_BOLD);
   clear_visible_focus();
 }
 
 void N_Avatar::draw() {
-  N_Color bg = n_icyus_parent_bg(this);
+  N_Color bg = n_relief_parent_bg(this);
   n_rectf(x(), y(), w(), h(), bg);
   int s = w() < h() ? w() : h();
   double cx = x() + w() / 2.0, cy = y() + h() / 2.0;
-  n_icyus_circle_fill(cx, cy, s / 2.0, color());
+  n_relief_rrect_fill(cx - s / 2.0, cy - s / 2.0, s, s, N_Relief::radius(), N_Relief::color(RELIEF_KEY_EDGE));
+  n_relief_rrect_fill(cx - s / 2.0 + 1, cy - s / 2.0 + 1, s - 2, s - 2, N_Relief::radius() - 1, color());
   if (image()) {               // a picture: centered (make it round before, if you like)
     image()->draw(x() + (w() - image()->w()) / 2, y() + (h() - image()->h()) / 2);
     return;

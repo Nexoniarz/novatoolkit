@@ -23,8 +23,8 @@
 #include <NTK/N_Spinner.H>
 #include <NTK/N_Rect.H>
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 
 /*
   This widget is a combination of the input widget and repeat buttons.
@@ -130,8 +130,8 @@ N_Spinner::N_Spinner(int X, int Y, int W, int H, const char *L)
 }
 
 void N_Spinner::draw() {
-  if (N_Icyus::active()) {
-    // Icyus: one field with the arrows inside it
+  if (N_Relief::active()) {
+    // ReliefUI: one field with the arrows inside it
     N_Color fc = input_.color();
     if (damage() & ~NTK_DAMAGE_CHILD) {
       draw_box(NTK_DOWN_BOX, x(), y(), w(), h(), fc);
@@ -139,25 +139,23 @@ void N_Spinner::draw() {
     } else {
       update_child(input_);
     }
-    // the number field has a rim of its own: take its right side away
-    n_rectf(input_.x() + input_.w() - 8, y() + 1, up_button_.x() - input_.x() - input_.w() + 8, h() - 2, fc);
-    N_Color ac = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+    // the number field has an edge of its own: take its right side away
+    int shade = n_relief_lip(h()), rx = input_.x() + input_.w() - 8, rw = up_button_.x() + up_button_.w() - rx - 6;
+    n_rectf(rx, y() + 1, rw, h() - 2, fc);
+    n_rectf(rx, y() + 1, rw, shade, active_r() ? N_Relief::rgb(RELIEF_WELL_INSET) : n_inactive(N_Relief::rgb(RELIEF_WELL_INSET)));
+    N_Color ac = N_Relief::color(RELIEF_TEXT_SECONDARY);
     if (!active_r()) ac = n_inactive(ac);
     N_Repeat_Button *b[2] = { &up_button_, &down_button_ };
     for (int i = 0; i < 2; i++) {
       N_Rect r(*b[i]);
-      n_push_clip(r.x(), r.y(), r.w() - 2, r.h());
+      n_push_clip(r.x(), i ? r.y() : y() + 1 + shade, r.w() - 2, i ? r.h() - 2 : r.y() + r.h() - y() - 1 - shade);
       n_rectf(r.x(), r.y(), r.w(), r.h(), fc);
-      if (b[i]->value()) {
-        double d = (r.w() < r.h() ? r.w() : r.h()) - 2;
-        n_icyus_circle_fill(r.x() + r.w() / 2.0 - 1, r.y() + r.h() / 2.0, d / 2.0,
-                            N_Icyus::mix(fc, N_Icyus::color(ICYUS_ON_SURFACE), (float)ICYUS_STATE_PRESSED));
-      }
+      if (b[i]->value()) n_relief_row(r.x(), r.y() + 1, r.w() - 4, r.h() - 2, N_Relief::color(RELIEF_KEY_HOVER));
       N_Rect a(r.x() + 2, r.y() + 2, r.w() - 6, r.h() - 4);
       n_draw_arrow(a, NTK_ARROW_SINGLE, i == 0 ? NTK_ORIENT_UP : NTK_ORIENT_DOWN, ac);
       n_pop_clip();
     }
-    n_icyus_field_rim(x(), y(), w(), h(), fc);
+    n_relief_field_rim(x(), y(), w(), h(), fc);
     return;
   }
   // let group draw itself; buttons are blank as they have no labels

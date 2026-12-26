@@ -1,18 +1,17 @@
 //
-// N_Motion: springs and fades for drawing code.
+// N_Motion: smooth changes for drawing code.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.
 //
-// Springs are simulated (mass 1, Icyus's stiffness and damping ratio), so a
-// value that changes target half way keeps its speed instead of jumping.
-// Fades run on Icyus's "effects" cubic-bezier over the "quick" duration.
+// Values run on ReliefUI's easing curve: a key sinks in 70 ms, a state changes in
+// 140, a bar follows its value in 900. Nothing bounces or passes its target.
 //
 
 #include <NTK/N_Motion.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Widget.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
@@ -24,9 +23,9 @@ struct Motion {
   N_Widget *w;
   int channel;
   N_Motion_Kind kind;
-  double x, v;          // value and speed (springs)
-  double from, target;  // fades: start and end
-  double t;             // fades: seconds since start
+  double x;             // where it is
+  double from, target;  // where it started, where it goes
+  double t;             // seconds since the start
   bool moving;
 };
 
@@ -48,7 +47,7 @@ static Motion *add(N_Widget *w, int channel, double value) {
   }
   Motion &m = table[count++];
   m.w = w; m.channel = channel; m.kind = N_MOTION_DEFAULT;
-  m.x = m.from = m.target = value; m.v = 0; m.t = 0; m.moving = false;
+  m.x = m.from = m.target = value; m.t = 0; m.moving = false;
   return &m;
 }
 
@@ -65,38 +64,20 @@ static double bezier(const double c[4], double x) {
   return 3 * u * u * t * c[1] + 3 * u * t * t * c[3] + t * t * t;
 }
 
-static void spring_params(N_Motion_Kind k, double &stiffness, double &damping) {
+static double seconds(N_Motion_Kind k) {
   switch (k) {
-    case N_MOTION_FAST: stiffness = ICYUS_SPRING_FAST_STIFFNESS; damping = ICYUS_SPRING_FAST_DAMPING; break;
-    case N_MOTION_SLOW: stiffness = ICYUS_SPRING_SLOW_STIFFNESS; damping = ICYUS_SPRING_SLOW_DAMPING; break;
-    default:            stiffness = ICYUS_SPRING_DEFAULT_STIFFNESS; damping = ICYUS_SPRING_DEFAULT_DAMPING; break;
+    case N_MOTION_FAST: return RELIEF_MOTION_PRESS / 1000.0;
+    case N_MOTION_SLOW: return RELIEF_MOTION_VALUE / 1000.0;
+    default:            return RELIEF_MOTION_STATE / 1000.0;
   }
 }
 
 // Moves one value one frame on. Returns true while it still moves.
 static bool step(Motion &m, double dt) {
-  if (m.kind == N_MOTION_FADE) {
-    m.t += dt;
-    double d = ICYUS_DURATION_QUICK / 1000.0;
-    if (m.t >= d) { m.x = m.target; return false; }
-    m.x = m.from + (m.target - m.from) * bezier(ICYUS_EASING_EFFECTS, m.t / d);
-    return true;
-  }
-  double k, z;
-  spring_params(m.kind, k, z);
-  double c = 2 * z * sqrt(k);              // damping from the ratio (mass 1)
-  const int SUB = 8;                        // small steps keep stiff springs stable
-  for (int i = 0; i < SUB; i++) {
-    double h = dt / SUB;
-    double a = -k * (m.x - m.target) - c * m.v;
-    m.v += a * h;
-    m.x += m.v * h;
-  }
-  double span = fabs(m.target) > 1 ? fabs(m.target) : 1;
-  if (fabs(m.x - m.target) < 0.0005 * span && fabs(m.v) < 0.005 * span) {
-    m.x = m.target; m.v = 0;
-    return false;
-  }
+  m.t += dt;
+  double d = seconds(m.kind);
+  if (m.t >= d) { m.x = m.target; return false; }
+  m.x = m.from + (m.target - m.from) * bezier(RELIEF_MOTION_EASE, m.t / d);
   return true;
 }
 
@@ -135,12 +116,12 @@ static void start_ticking() {
   Ntk::add_timeout(FRAME, tick);
 }
 
-bool N_Motion::reduced() { return N_Icyus::reduced_motion(); }
+bool N_Motion::reduced() { return N_Relief::reduced_motion(); }
 
 double N_Motion::value(N_Widget *w, int channel, double target, N_Motion_Kind kind) {
   Motion *m = find(w, channel);
   if (!m) return add(w, channel, target)->x;     // first time: no animation
-  if (reduced()) { m->x = m->target = target; m->v = 0; m->moving = false; return target; }
+  if (reduced()) { m->x = m->target = target; m->moving = false; return target; }
   if (m->target != target) {
     m->kind = kind;
     m->from = m->x;
@@ -155,7 +136,7 @@ double N_Motion::value(N_Widget *w, int channel, double target, N_Motion_Kind ki
 void N_Motion::set(N_Widget *w, int channel, double target) {
   Motion *m = find(w, channel);
   if (!m) m = add(w, channel, target);
-  m->x = m->from = m->target = target; m->v = 0; m->moving = false;
+  m->x = m->from = m->target = target; m->moving = false;
 }
 
 void N_Motion::forget(N_Widget *w) {

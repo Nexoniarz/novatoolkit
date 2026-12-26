@@ -7,13 +7,13 @@ It draws its own widgets, has almost no dependencies, and runs natively on
 NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
 developed as its own toolkit: own names, own layout, own direction.
 
-> **Version 26.12.01** (year, month, release). NTK draws with its own look,
-> [Icyus](docs/icyus.md), and its tests run on all the systems below.
+> **Version 26.12.02** (year, month, release). NTK draws with its own look,
+> [ReliefUI](docs/reliefui.md), and its tests run on all the systems below.
 > What's new: the [changelog](CHANGELOG.md).
 
 <p>
-  <img src="docs/images/icyus-widgets-light.png" width="49%" alt="An NTK app in the Icyus light mode: sidebar, search, chips, cards, switches and a toast">
-  <img src="docs/images/icyus-widgets-dark.png" width="49%" alt="The same NTK app in dark mode with a teal accent">
+  <img src="docs/images/relief-widgets-light.png" width="49%" alt="An NTK app in the light theme: sidebar, search, chips, cards and switches">
+  <img src="docs/images/relief-widgets-oled.png" width="49%" alt="The same app in the OLED theme">
 </p>
 
 ```cpp
@@ -46,12 +46,7 @@ target_link_libraries(myapp PRIVATE ntk::ntk)
 | **Android** 8 and newer | Android's Canvas | a phone and the emulator, `./ntk android --test` |
 | **iOS** 15 and newer | Quartz, Core Text | the iPhone simulator on GitHub |
 
-The tests are automatic. One program, the same code, on a phone:
-
-<p>
-  <img src="docs/images/ios.png" width="49%" alt="The app-library example on an iPhone, light and dark">
-  <img src="docs/images/android.png" width="49%" alt="The app-library example on Android, light and dark">
-</p>
+The tests are automatic. One program, the same code, runs on all of them.
 
 ## Why NTK
 
@@ -66,8 +61,8 @@ The tests are automatic. One program, the same code, on a phone:
   [accessibility](docs/accessibility.md).
 - **Phones, too.** Touch, the system's keyboard, its file picker and dark mode
   work on [Android](docs/android.md) and [iOS](docs/ios.md) without extra code.
-- **Looks current and fits the desktop.** Its look is [Icyus](docs/icyus.md):
-  one accent colour, light and dark, springy motion. It follows the
+- **Looks current and fits the desktop.** Its look is [ReliefUI](docs/reliefui.md):
+  what can be pressed stands out and sinks, black and white with one accent. It follows the
   desktop's dark mode, accent colour, contrast and reduced-motion settings
   live.
 - **Made for whole apps.** Models and views for millions of rows, actions,
@@ -124,7 +119,7 @@ More: [Project layout](docs/project-layout.md).
 |---|---|
 | [Getting started](docs/getting-started.md) | Build NTK and write the first app |
 | [Building apps](docs/building-apps.md) | Data views, actions, command palette, background work, adaptive windows |
-| [Icyus](docs/icyus.md) | NTK's look: accent colour, dark mode, colour roles |
+| [ReliefUI](docs/reliefui.md) | NTK's look: accent colour, dark mode, colour roles |
 | [Android](docs/android.md) | Build an app for phones and tablets |
 | [iOS](docs/ios.md) | Build an app for iPhones and iPads |
 | [Fitting into the desktop](docs/desktop.md) | Portal, file dialogs, environment variables |

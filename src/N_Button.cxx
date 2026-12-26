@@ -22,9 +22,9 @@
 
 #include <NTK/N_Radio_Button.H>
 #include <NTK/N_Toggle_Button.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 
 N_Widget_Tracker *N_Button::key_release_tracker = 0;
@@ -72,17 +72,14 @@ void N_Button::draw() {
   if (type() == NTK_HIDDEN_BUTTON) return;
   N_Color col = value() ? selection_color() : color();
   N_Boxtype bt = value() ? (down_box()?down_box():n_down(box())) : box();
-  double press = -1;
-  if (N_Icyus::active() && box() && !compact_) {
-    // Icyus state layers: a little of the label colour over the button,
-    // fading to 8% under the pointer and 12% while pressed; pressed corners
-    // tighten with a spring. Toggled buttons keep their pill shape.
-    bool held = active_r() && Ntk::pushed() == this && value();
-    double hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
-    press = N_Motion::value(this, 1, held ? 1 : 0, N_MOTION_FAST);
-    N_Color base = (value() && !held) ? selection_color() : color();
-    double layer = ICYUS_STATE_HOVER * hover + (ICYUS_STATE_PRESSED - ICYUS_STATE_HOVER) * (press < 0 ? 0 : press);
-    col = layer > 0.001 ? N_Icyus::mix(base, labelcolor(), (float)layer) : base;
+  double down = 0, hover = 0;
+  bool key = N_Relief::active() && box() && !compact_;
+  if (key) {
+    // ReliefUI: the key sinks into its lip while pressed, and a toggle that is on stays down
+    hover = N_Motion::value(this, 0, active_r() && Ntk::belowmouse() == this ? 1 : 0, N_MOTION_FADE);
+    down = N_Motion::value(this, 1, value() ? 1 : 0, N_MOTION_FAST);
+    bool toggle = type() == NTK_TOGGLE_BUTTON || type() == NTK_RADIO_BUTTON;
+    col = toggle && value() && selection_color() != NTK_GRAY ? selection_color() : color();
     bt = box();
   }
   if (compact_ && parent()) {
@@ -105,11 +102,19 @@ void N_Button::draw() {
       n_xyline(x()+ww, y()+h()-1, x()+w()-1-ww);
     }
   } else {
-    n_icyus_press_morph = press;
-    draw_box(bt, col);
-    n_icyus_press_morph = -1;
+    if (key) { Relief_Press p(down, hover); draw_box(bt, col); }
+    else draw_box(bt, col);
   }
   draw_backdrop();
+  if (key && (bt == NTK_UP_BOX || bt == NTK_THIN_UP_BOX || bt == NTK_ROUND_UP_BOX)) {      // the label moves with the key's face
+    int lip = n_relief_lip(h());
+    N_Font f = labelfont();
+    if (f == NTK_HELVETICA) labelfont(NTK_HELVETICA_BOLD);        // keys have a semibold label
+    draw_label(x() + 1, y() + (int)(lip * down + 0.5), w() - 2, h() - lip);
+    labelfont(f);
+    if (Ntk::focus() == this) { Relief_Press p(down, hover); draw_focus(bt, x(), y(), w(), h(), col); }
+    return;
+  }
   if (labeltype() == NTK_NORMAL_LABEL && value()) {
     N_Color c = labelcolor();
     labelcolor(n_contrast(c, col));
@@ -125,7 +130,7 @@ int N_Button::handle(int event) {
     case NTK_ENTER: /* FALLTHROUGH */
     case NTK_LEAVE:
       //  if ((value_?selection_color():color())==NTK_GRAY) redraw();
-      if (Ntk::is_scheme("icyus") && active_r() && box()) redraw(); // hover layer
+      if (Ntk::is_scheme("relief") && active_r() && box()) redraw(); // hover layer
       return 1;
     case NTK_PUSH:
       if (Ntk::visible_focus() && handle(NTK_FOCUS)) Ntk::focus(this);

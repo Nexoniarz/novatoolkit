@@ -9,7 +9,7 @@
 
 #include "N_Mobile_Screen_Driver.H"
 #include "n_mobile.h"
-#include "../../n_icyus.h"
+#include "../../n_relief.h"
 #include <NTK/N_Native_File_Chooser.H>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
@@ -141,17 +141,17 @@ static bool look_known = false, follow = false;
 
 static void apply_look() {
   if (!follow || !look_known) return;
-  n_icyus_system_dark(look.dark);
-  if (look.accent != -1) n_icyus_system_accent(look.accent);
-  n_icyus_system_contrast(look.contrast);
-  n_icyus_system_reduced_motion(look.still);
-  n_icyus_system_text(look.text);
+  n_relief_system_dark(look.dark);
+  if (look.accent != -1) n_relief_system_accent(look.accent);
+  n_relief_system_contrast(look.contrast);
+  n_relief_system_reduced_motion(look.still);
+  n_relief_system_text(look.text);
 }
 void n_mobile_look(const N_Mobile_Look &l) {
   n_mobile_post([=] { look = l; look_known = true; apply_look(); });
 }
-void n_icyus_portal_start() {
-  const char *off = getenv("NTK_ICYUS_FOLLOW_SYSTEM");
+void n_relief_portal_start() {
+  const char *off = getenv("NTK_RELIEF_FOLLOW_SYSTEM");
   if (follow || (off && !strcmp(off, "0"))) return;
   follow = true;
   apply_look();

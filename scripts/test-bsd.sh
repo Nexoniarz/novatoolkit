@@ -2,7 +2,7 @@
 # Runs the tests on BSD, without a screen: scripts/test-bsd.sh build/bin/ntk-tests [name...]
 # (On Linux: ./ntk test.) Needs Xvfb, xauth and sway.
 exe=$1; shift
-export NTK_ICYUS_FOLLOW_SYSTEM=0 NTK_A11Y=0 NTK_REDUCED_MOTION=1 LANG=C.UTF-8
+export NTK_RELIEF_FOLLOW_SYSTEM=0 NTK_A11Y=0 NTK_REDUCED_MOTION=1 LANG=C.UTF-8
 bad=0
 
 echo "testing on X11"

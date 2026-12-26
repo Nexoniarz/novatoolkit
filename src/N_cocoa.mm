@@ -86,8 +86,8 @@ int n_mac_os_version = N_Darwin_System_Driver::calc_mac_os_version();         //
 void *n_capture = 0;                   // (NSWindow*) we need this to compensate for a missing(?) mouse capture
 FLWindow *n_window;
 
-void n_icyus_mac_dress(N_Window *);                        // n_icyus_mac.mm
-void n_icyus_mac_blur(NSWindow *, int radius);
+void n_relief_mac_dress(N_Window *);                        // n_relief_mac.mm
+void n_relief_mac_blur(NSWindow *, int radius);
 NSArray *n_mac_a11y_children(N_Window *);                  // n_nsaccessibility.mm
 id n_mac_a11y_focus(N_Window *);
 id n_mac_a11y_at(N_Window *, NSPoint);
@@ -3234,7 +3234,7 @@ void N_Cocoa_Window_Driver::makeWindow()
   x->w = w;
   flx(x);
   if (w->blur_behind()) blur_behind_changed();
-  n_icyus_mac_dress(w);
+  n_relief_mac_dress(w);
   wait_for_expose_value = 1;
   if (!w->parent()) {
     x->next = N_X::first;
@@ -3610,7 +3610,7 @@ void N_Cocoa_Window_Driver::translucency_changed() {
   pWindow->redraw();
 }
 
-void N_Cocoa_Window_Driver::blur_behind_changed() { n_icyus_mac_blur(n_xid(pWindow), pWindow->blur_behind() ? 24 : 0); }
+void N_Cocoa_Window_Driver::blur_behind_changed() { n_relief_mac_blur(n_xid(pWindow), pWindow->blur_behind() ? 24 : 0); }
 
 void N_Cocoa_Window_Driver::clear_to_transparent() {       // inside the clip
   CGContextRef c = (CGContextRef)N_Graphics_Driver::default_driver().gc();

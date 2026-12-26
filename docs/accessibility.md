@@ -71,7 +71,7 @@ The full API (roles, states, values, text, items) is in
 - **Tab** goes through the widgets, **F10** or Alt and a letter open the menu bar.
   The ring shows only after keyboard use. In an `N_Scroll` the widget with the
   focus comes into view.
-- **High contrast** is followed from the desktop, or `NTK_ICYUS_MODE=dark-contrast`.
+- **High contrast** is followed from the desktop, or `NTK_RELIEF_MODE=dark-contrast`.
 - **Larger text**: the desktop's setting makes the whole interface larger, so
   that text still fits. Ctrl and + or - do the same in one app.
 
@@ -79,8 +79,8 @@ The full API (roles, states, values, text, items) is in
 
 - It has a role, and a name when it is something you use.
 - Everything it does can be done with the keyboard, and focus shows (use
-  `N_Icyus::focus_visible()` to draw the ring).
-- It uses Icyus role colours, so high contrast and dark mode work.
+  `N_Relief::focus_visible()` to draw the ring).
+- It uses ReliefUI role colours, so high contrast and dark mode work.
 - Its motion goes through `N_Motion`, so reduced motion turns it off.
 - It reads correctly in the AT-SPI test below.
 
@@ -112,6 +112,6 @@ With Orca: start Orca (Super+Alt+S on GNOME), then any NTK app. Or look at
 the tree with Accerciser:
 
 ```sh
-NTK_A11Y=1 ./ntk run icyus-widgets &
+NTK_A11Y=1 ./ntk run relief-widgets &
 nix run nixpkgs#accerciser
 ```

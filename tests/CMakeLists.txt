@@ -23,6 +23,7 @@ target_sources(ntk-tests PRIVATE
   test_keyboard.cxx
   test_language.cxx
   test_model.cxx
+  test_relief.cxx
   test_rich.cxx
   test_signal.cxx
   test_task.cxx
@@ -69,4 +70,4 @@ set_target_properties(ntk-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 
 add_test(NAME ntk-tests COMMAND ntk-tests)
 set_tests_properties(ntk-tests PROPERTIES
-  ENVIRONMENT "NTK_ICYUS_FOLLOW_SYSTEM=0;NTK_A11Y=0;NTK_REDUCED_MOTION=1")
+  ENVIRONMENT "NTK_RELIEF_FOLLOW_SYSTEM=0;NTK_A11Y=0;NTK_REDUCED_MOTION=1")

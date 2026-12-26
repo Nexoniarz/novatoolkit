@@ -1,7 +1,6 @@
 # Roadmap
 
-All of this is in **26.12.01**, NTK's first version; the list under
-[Later](#later) isn't. How versions are named: [decisions](decisions.md#versions-are-dates).
+All of this is in **26.12.02**; the list under [Later](#later) isn't. How versions are named: [decisions](decisions.md#versions-are-dates).
 
 ## Foundation ✅
 - [x] Hard fork of FLTK 1.4.5, every name changed to NTK
@@ -11,42 +10,20 @@ All of this is in **26.12.01**, NTK's first version; the list under
 - [x] First NTK fix: Wayland crash with weston-style compositors
 - [x] Documentation
 
-## Modern look (Icyus) ✅
-NTK's look is [Icyus](https://github.com/Nexoniarz/Icyus), our design system.
-See [icyus.md](icyus.md).
-- [x] New default scheme **"icyus"**: flat surfaces with a thin rim, pill
-      buttons, soft-cornered fields, card corners on big panels
-- [x] Colour system ported from Icyus: one accent colour, every colour made
-      from it (OKLCH tonal palettes), matching Icyus exactly
-- [x] Modes: light, dark, light-contrast, dark-contrast, dark-black,
-      dark-contrast-black (`N_Icyus::mode()`, `NTK_ICYUS_MODE`)
-- [x] Icyus tokens generated from the Icyus repo (`scripts/icyus-sync.py`)
-- [x] Mona Sans font on Linux/BSD (loaded for the app only)
-- [x] Icyus check boxes, radio buttons, switches (light buttons), sliders
-- [x] Hover and press state layers on buttons; focus ring in the signal colour
-- [x] Gallery example: `./ntk run icyus-gallery`
-- [x] Follow the desktop on Linux/BSD: dark mode, accent, contrast, reduced
-      motion, live (freedesktop portal)
-- [x] Follow the desktop on Windows: dark mode, accent, contrast, animations,
-      text size; dark title bars
-- [x] Mona Sans on Windows, as the hinted NTK Sans (apps bring the files along)
-- [x] Both on macOS
-- [x] Icyus drawing for menus, menu bar, scrollbars, progress, list
-      selection, tooltips
-- [x] Icyus tabs
-- [x] Icyus counter, spinner, input choice, tree
-- [x] Icyus drawing for dial, roller, adjuster
-- [x] Icyus drawing for `N_Table` headers
-- [x] Live colour roles; button styles (`N_Icyus::style()`)
-- [x] Motion: `N_Motion` springs and fades; buttons, switches, checks,
-      radios, nav, toasts; reduced motion respected
-- [x] Elevation shadows (cards, toasts); shadows drawn under neighbours
+## Modern look (ReliefUI) ✅
+NTK's look is [ReliefUI](https://github.com/Nexoniarz/ReliefUI), our design system.
+See [reliefui.md](reliefui.md). (26.12.01 looked different.)
+- [x] Scheme **"relief"**: keys, planes and wells, for every widget
+- [x] Colours, sizes and type generated from ReliefUI's tokens
+- [x] Themes OLED, dark and light, a high-contrast one of each; six accents or any colour
+- [x] Comfortable and compact density
+- [x] Compared with ReliefUI's own CSS, pixel by pixel, in the tests
+- [x] IBM Plex Sans, loaded for the app only; on Windows as the hinted NTK Sans
+- [x] Follow the desktop: dark mode, accent, contrast, reduced motion, text size
+- [x] Live colour roles; button styles (`N_Relief::style()`)
+- [x] Motion: `N_Motion`; reduced motion respected
 - [x] Translucent windows, blur, glass panels (`N_Window::blur_behind()`, `N_Glass`)
-- [x] Transparency on macOS and Android
-- [x] Transparency inside windows on Windows
-- [x] Shadows for menus and tooltips
 - [x] Focus rings only after keyboard use (focus-visible)
-- [x] Looked at in scale 1.5 (X11) and 2 (Wayland)
 - [x] Wayland's fractional-scale protocol: sharp at 1.25 and the like
 
 ## Accessibility ✅
@@ -75,11 +52,11 @@ NTK apps should be usable with a screen reader, keyboard only, and high contrast
 - [x] Notifications on Windows (without buttons)
 - [x] Notifications on macOS and Android
 - [x] Header bar: `N_Header_Bar`, a title bar with controls
-- [x] Dialogs in the Icyus style (message, confirm, input); `n_message_danger()`
+- [x] Dialogs in the ReliefUI style (message, confirm, input); `n_message_danger()`
 - [x] Adaptive layouts (window gets narrow → layout changes): `N_Split_View`
 - [x] Toasts over any background
 - [x] The desktop's file dialog by default (portal on Linux/BSD; native on Windows/macOS)
-- [x] NTK's own file chooser in the Icyus style (the fallback)
+- [x] NTK's own file chooser in the ReliefUI style (the fallback)
 
 ## App building blocks ✅
 See [building-apps.md](building-apps.md).

@@ -56,7 +56,7 @@ const char **N_Scheme::names() {
 
   // FIXME: register "known" scheme names ...
 
-  add_scheme_name("icyus");     // NTK's own look, the default
+  add_scheme_name("relief");     // NTK's own look, the default
   add_scheme_name("base");
   add_scheme_name("plastic");
   add_scheme_name("gtk+");

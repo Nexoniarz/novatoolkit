@@ -1,5 +1,5 @@
 //
-// The icyus scheme follows the desktop: dark mode, accent colour, contrast
+// The relief scheme follows the desktop: dark mode, accent colour, contrast
 // and reduced motion, from the freedesktop portal (Linux, BSD).
 //
 // Copyright 2026 by the NovaToolkit authors.
@@ -13,12 +13,12 @@
 // Changes arrive as the SettingChanged signal and are applied right away.
 //
 
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/Ntk.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/platform.H>
 
-#if NTK_ICYUS_PORTAL
+#if NTK_RELIEF_PORTAL
 
 #include <dbus/dbus.h>
 #include <string.h>
@@ -47,17 +47,17 @@ static void take(const char *key, DBusMessageIter *val) {
   int t = dbus_message_iter_get_arg_type(val);
   if (!strcmp(key, "color-scheme") && t == DBUS_TYPE_UINT32) {
     dbus_uint32_t v; dbus_message_iter_get_basic(val, &v);
-    n_icyus_system_dark(v == 1 ? 1 : 0);             // 0 no preference, 1 dark, 2 light
+    n_relief_system_dark(v == 1 ? 1 : 0);             // 0 no preference, 1 dark, 2 light
   } else if (!strcmp(key, "contrast") && t == DBUS_TYPE_UINT32) {
     dbus_uint32_t v; dbus_message_iter_get_basic(val, &v);
-    n_icyus_system_contrast(v == 1);
+    n_relief_system_contrast(v == 1);
   } else if (!strcmp(key, "reduced-motion") && t == DBUS_TYPE_UINT32) {
     dbus_uint32_t v; dbus_message_iter_get_basic(val, &v);
-    n_icyus_system_reduced_motion(v == 1);
+    n_relief_system_reduced_motion(v == 1);
   } else if (!strcmp(key, TEXT) && t == DBUS_TYPE_DOUBLE) {
     double v; dbus_message_iter_get_basic(val, &v);
 #ifdef NTK_USE_WAYLAND
-    if (n_wl_display()) n_icyus_system_text(v);
+    if (n_wl_display()) n_relief_system_text(v);
 #endif
   } else if (!strcmp(key, "accent-color") && t == DBUS_TYPE_STRUCT) {
     DBusMessageIter s; double c[3] = { -1, -1, -1 };
@@ -69,12 +69,12 @@ static void take(const char *key, DBusMessageIter *val) {
     }
     // out of range means "no accent chosen"
     if (c[0] < 0 || c[0] > 1 || c[1] < 0 || c[1] > 1 || c[2] < 0 || c[2] > 1) {
-      n_icyus_system_accent(-1);
+      n_relief_system_accent(-1);
       return;
     }
     unsigned rgb = ((unsigned)(c[0] * 255 + .5) << 16) | ((unsigned)(c[1] * 255 + .5) << 8)
                  | (unsigned)(c[2] * 255 + .5);
-    n_icyus_system_accent((int)rgb);
+    n_relief_system_accent((int)rgb);
   }
 }
 
@@ -121,11 +121,11 @@ static void fd_cb(int, void *) {
   while (dbus_connection_dispatch(conn) == DBUS_DISPATCH_DATA_REMAINS) {}
 }
 
-void n_icyus_portal_start() {
+void n_relief_portal_start() {
   static bool tried = false;
   if (tried) return;
   tried = true;
-  const char *off = n_getenv("NTK_ICYUS_FOLLOW_SYSTEM");
+  const char *off = n_getenv("NTK_RELIEF_FOLLOW_SYSTEM");
   if (off && !strcmp(off, "0")) return;
   DBusError err; dbus_error_init(&err);
   conn = dbus_bus_get_private(DBUS_BUS_SESSION, &err);   // our own: no clash with other users
@@ -150,6 +150,6 @@ void n_icyus_portal_start() {
 
 #elif !defined(_WIN32) && !defined(__ANDROID__) && !(defined(__APPLE__) && !defined(NTK_USE_X11))   // those have their own
 
-void n_icyus_portal_start() {}   // built without D-Bus: the app's own choice only
+void n_relief_portal_start() {}   // built without D-Bus: the app's own choice only
 
 #endif

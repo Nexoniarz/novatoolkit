@@ -11,23 +11,25 @@
 //
 
 #include <NTK/N_Toast.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Motion.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_RGB_Image.H>
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <stdlib.h>
 #include <string.h>
 
 extern void (*n_toast_prepare)(N_Window *);      // in Ntk.cxx, called before a window is drawn
 
 N_Toast *N_Toast::current_ = 0;
-#define PAD (N_Icyus::space(ICYUS_SPACE_4))
-#define MARGIN (N_Icyus::space(ICYUS_SPACE_6))
-static const int HEIGHT = 48, SHADOW = 10;
+#define PAD (N_Relief::space(16))
+#define MARGIN (N_Relief::space(24))
+static const int HEIGHT = 48;
+#define SHADOW MARGIN                            // room around it for its shadow
+#define LIGHT (kind_ == N_TOAST_ERROR ? RELIEF_LED_SIZE + N_Relief::space(12) : 0)
 
 N_Toast::N_Toast(N_Window *owner, const char *msg, const char *action, N_Callback *cb, void *data,
                  N_Toast_Kind kind)
@@ -51,16 +53,16 @@ N_Toast::~N_Toast() {
 
 // Size: as wide as the text needs, at most the window less margins; bottom centre.
 void N_Toast::layout_() {
-  n_font(NTK_HELVETICA, N_Icyus::type(ICYUS_TYPE_BODY_MD).size);
+  n_font(NTK_HELVETICA, N_Relief::type(RELIEF_TYPE_BODY).size);
   int tw = (int)n_width(message_);
   int aw = 0;
-  if (action_) { n_font(NTK_HELVETICA_BOLD, N_Icyus::type(ICYUS_TYPE_LABEL_LG).size); aw = (int)n_width(action_) + 2 * N_Icyus::space(ICYUS_SPACE_3); }
-  int W = PAD + tw + (action_ ? N_Icyus::space(ICYUS_SPACE_3) + aw + N_Icyus::space(ICYUS_SPACE_2) : PAD) + 2 * SHADOW;
-  int maxw = owner_->w() - 2 * MARGIN;
+  if (action_) { n_font(NTK_HELVETICA_BOLD, N_Relief::type(RELIEF_TYPE_BODY_STRONG).size); aw = (int)n_width(action_) + 2 * N_Relief::space(12); }
+  int W = PAD + LIGHT + tw + (action_ ? N_Relief::space(12) + aw + N_Relief::space(8) : PAD) + 2 * SHADOW;
+  int maxw = owner_->w() - 2 * MARGIN + 2 * SHADOW;
   if (W > maxw) W = maxw;
   int H = HEIGHT + 2 * SHADOW;
   N_Double_Window::resize((owner_->w() - W) / 2, owner_->h() - H - MARGIN + SHADOW, W, H);
-  action_x_ = action_ ? W - SHADOW - N_Icyus::space(ICYUS_SPACE_2) - aw : W;
+  action_x_ = action_ ? W - SHADOW - N_Relief::space(8) - aw : W;
 }
 
 // The window around it changed size: a toast isn't scaled, it finds its place again.
@@ -109,26 +111,23 @@ void N_Toast::draw() {
   n_rectf(0, 0, w(), h(), owner_->color());
   if (under_) under_->draw(0, 0);
   int X = SHADOW, Y = SHADOW, W = w() - 2 * SHADOW, H = h() - 2 * SHADOW;
-  // grows into place (Icyus: things grow, never slide)
-  double t = N_Motion::value(this, 0, 1, N_MOTION_DEFAULT);
-  double s = 0.85 + 0.15 * t;
-  double gw = W * s, gh = H * s, gx = X + (W - gw) / 2, gy = Y + (H - gh) / 2;
-  n_icyus_shadow((int)gx, (int)gy, (int)gw, (int)gh, N_Icyus::shape(ICYUS_SHAPE_MD), 2);
-  N_Color fill = kind_ == N_TOAST_ERROR ? N_Icyus::color(ICYUS_ERROR) : N_Icyus::rgb(ICYUS_INVERSE_SURFACE);
-  N_Color text = kind_ == N_TOAST_ERROR ? N_Icyus::color(ICYUS_ON_ERROR) : N_Icyus::rgb(ICYUS_INVERSE_ON_SURFACE);
-  N_Color act  = kind_ == N_TOAST_ERROR ? N_Icyus::color(ICYUS_ON_ERROR) : N_Icyus::rgb(ICYUS_INVERSE_PRIMARY);
-  n_icyus_rrect4_fill(gx, gy, gw, gh, N_Icyus::shape(ICYUS_SHAPE_MD), N_Icyus::shape(ICYUS_SHAPE_DRIFT), N_Icyus::shape(ICYUS_SHAPE_MD), N_Icyus::shape(ICYUS_SHAPE_MD), fill);
-  if (t < 0.6) return;            // text appears once it has nearly grown
-  n_font(NTK_HELVETICA, N_Icyus::type(ICYUS_TYPE_BODY_MD).size);
+  double r = N_Relief::plane_radius();
+  n_relief_shadow(X, Y, W, H, r, 1);
+  N_Color fill = N_Relief::color(RELIEF_KEY), text = N_Relief::color(RELIEF_TEXT);
+  n_relief_plane(X, Y, W, H, r, fill);
+  n_relief_rrect_line(X, Y, W, H, r, N_Relief::color(RELIEF_KEY_EDGE), 1);
+  if (kind_ == N_TOAST_ERROR)                    // a red light before the text
+    n_relief_led(X + PAD + RELIEF_LED_SIZE / 2.0, Y + H / 2.0, true, N_Relief::color(RELIEF_DANGER), fill);
+  n_font(NTK_HELVETICA, N_Relief::type(RELIEF_TYPE_BODY).size);
   n_color(text);
-  n_draw(message_, X + PAD, Y, action_x_ - X - PAD - N_Icyus::space(ICYUS_SPACE_2), H, NTK_ALIGN_LEFT | NTK_ALIGN_CLIP);
+  n_draw(message_, X + PAD + LIGHT, Y, action_x_ - X - PAD - LIGHT - N_Relief::space(8), H, NTK_ALIGN_LEFT | NTK_ALIGN_CLIP);
   if (action_) {
-    int aw = w() - SHADOW - N_Icyus::space(ICYUS_SPACE_2) - action_x_;
+    int aw = w() - SHADOW - N_Relief::space(8) - action_x_;
     int ah = 32, ay = Y + (H - ah) / 2;
-    if (over_action_) n_icyus_rrect_fill(action_x_, ay, aw, ah, ah / 2.0, N_Icyus::mix(fill, act, ICYUS_STATE_HOVER));
-    n_font(NTK_HELVETICA_BOLD, N_Icyus::type(ICYUS_TYPE_LABEL_LG).size);
-    n_color(act);
-    n_draw(action_, action_x_, ay, aw, ah, NTK_ALIGN_CENTER);
+    n_relief_key(action_x_, ay, aw, ah, N_Relief::radius() - 2, fill, 0, over_action_ ? 1 : 0);
+    n_font(NTK_HELVETICA_BOLD, N_Relief::type(RELIEF_TYPE_BODY_STRONG).size);
+    n_color(text);
+    n_draw(action_, action_x_, ay, aw, ah - n_relief_lip(ah), NTK_ALIGN_CENTER);
   }
 }
 

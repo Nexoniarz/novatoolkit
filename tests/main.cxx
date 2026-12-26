@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
   n_mobile_fill_screen(false);                   // the tests want the sizes they ask for
 #endif
   setvbuf(stdout, 0, _IONBF, 0);                  // Visual Studio aborts on _IOLBF with a size of 0
-  Ntk::scheme("icyus");
+  Ntk::scheme("relief");
   int ran = 0, bad = 0;
   for (Test *t = first; t; t = t->next) {
     bool wanted = argc < 2;

@@ -40,7 +40,10 @@ class NTK_EXPORT N_Progress : public N_Widget {
         maximum_;
   bool  busy_;          // indeterminate: no value, keeps moving
   double phase_;        // where the moving part is (0..1)
+  int    flow_;         // the value goes up (1), down (-1) or stays (0)
+  double left_;         // seconds until the stripes stop
   static void tick_(void *);
+  void go_(float v);
 
   protected:
 
@@ -50,8 +53,8 @@ class NTK_EXPORT N_Progress : public N_Widget {
 
   N_Progress(int x, int y, int w, int h, const char *l = 0);
   ~N_Progress();
-  /** Shows that work goes on without saying how far it is: a part of the
-    bar keeps moving along it until set back to false. */
+  /** Shows that work goes on without saying how far it is: a full
+    bar with stripes that keep running, until set back to false. */
   void indeterminate(bool on);
   /** True while the bar is indeterminate. */
   bool indeterminate() const { return busy_; }
@@ -67,7 +70,7 @@ class NTK_EXPORT N_Progress : public N_Widget {
   float minimum() const { return (minimum_); }
 
   /** Sets the current value in the progress widget.  */
-  void  value(float v) { value_ = v; redraw(); }
+  void  value(float v) { if (v != value_) go_(v); value_ = v; redraw(); }
   /** Gets the current value in the progress widget.  */
   float value() const { return (value_); }
 };

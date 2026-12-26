@@ -8,7 +8,7 @@
 //
 
 #include <NTK/N_Split_View.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/Ntk.H>
 
 N_Split_View::N_Split_View(int X, int Y, int W, int H, const char *L)

@@ -24,7 +24,7 @@
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Flex.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Language.H>
 #include <NTK/N_Popover.H>
 #include <NTK/N_Rich_Editor.H>
@@ -160,9 +160,9 @@ int main(int argc, char **argv) {
     N_Button picture(12, 140, 196, 36, n_tr("Add a picture..."));
   options.end();
   N_Language::mirror(&options);
-  dark.value(N_Icyus::is_dark());
+  dark.value(N_Relief::is_dark());
   wrap.value(1);
-  dark.on([&] { N_Icyus::mode(dark.value() ? ICYUS_DARK : ICYUS_LIGHT); });
+  dark.on([&] { N_Relief::mode(dark.value() ? RELIEF_DARK : RELIEF_LIGHT); });
   wrap.on([&] { text.wrap_mode(wrap.value() ? N_Text_Display::WRAP_AT_BOUNDS : N_Text_Display::WRAP_NONE, 0); });
   table.on([&] { options.close(); text.take_focus(); text.table(3, 2); });
   picture.on([&] {

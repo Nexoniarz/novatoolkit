@@ -80,14 +80,14 @@ install(FILES
   DESTINATION ${NTK_CONFIG_PATH}
 )
 
-# The Icyus scheme's font (Mona Sans, SIL OFL) and its license
+# The ReliefUI scheme's font (IBM Plex Sans, SIL OFL) and its license
 install(FILES
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/OFL-MonaSans.txt
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex-sans/IBMPlexSans.ttf
+  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex-sans/OFL-IBMPlexSans.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts
 )
 if(IOS)                                          # next to ntk-ios.cmake, which puts it into apps
-  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf DESTINATION ${NTK_CONFIG_PATH}/fonts)
+  install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex-sans/IBMPlexSans.ttf DESTINATION ${NTK_CONFIG_PATH}/fonts)
 endif()
 if(WIN32)
   install(FILES

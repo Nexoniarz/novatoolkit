@@ -17,6 +17,8 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Menu_Button.H>
 #include <NTK/N_Rect.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/n_draw.H>
 #include "N_Window_Driver.H"
 
@@ -36,6 +38,16 @@ void N_Menu_Button::draw() {
 
   // the remaining space is used to draw the label
 
+  if (N_Relief::active() && box() == NTK_UP_BOX) {        // a key, down while its menu is open
+    int lip = n_relief_lip(h()), down = pressed_menu_button_ == this ? 1 : 0, sink = y() + down * lip;
+    Relief_Press p(down, active_r() && Ntk::belowmouse() == this ? 1 : 0);
+    draw_box(box(), color());
+    draw_label(x() + 1, sink, w() - 2 - aw, h() - lip);
+    if (Ntk::focus() == this) draw_focus();
+    N_Color c = N_Relief::color(RELIEF_TEXT_MUTED);
+    n_draw_arrow(N_Rect(ax, sink, aw, h() - lip), NTK_ARROW_SINGLE, NTK_ORIENT_DOWN, active_r() ? c : n_inactive(c));
+    return;
+  }
   draw_box(pressed_menu_button_ == this ? n_down(box()) : box(), color());
   draw_label(x() + Ntk::box_dx(box()), y(), w() - Ntk::box_dw(box()) - aw, h());
   if (Ntk::focus() == this) draw_focus();

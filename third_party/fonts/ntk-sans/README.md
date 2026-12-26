@@ -1,5 +1,5 @@
 # NTK Sans
 
-Mona Sans by GitHub as two plain, hinted files for Windows, made by
+IBM Plex Sans by IBM as two plain, hinted files for Windows, made by
 scripts/windows-font.py. Don't edit them. SIL Open Font License 1.1
-(OFL-NTKSans.txt); it reserves the name "Mona" for the original.
+(OFL-NTKSans.txt); it reserves the name "Plex" for the original.

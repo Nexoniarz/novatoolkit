@@ -26,7 +26,7 @@
 #include "flstring.h"
 #include <NTK/N_Group.H>
 #include <NTK/N_Scrollbar.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 
 void N_Slider::_Fl_Slider() {
@@ -155,15 +155,15 @@ void N_Slider::draw(int X, int Y, int W, int H) {
     wsl = W;
   }
 
-  if (Ntk::is_scheme("icyus")) {
-    // Icyus slider: accent track up to a thin handle, quiet track after it;
+  if (Ntk::is_scheme("relief")) {
+    // ReliefUI slider: a track that is in the accent colour up to its thumb, a key;
     // fill sliders are meters. The accent starts at the end showing the
     // smaller number (NTK puts minimum() at the left/top).
     // no box: the slider sits right on its parent, so clear with its colour
-    N_Color bg = n_icyus_parent_bg(this);
+    N_Color bg = n_relief_parent_bg(this);
     n_rectf(x(), y(), w(), h(), bg);
     int fill = (type() == NTK_HOR_FILL_SLIDER || type() == NTK_VERT_FILL_SLIDER);
-    n_icyus_draw_slider(X, Y, W, H, flip ? 1 - val : val, horizontal(), active_r(), (minimum() > maximum()) != flip, fill);
+    n_relief_draw_slider(X, Y, W, H, flip ? 1 - val : val, horizontal(), active_r(), (minimum() > maximum()) != flip, fill, Ntk::pushed() == this);
     draw_label(X, Y, W, H);
     if (Ntk::focus() == this) draw_focus();
     return;
@@ -281,6 +281,7 @@ int N_Slider::handle(int event, int X, int Y, int W, int H) {
       int T = (horizontal() ? H : W)/2+1;
       if (type()==NTK_VERT_NICE_SLIDER || type()==NTK_HOR_NICE_SLIDER) T += 4;
       if (S < T) S = T;
+      if (Ntk::is_scheme("relief") && !dynamic_cast<N_Scrollbar *>(this)) S = n_relief_thumb_length(horizontal(), horizontal() ? H : W);
       if (event == NTK_PUSH) {
         int xx = int(val*(ww-S)+.5);
         offcenter = mx-xx;

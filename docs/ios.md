@@ -3,8 +3,6 @@
 An NTK program becomes an iPhone or iPad app without changes: the same `main()`,
 the same widgets. iOS 15 and newer.
 
-![NTK's app-library example on iOS, light and dark](images/ios.png)
-
 You need a Mac with Xcode: Apple allows no other way.
 
 ## Try it in the simulator
@@ -35,7 +33,7 @@ if(IOS)
 endif()
 ```
 
-`ntk_ios_app()` makes the bundle, with Mona Sans in it. For a real phone, and
+`ntk_ios_app()` makes the bundle, with IBM Plex Sans in it. For a real phone, and
 for the App Store, let CMake write an Xcode project (`-G Xcode`, without
 `CMAKE_OSX_SYSROOT`), choose your team there and press Run: an app for a phone
 has to be signed. Icons and the texts for permissions are added there, too.

@@ -165,7 +165,7 @@ def cmd_test(args: list[str]) -> None:
     exe = BIN / "ntk-tests"
     names = [a for a in args if not a.startswith("--")]
     # the tests must not depend on this desktop's settings
-    os.environ.update(NTK_ICYUS_FOLLOW_SYSTEM="0", NTK_A11Y="0", NTK_REDUCED_MOTION="1")
+    os.environ.update(NTK_RELIEF_FOLLOW_SYSTEM="0", NTK_A11Y="0", NTK_REDUCED_MOTION="1")
     bad = []
     # two Wayland desktops: they send the same events in a different order
     for flag, what, run_tests in (("--x11", "X11", test_on_x11), ("--wayland", "Wayland (weston)", test_on_weston),
@@ -208,7 +208,7 @@ def cmd_windows(args: list[str]) -> None:
     say("testing in Wine")
     with tempfile.TemporaryDirectory(prefix="ntk-wine-") as prefix:      # not the user's own Windows
         env = {**os.environ, "WINEPREFIX": prefix, "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml=",
-               "NTK_ICYUS_FOLLOW_SYSTEM": "0", "NTK_REDUCED_MOTION": "1"}
+               "NTK_RELIEF_FOLLOW_SYSTEM": "0", "NTK_REDUCED_MOTION": "1"}
         env.pop("WAYLAND_DISPLAY", None)
         code = subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x900x24", "wine",
                                str(out / "bin" / "ntk-tests.exe")], env=env).returncode
@@ -320,7 +320,7 @@ def cmd_android(args: list[str]) -> None:
                 run([adb, "-s", device, "shell", "am", "start", "-S", "-n", f"{app}/org.novatoolkit.ntk.NtkActivity"], stdout=subprocess.DEVNULL)
             return
         out("logcat", "-c")
-        extra = ["--es", "env", "'NTK_ICYUS_FOLLOW_SYSTEM=0 NTK_REDUCED_MOTION=1 NTK_A11Y=0'"]
+        extra = ["--es", "env", "'NTK_RELIEF_FOLLOW_SYSTEM=0 NTK_REDUCED_MOTION=1 NTK_A11Y=0'"]
         if names:
             extra += ["--es", "args", "'" + " ".join(names) + "'"]
         log = subprocess.Popen([adb, "-s", device, "logcat", "-v", "raw", "-s", "ntk:V", "AndroidRuntime:E", "DEBUG:F", "libc:F"],

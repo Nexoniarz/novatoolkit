@@ -9,7 +9,7 @@
 #include <NTK/N_Scroll.H>
 #include <NTK/N_Slider.H>
 
-void n_icyus_system_text(double size);             // N_Icyus.cxx
+void n_relief_system_text(double size);             // N_Relief.cxx
 
 TEST(keyboard_dial_and_slider) {
   N_Double_Window win(300, 200);
@@ -115,10 +115,10 @@ TEST(keyboard_menu_bar_f10) {
 TEST(larger_text) {
   if (!Ntk::screen_scaling_supported()) return;
   float was = Ntk::screen_scale(0);
-  n_icyus_system_text(1.5);
+  n_relief_system_text(1.5);
   CHECK(Ntk::screen_scale(0) > was * 1.49 && Ntk::screen_scale(0) < was * 1.51);
-  n_icyus_system_text(0);                          // nonsense is ignored
+  n_relief_system_text(0);                          // nonsense is ignored
   CHECK(Ntk::screen_scale(0) > was * 1.49);
-  n_icyus_system_text(1);
+  n_relief_system_text(1);
   CHECK(Ntk::screen_scale(0) > was * 0.99 && Ntk::screen_scale(0) < was * 1.01);
 }

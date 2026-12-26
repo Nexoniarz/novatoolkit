@@ -10,7 +10,7 @@
 #include "n_touch.h"
 #include <NTK/Ntk.H>
 #include <NTK/N_Group.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Scrollbar.H>
 #include <NTK/N_Valuator.H>
 #include <NTK/N_Window.H>
@@ -259,7 +259,7 @@ void n_touch_up(int X, int Y, double t) {
     case SCROLLING: {
       int first = trail_n > 8 ? trail_n - 8 : 0;
       while (first < trail_n && t - trail[first % 8].time > 0.1) first++;
-      if (trail_n - first >= 2 && !N_Icyus::reduced_motion()) {
+      if (trail_n - first >= 2 && !N_Relief::reduced_motion()) {
         double dt = trail[(trail_n - 1) % 8].time - trail[first % 8].time;
         if (dt > 0.005) speed = (trail[(trail_n - 1) % 8].at - trail[first % 8].at) / dt;
       }

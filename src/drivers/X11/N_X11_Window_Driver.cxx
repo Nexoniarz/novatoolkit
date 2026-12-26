@@ -32,8 +32,8 @@
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
 #if NTK_USE_CAIRO
-#  include <NTK/N_Icyus.H>
-#  include "../../n_icyus.h"
+#  include <NTK/N_Relief.H>
+#  include "../../n_relief.h"
 #  include <X11/Xutil.h>
 #  include <X11/extensions/shape.h>
 #endif
@@ -215,12 +215,12 @@ void N_X11_Window_Driver::popup_shadow(double radius, int level) {
   if (!can_shape) return;
   double s = Ntk::screen_driver()->scale(screen_num());
   int W = (int)(pWindow->w() * s), H = (int)(pWindow->h() * s);
-  bool dark = N_Icyus::is_dark();
+  bool dark = N_Relief::is_dark();
   if (shadow_ && W == shadow_w_ && H == shadow_h_ && dark == shadow_dark_) return;
   drop_shadow();
   if (W < 1 || H < 1) return;
   std::vector<unsigned> px;
-  n_icyus_shadow_pixels(W, H, level, radius, s, shadow_pad_, px);
+  n_relief_shadow_pixels(W, H, level, radius, s, shadow_pad_, px);
   int w = W + 2 * shadow_pad_, h = H + 2 * shadow_pad_;
   XVisualInfo *v = argb_visual();
   Window root = RootWindow(n_display, n_screen);

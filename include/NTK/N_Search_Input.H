@@ -8,7 +8,7 @@
 //
 
 /** \file N_Search_Input.H
-  A pill-shaped text field with a search icon, a grey hint while empty, and
+  A text field with a search icon, a grey hint while empty, and
   a clear button. Escape clears it too. Use it like N_Input; with
   when(NTK_WHEN_CHANGED) the callback runs on every key, for searching as
   you type.

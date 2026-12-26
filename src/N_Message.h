@@ -152,10 +152,10 @@ private:
   N_Window *window_;         ///< message window
   N_Message_Box *message_;   ///< message text (handles ctrl-c)
   N_Box *icon_;              ///< contains the icon
-  N_Box *heading_;           ///< Icyus: the first line, as a title
+  N_Box *heading_;           ///< ReliefUI: the first line, as a title
   char *heading_text_, *body_text_;
   static int danger_;        ///< n_message_danger(): next main button is red
-  void resizeform_icyus();
+  void resizeform_relief();
 public:
   static void danger(int on) { danger_ = on; }
 private:

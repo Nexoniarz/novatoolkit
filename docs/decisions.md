@@ -109,39 +109,38 @@ take effect (`~/.config/gtk-4.0/gtk.css`) may hold the user's own rules.
 Widgets in NTK have fixed sizes. Text that grows alone would be cut off, so the
 desktop's text size is part of the interface's scale.
 
-## Blur is there, but Icyus doesn't use it
+## Blur is there, but NTK's look doesn't use it
 
 *2026-12-15*
 
-Icyus says "no glass or blur", so nothing in NTK's own look is see-through. Apps
+ReliefUI's planes are solid, so nothing in NTK's own look is see-through. Apps
 can ask for it: `N_Window::blur_behind()`, `N_Glass`. What lies behind a window
 only the desktop can blur (KWin, and compositors with `ext-background-effect-v1`);
 elsewhere `background_opacity()` alone is hard to read, so apps should ask
 `translucent()` and keep it high.
 
-## NTK's look is Icyus
-NTK's default look is [Icyus](https://github.com/Nexoniarz/Icyus), the
-project owner's own design system, not a new style made up for NTK. Icyus
-already has a tested colour system (one accent, OKLCH tonal palettes, light,
-dark, contrast and black modes, contrast checks) and clear rules for shape,
-motion and type. NTK apps and Icyus web pages then look like one family.
+## NTK's look is ReliefUI
 
-- **Icyus is the source of truth.** Its tokens are read by
-  `scripts/icyus-sync.py` into generated files; they are never edited by hand.
-  The colour maths in `src/N_Icyus.cxx` is a direct port of Icyus's and must
-  give the same colours (checked: all 210 palette colours match).
+*2026-12-26*
+
+NTK's default look is [ReliefUI](https://github.com/Nexoniarz/ReliefUI), the project
+owner's own design system. It took the place of Icyus, which 26.12.01 had. One look is
+enough to keep: Icyus is gone from NTK, not kept beside it.
+
+- **ReliefUI is the source of truth.** `scripts/relief-sync.py` turns its tokens into
+  C++; what its CSS works out from the accent is worked out in `src/N_Relief.cxx` in the
+  same way. Pictures of its CSS are part of the tests.
+- **Where NTK differs.** A key's lip is inside the widget, not below it, so that layouts
+  hold. The focus ring takes the place of the edge. High-contrast themes are NTK's own.
+  Fill sliders are ReliefUI's meters without the gaps.
+- **A dark desktop gets the OLED theme,** ReliefUI's default, not the grey one.
 - **Classic schemes stay.** `none`, `gtk+`, `gleam`, `oxy`, `plastic` still work.
-- **Where NTK differs from Icyus.** Fields and lists use
-  `surface-container-lowest` with a thin rim, not `surface-container-highest`:
-  desktop windows are full of them, and grey boxes looked disabled. Buttons are
-  pills only from 28px height. Arrows are chevrons.
 - **Text isn't hinted.** Hinting moved letters to whole pixels, so the gaps
   between them were uneven. This is for every scheme.
-- **Licences.** Icyus is Apache-2.0 and belongs to the NTK project owner, who
-  chose to use it here. Mona Sans is SIL OFL 1.1 and ships unchanged with its
-  licence in `third_party/fonts/mona-sans/`.
-  For Windows it is changed (one weight a file, hints), so it has to have
-  another name: NTK Sans, in `third_party/fonts/ntk-sans/`.
+- **Licences.** ReliefUI belongs to the NTK project owner, who chose to use it here. IBM
+  Plex Sans is SIL OFL 1.1 and ships with its licence in
+  `third_party/fonts/ibm-plex-sans/`. For Windows it is changed (one weight a file,
+  hints), so it has to have another name: NTK Sans, in `third_party/fonts/ntk-sans/`.
 
 ## Android: one view, NTK's own windows in it
 

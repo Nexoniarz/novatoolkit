@@ -18,7 +18,7 @@
 #include <NTK/N_Adjuster.H>
 #include <NTK/N_Bitmap.H>
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 
 #include "fastarrow.h"
 static N_Bitmap fastarrow(fastarrow_bits, fastarrow_width, fastarrow_height);
@@ -42,7 +42,7 @@ void N_Adjuster::draw() {
   draw_box(drag==1?NTK_DOWN_BOX:box(), x(),  y()+2*dy, W, H, color());
   draw_box(drag==2?NTK_DOWN_BOX:box(), x()+dx, y()+dy, W, H, color());
   draw_box(drag==3?NTK_DOWN_BOX:box(), x()+2*dx,  y(), W, H, color());
-  N_Color ac = Ntk::is_scheme("icyus") ? N_Icyus::color(ICYUS_ON_SURFACE_VARIANT) : selection_color();
+  N_Color ac = Ntk::is_scheme("relief") ? N_Relief::color(RELIEF_TEXT_SECONDARY) : selection_color();
   n_color(active_r() ? ac : n_inactive(ac));
   fastarrow.draw(x()+(W-fastarrow_width)/2,
                  y()+2*dy+(H-fastarrow_height)/2, W, H);

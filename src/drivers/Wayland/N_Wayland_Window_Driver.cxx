@@ -39,8 +39,8 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Menu_Button.H>
-#include "../../n_icyus.h"
-#include <NTK/N_Icyus.H>
+#include "../../n_relief.h"
+#include <NTK/N_Relief.H>
 #include <sys/mman.h>
 #include <string.h>
 #include <math.h> // for ceil()
@@ -1584,12 +1584,12 @@ void N_Wayland_Window_Driver::popup_shadow(double radius, int level) {
   N_Wayland_Screen_Driver *d = (N_Wayland_Screen_Driver*)Ntk::screen_driver();
   float f = Ntk::screen_scale(pWindow->screen_num());
   int W = int(pWindow->w() * f), H = int(pWindow->h() * f);
-  bool dark = N_Icyus::is_dark();
+  bool dark = N_Relief::is_dark();
   if (W < 1 || H < 1 || (shadow_ && W == shadow_w_ && H == shadow_h_ && dark == shadow_dark_)) return;
   drop_shadow();
   std::vector<unsigned> px;
   int pad;
-  n_icyus_shadow_pixels(W, H, level, radius, f, pad, px);
+  n_relief_shadow_pixels(W, H, level, radius, f, pad, px);
   int w = W + 2 * pad, h = H + 2 * pad;
   size_t size = px.size() * 4;
   int fd = libdecor_os_create_anonymous_file(size);

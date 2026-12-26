@@ -1,5 +1,5 @@
 //
-// Icyus on macOS: follows the system's settings, dresses windows to match.
+// ReliefUI on macOS: follows the system's settings, dresses windows to match.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -10,8 +10,8 @@
 #include <config.h>
 #import <Cocoa/Cocoa.h>
 #include <dlfcn.h>
-#include "n_icyus.h"
-#include <NTK/N_Icyus.H>
+#include "n_relief.h"
+#include <NTK/N_Relief.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
 #include <NTK/platform.H>
@@ -21,23 +21,23 @@
 // ------------------------------------------------------------------ the system's settings
 
 // From these; the tests have their own.
-void n_icyus_mac_read(NSUserDefaults *d) {
+void n_relief_mac_read(NSUserDefaults *d) {
   NSString *style = [d stringForKey:@"AppleInterfaceStyle"];
-  n_icyus_system_dark([style isEqualToString:@"Dark"] ? 1 : 0);
+  n_relief_system_dark([style isEqualToString:@"Dark"] ? 1 : 0);
 }
 
 static void read_all() {
   NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   [[NSUserDefaults standardUserDefaults] synchronize];
-  n_icyus_mac_read([NSUserDefaults standardUserDefaults]);
+  n_relief_mac_read([NSUserDefaults standardUserDefaults]);
   if (@available(macOS 10.14, *)) {
     NSColor *c = [[NSColor controlAccentColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
-    if (c) n_icyus_system_accent((int)([c redComponent] * 255 + .5) << 16 | (int)([c greenComponent] * 255 + .5) << 8 |
+    if (c) n_relief_system_accent((int)([c redComponent] * 255 + .5) << 16 | (int)([c greenComponent] * 255 + .5) << 8 |
                                  (int)([c blueComponent] * 255 + .5));
   }
   NSWorkspace *w = [NSWorkspace sharedWorkspace];
-  if (@available(macOS 10.10, *)) n_icyus_system_contrast([w accessibilityDisplayShouldIncreaseContrast]);
-  if (@available(macOS 10.12, *)) n_icyus_system_reduced_motion([w accessibilityDisplayShouldReduceMotion]);
+  if (@available(macOS 10.10, *)) n_relief_system_contrast([w accessibilityDisplayShouldIncreaseContrast]);
+  if (@available(macOS 10.12, *)) n_relief_system_reduced_motion([w accessibilityDisplayShouldReduceMotion]);
   [pool release];
 }
 
@@ -50,10 +50,10 @@ static void later(void *) { read_all(); }
 - (void)changed:(NSNotification *)n { if (!Ntk::has_timeout(later)) Ntk::add_timeout(0.1, later); }
 @end
 
-void n_icyus_portal_start() {
+void n_relief_portal_start() {
   static bool started = false;
   if (started) return;
-  const char *off = getenv("NTK_ICYUS_FOLLOW_SYSTEM");
+  const char *off = getenv("NTK_RELIEF_FOLLOW_SYSTEM");
   if (off && !strcmp(off, "0")) return;
   started = true;
   NtkSettings *s = [[NtkSettings alloc] init];             // stays
@@ -73,7 +73,7 @@ static void title_bar(N_Window *w) {
   if (w->parent() || !w->shown()) return;
   if (@available(macOS 10.14, *)) {
     NSWindow *n = (NSWindow *)n_mac_xid(w);
-    [n setAppearance:N_Icyus::active() ? [NSAppearance appearanceNamed:N_Icyus::is_dark() ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] : nil];
+    [n setAppearance:N_Relief::active() ? [NSAppearance appearanceNamed:N_Relief::is_dark() ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] : nil];
   }
 }
 
@@ -81,15 +81,15 @@ static void all_title_bars(void *) {
   for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) title_bar(w);
 }
 
-void n_icyus_mac_dress(N_Window *w) {                      // a new window
+void n_relief_mac_dress(N_Window *w) {                      // a new window
   static bool listening = false;
-  if (!listening) { listening = true; N_Icyus::add_listener(all_title_bars, 0); }
+  if (!listening) { listening = true; N_Relief::add_listener(all_title_bars, 0); }
   title_bar(w);
 }
 
 // What is behind a see-through window, blurred. Apps only get this for whole
 // windows with a function that isn't in the headers; without it, nothing is blurred.
-void n_icyus_mac_blur(NSWindow *n, int radius) {
+void n_relief_mac_blur(NSWindow *n, int radius) {
   typedef int (*Connection)(void);
   typedef int (*Blur)(int, long, int);
   static Connection connection = (Connection)dlsym(RTLD_DEFAULT, "CGSMainConnectionID");

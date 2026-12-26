@@ -15,7 +15,8 @@
 //
 
 #include <NTK/Ntk.H>
-#include "n_icyus.h"
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/N_Choice.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
@@ -58,21 +59,23 @@ void N_Choice::draw() {
       box_color = n_lighter(color());
   }
 
-  // Icyus: a field that opens a list, not a button
-  bool icyus = Ntk::is_scheme("icyus") && box() == NTK_UP_BOX;
-  if (icyus) {
-    btype = NTK_DOWN_BOX;
-    if (box_color == NTK_BACKGROUND_COLOR) box_color = NTK_BACKGROUND2_COLOR;
-    dx = Ntk::box_dx(btype); dy = Ntk::box_dy(btype);
-    W = 16; H = h() - 2 * dy; X = x() + w() - W - dx; Y = y() + dy;
-    ab = N_Rect(X, Y, W, H);
+  // ReliefUI's select: a key with a small arrow at its end
+  bool relief = Ntk::is_scheme("relief") && box() == NTK_UP_BOX;
+  int lip = 0;
+  if (relief) {
+    lip = n_relief_lip(h());
+    dx = N_Relief::space(12); dy = 1;
+    W = 16; H = h() - 2 * dy; X = x() + w() - W - dx + 4; Y = y() + dy;
+    ab = N_Rect(X, y(), W, h() - lip);
+    arrow_color = active ? N_Relief::color(RELIEF_TEXT_MUTED) : n_inactive(N_Relief::color(RELIEF_TEXT_MUTED));
   }
 
   if (n_rtl) ab.x(x() + dx);       // right to left: the arrow is at the left end
 
   // Draw the widget box
 
-  draw_box(btype, box_color);
+  if (relief) { Relief_Press p(0, active && Ntk::belowmouse() == this ? 1 : 0); draw_box(btype, box_color); }
+  else draw_box(btype, box_color);
 
   // Arrow box or horizontal divider line, depending on the current scheme
 
@@ -115,7 +118,7 @@ void N_Choice::draw() {
 
     // Clip
     int xx = x() + dx, yy = y() + dy + 1, ww = w() - W, hh = H - 2;
-    if (icyus) { yy = y(); hh = h(); }    // centred like the text of a button next to it
+    if (relief) { yy = y(); hh = h() - lip; }    // centred like the text of a button next to it
     if (n_rtl) xx = x() + w() - dx - ww;
     n_push_clip(xx, yy, ww, hh);
 
@@ -131,11 +134,11 @@ void N_Choice::draw() {
       l.h_margin_ = l.v_margin_ = l.spacing = 0;
       if (!m.active()) l.color = n_inactive((N_Color)l.color);
       n_draw_shortcut = 2; // hack value to make '&' disappear
-      int in = icyus ? 1 : 3;
+      int in = relief ? 0 : 3;
       l.draw(xx+in, yy, ww>2*in ? ww-2*in : 0, hh, n_rtl_align(NTK_ALIGN_LEFT));
       n_draw_shortcut = 0;
       if ( Ntk::focus() == this ) {
-        if (icyus) draw_focus(btype, x(), y(), w(), h());
+        if (relief) { n_pop_clip(); { Relief_Press p(0, 0); draw_focus(btype, x(), y(), w(), h()); } n_push_clip(xx, yy, ww, hh); }
         else draw_focus(box(), xx, yy, ww, hh);
       }
     }

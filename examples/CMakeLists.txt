@@ -73,8 +73,8 @@ set(SIMPLE_SOURCES
   tree-simple
   welcome
   header-bar
-  icyus-gallery
-  icyus-widgets
+  relief-gallery
+  relief-widgets
   wizard-simple
 )
 

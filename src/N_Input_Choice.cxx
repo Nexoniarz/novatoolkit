@@ -25,7 +25,8 @@
 #include <NTK/N_Input_Choice.H>
 
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <string.h>
 
 /**
@@ -347,14 +348,19 @@ int N_Input_Choice::update_menubutton() {
 }
 
 void N_Input_Choice::draw() {
-  if (N_Icyus::active()) {
-    // Icyus: one field (the field colour, soft corners), arrow inside
+  if (N_Relief::active()) {
+    // ReliefUI: one field with an arrow in it
     N_Color fc = (color() == NTK_BACKGROUND_COLOR) ? inp_->color() : color();
+    // made before the scheme was on: its parts still have the place of another box
+    if (inp_->x() != inp_x() || inp_->w() != inp_w()) inp_->resize(inp_x(), inp_y(), inp_w(), inp_h());
+    if (menu_->x() != menu_x() || menu_->w() != menu_w()) menu_->resize(menu_x(), menu_y(), menu_w(), menu_h());
     draw_box(NTK_DOWN_BOX, fc);
     draw_child(*menu_);
     n_push_clip(inp_x(), inp_y(), inp_w(), inp_h());
     draw_child(*inp_);
     n_pop_clip();
+    int in = N_Relief::radius();                 // the shade at its top, on the parts too
+    n_rectf(x() + in, y() + 1, w() - 2 * in, n_relief_lip(h()), active_r() ? N_Relief::rgb(RELIEF_WELL_INSET) : n_inactive(N_Relief::rgb(RELIEF_WELL_INSET)));
     draw_label();
     return;
   }

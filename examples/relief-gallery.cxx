@@ -1,13 +1,13 @@
 //
-// Icyus gallery: NTK's standard widgets in the Icyus style.
+// ReliefUI gallery: NTK's standard widgets in the ReliefUI style.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.
 //
-// Try:  ./ntk run icyus-gallery
-//       NTK_ICYUS_MODE=dark NTK_ICYUS_ACCENT=#00796b ./ntk run icyus-gallery
+// Try:  ./ntk run relief-gallery
+//       NTK_RELIEF_MODE=dark NTK_RELIEF_ACCENT=blue ./ntk run relief-gallery
 //
 
 #include <NTK/Ntk.H>
@@ -25,7 +25,7 @@
 #include <NTK/N_Progress.H>
 #include <NTK/N_Hold_Browser.H>
 #include <NTK/N_Group.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 
 static N_Window *win;
 
@@ -33,26 +33,26 @@ static N_Box *heading(int x, int y, const char *text) {
   N_Box *b = new N_Box(x, y, 300, 24, text);
   b->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE);
   b->labelfont(NTK_HELVETICA_BOLD);
-  b->labelsize(N_Icyus::type(ICYUS_TYPE_TITLE_MD).size);
+  b->labelsize(N_Relief::type(RELIEF_TYPE_LG).size);
   return b;
 }
 
 // Keeps the mode menu right when the mode comes from the desktop.
 static void sync_mode(void *choice) {
-  static const Icyus_Mode modes[] = { ICYUS_LIGHT, ICYUS_DARK, ICYUS_LIGHT_CONTRAST,
-                                      ICYUS_DARK_CONTRAST, ICYUS_DARK_BLACK };
-  for (int i = 0; i < 5; i++)
-    if (N_Icyus::mode() == modes[i]) ((N_Choice *)choice)->value(i);
+  static const Relief_Mode modes[] = { RELIEF_OLED, RELIEF_DARK, RELIEF_LIGHT, RELIEF_LIGHT_CONTRAST,
+                                       RELIEF_DARK_CONTRAST, RELIEF_OLED_CONTRAST };
+  for (int i = 0; i < 6; i++)
+    if (N_Relief::mode() == modes[i]) ((N_Choice *)choice)->value(i);
 }
 
 static void mode_cb(N_Widget *w, void *) {
-  static const Icyus_Mode modes[] = { ICYUS_LIGHT, ICYUS_DARK, ICYUS_LIGHT_CONTRAST,
-                                      ICYUS_DARK_CONTRAST, ICYUS_DARK_BLACK };
-  N_Icyus::mode(modes[((N_Choice *)w)->value()]);
+  static const Relief_Mode modes[] = { RELIEF_OLED, RELIEF_DARK, RELIEF_LIGHT, RELIEF_LIGHT_CONTRAST,
+                                       RELIEF_DARK_CONTRAST, RELIEF_OLED_CONTRAST };
+  N_Relief::mode(modes[((N_Choice *)w)->value()]);
 }
 
-static void accent_cb(N_Widget *, void *rgb) {
-  N_Icyus::accent((unsigned)(n_uintptr_t)rgb);
+static void accent_cb(N_Widget *, void *which) {
+  N_Relief::accent((Relief_Accent)(n_intptr_t)which);
 }
 
 static void slider_cb(N_Widget *w, void *progress) {
@@ -60,38 +60,36 @@ static void slider_cb(N_Widget *w, void *progress) {
 }
 
 int main(int argc, char **argv) {
-  win = new N_Double_Window(640, 500, "Icyus gallery");
+  win = new N_Double_Window(640, 500, "ReliefUI gallery");
 
-  N_Box *title = new N_Box(24, 16, 400, 40, "Icyus on NTK");
+  N_Box *title = new N_Box(24, 16, 400, 40, "ReliefUI on NTK");
   title->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE);
   title->labelfont(NTK_HELVETICA_BOLD);
-  title->labelsize(N_Icyus::type(ICYUS_TYPE_HEADLINE_SM).size);
+  title->labelsize(N_Relief::type(RELIEF_TYPE_2XL).size);
 
   // Look: mode and accent
   N_Choice *mode = new N_Choice(470, 22, 146, 30);
-  mode->add("Light|Dark|Light contrast|Dark contrast|Dark black");
+  mode->add("OLED|Dark|Light|Light contrast|Dark contrast|OLED contrast");
   mode->callback(mode_cb);
   sync_mode(mode);
-  N_Icyus::add_listener(sync_mode, mode);
+  N_Relief::add_listener(sync_mode, mode);
 
   // Buttons
   heading(24, 70, "Buttons");
   new N_Button(24, 100, 110, 36, "Button");
   N_Return_Button *ok = new N_Return_Button(144, 100, 110, 36, "Save");
-  N_Icyus::style(ok, ICYUS_STYLE_PRIMARY);      // the one main action
+  N_Relief::style(ok, RELIEF_STYLE_PRIMARY);      // the one main action
   N_Toggle_Button *tg = new N_Toggle_Button(264, 100, 110, 36, "Toggle");
-  N_Icyus::style(tg, ICYUS_STYLE_OUTLINED);
+  tg->value(1);
   N_Button *off = new N_Button(384, 100, 110, 36, "Disabled");
   off->deactivate();
 
   // Accent colours
   heading(24, 150, "Accent");
-  static const struct { const char *name; unsigned long rgb; } accents[] = {
-    { "Blue", 0x2f61af }, { "Teal", 0x00796b }, { "Violet", 0x6b4fbb }, { "Rose", 0xb3365b },
-  };
-  for (int i = 0; i < 4; i++) {
-    N_Button *b = new N_Button(24 + i * 92, 180, 84, 32, accents[i].name);
-    b->callback(accent_cb, (void *)accents[i].rgb);
+  static const char *accents[] = { "Mono", "Blue", "Signal", "Green", "Violet", "Rose" };     // Relief_Accent's order
+  for (int i = 0; i < 6; i++) {
+    N_Button *b = new N_Button(24 + i * 78, 180, 72, 32, accents[i]);
+    b->callback(accent_cb, (void *)(n_intptr_t)i);
   }
 
   // Selection
@@ -123,7 +121,7 @@ int main(int argc, char **argv) {
   // Slider and progress
   N_Hor_Slider *sl = new N_Hor_Slider(24, 420, 300, 36);
   sl->value(0.6);
-  N_Progress *pr = new N_Progress(24, 466, 300, 12);
+  N_Progress *pr = new N_Progress(24, 466, 300, 16);
   pr->minimum(0); pr->maximum(1); pr->value(0.6f);
   sl->callback(slider_cb, pr);
 

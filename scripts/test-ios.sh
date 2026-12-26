@@ -11,7 +11,7 @@ xcrun simctl bootstatus "$phone" -b >/dev/null
 tests=$(find "$build" -name ntk-tests.app -type d | head -1)
 [ -d "$tests" ] || { echo "ntk-tests.app was not built"; exit 1; }
 xcrun simctl install "$phone" "$tests" || exit 1
-export SIMCTL_CHILD_NTK_REDUCED_MOTION=1 SIMCTL_CHILD_NTK_ICYUS_FOLLOW_SYSTEM=0
+export SIMCTL_CHILD_NTK_REDUCED_MOTION=1 SIMCTL_CHILD_NTK_RELIEF_FOLLOW_SYSTEM=0
 xcrun simctl launch --console-pty "$phone" org.novatoolkit.ntk-tests > tests.log 2>&1 &
 job=$!
 for i in $(seq 600); do                          # a hang must not eat the Mac's minutes
@@ -27,7 +27,7 @@ if ! grep -q "tests, .* failed" tests.log; then
   for f in ~/Library/Logs/DiagnosticReports/ntk-tests*; do [ -f "$f" ] && head -c 12000 "$f"; done
 fi
 
-unset SIMCTL_CHILD_NTK_REDUCED_MOTION SIMCTL_CHILD_NTK_ICYUS_FOLLOW_SYSTEM
+unset SIMCTL_CHILD_NTK_REDUCED_MOTION SIMCTL_CHILD_NTK_RELIEF_FOLLOW_SYSTEM
 app=$(find "$build" -name "$example.app" -type d | head -1)
 if [ -d "$app" ]; then
   xcrun simctl install "$phone" "$app"

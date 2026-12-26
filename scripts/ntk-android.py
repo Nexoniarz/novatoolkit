@@ -109,7 +109,7 @@ def package(a) -> None:
 
         assets = tmp / "assets"
         (assets / "fonts").mkdir(parents=True)
-        shutil.copy(ROOT / "third_party/fonts/mona-sans/MonaSans.ttf", assets / "fonts")
+        shutil.copy(ROOT / "third_party/fonts/ibm-plex-sans/IBMPlexSans.ttf", assets / "fonts")
         for extra in a.assets:
             shutil.copytree(extra, assets, dirs_exist_ok=True)
         more = []

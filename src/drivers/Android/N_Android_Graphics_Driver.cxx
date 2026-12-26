@@ -623,14 +623,14 @@ static N_Fontdesc built_in_table[] = {
 };
 NTK_EXPORT N_Fontdesc *n_fonts = built_in_table;
 
-static std::string mona_sans;                     // the file
-const char *n_icyus_android_font() {
-  const char *places[2] = { getenv("NTK_ICYUS_FONT"), getenv("NTK_ANDROID_FILES") };
+static std::string plex_sans;                     // the file
+const char *n_relief_android_font() {
+  const char *places[2] = { getenv("NTK_RELIEF_FONT"), getenv("NTK_ANDROID_FILES") };
   for (int i = 0; i < 2; i++) {
     if (!places[i]) continue;
     std::string p = places[i];
-    if (i) p += "/ntk/fonts/MonaSans.ttf";
-    if (FILE *f = fopen(p.c_str(), "rb")) { fclose(f); mona_sans = p; return "Mona Sans"; }
+    if (i) p += "/ntk/fonts/IBMPlexSans.ttf";
+    if (FILE *f = fopen(p.c_str(), "rb")) { fclose(f); plex_sans = p; return "IBM Plex Sans"; }
   }
   return 0;
 }
@@ -648,9 +648,9 @@ N_Android_Font_Descriptor::N_Android_Font_Descriptor(const char *name, N_Fontsiz
   if (family == "Sans") family = "sans-serif";
   else if (family == "Serif") family = "serif";
   else if (family == "Monospace") family = "monospace";
-  else if (family == "Mona Sans" && !mona_sans.empty()) family = mona_sans;
+  else if (family == "IBM Plex Sans" && !plex_sans.empty()) family = plex_sans;
   N_Local l;
-  jobject f = l.e->NewObject(n_java.font, n_java.font_new, n_jstring(l.e, family.c_str()), bold ? 700 : 400, italic, (jfloat)sz);
+  jobject f = l.e->NewObject(n_java.font, n_java.font_new, n_jstring(l.e, family.c_str()), bold ? (family == plex_sans ? 600 : 700) : 400, italic, (jfloat)sz);
   font = l.e->NewGlobalRef(f);
   jfloatArray a = (jfloatArray)l.e->CallObjectMethod(f, n_java.font_metrics);
   jfloat m[2] = { sz * 0.93f, sz * 0.24f };

@@ -64,7 +64,7 @@ public class NtkActivity extends Activity {
         if (m != null && m.getString("org.novatoolkit.lib") != null) lib = m.getString("org.novatoolkit.lib");
       } catch (PackageManager.NameNotFoundException e) { }
       System.loadLibrary(lib);
-      unpack("fonts/MonaSans.ttf");
+      unpack("fonts/IBMPlexSans.ttf");
       unpack("locale");
       environment();
       settings(getResources().getConfiguration());

@@ -52,7 +52,7 @@
 #include <NTK/N_Window.H>
 #include <NTK/N_Box.H>
 #include <NTK/N_Button.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Return_Button.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Secret_Input.H>
@@ -297,16 +297,16 @@ void N_Message::resizeform() {
 }
 
 /*
-  Icyus dialog: surface-container-high, 24px padding, the first line as a
+  ReliefUI dialog: surface-container-high, 24px padding, the first line as a
   title and the rest as a quieter description, no icon, buttons at the end
   with the main one filled (primary, or danger after n_message_danger()).
 */
-void N_Message::resizeform_icyus() {
-  const int pad = N_Icyus::space(ICYUS_SPACE_6), gap = N_Icyus::space(ICYUS_SPACE_2), bh = N_Icyus::size(ICYUS_SIZE_CONTROL_MD);
+void N_Message::resizeform_relief() {
+  const int pad = N_Relief::space(24), gap = N_Relief::space(8), bh = N_Relief::control();
   const int min_inner = 360 - 2 * pad, max_inner = 560 - 2 * pad;
 
   icon_->hide();
-  window_->color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGH));
+  window_->color(N_Relief::color(RELIEF_KEY));
 
   // split "Title\nDescription"
   free(heading_text_); free(body_text_);
@@ -321,13 +321,13 @@ void N_Message::resizeform_icyus() {
   } else {
     body_text_ = strdup(msg);
   }
-  const Icyus_Type_Style &ht = N_Icyus::type(ICYUS_TYPE_TITLE_LG);
+  const Relief_Type_Style &ht = N_Relief::type(RELIEF_TYPE_XL);
   heading_->label(heading_text_);
   heading_->labelsize(ht.size);
   heading_->labelfont(ht.weight >= 600 ? NTK_HELVETICA_BOLD : NTK_HELVETICA);
-  heading_->labelcolor(N_Icyus::color(ICYUS_ON_SURFACE));
+  heading_->labelcolor(N_Relief::color(RELIEF_TEXT));
   message_->label(body_text_);
-  message_->labelcolor(N_Icyus::color(heading_text_ ? ICYUS_ON_SURFACE_VARIANT : ICYUS_ON_SURFACE));
+  message_->labelcolor(N_Relief::color(heading_text_ ? RELIEF_TEXT_SECONDARY : RELIEF_TEXT));
 
   // buttons: text + padding; the main one is wider
   int bw[3] = { 0, 0, 0 }, total = 0, shown = 0;
@@ -336,7 +336,7 @@ void N_Message::resizeform_icyus() {
     int tw = 0, th = 0;
     n_font(button_[i]->labelfont(), button_[i]->labelsize());
     n_measure(button_[i]->label(), tw, th, 0);
-    bw[i] = tw + (i == 1 ? 2 * N_Icyus::space(ICYUS_SPACE_6) : 2 * N_Icyus::space(ICYUS_SPACE_4));
+    bw[i] = tw + (i == 1 ? 2 * N_Relief::space(24) : 2 * N_Relief::space(16));
     if (bw[i] < (i == 1 ? 96 : 80)) bw[i] = (i == 1 ? 96 : 80);
     total += bw[i];
     shown++;
@@ -367,7 +367,7 @@ void N_Message::resizeform_icyus() {
     n_measure(heading_text_, hw, hh);
     heading_->resize(pad, y, inner, hh);
     heading_->show();
-    y += hh + N_Icyus::space(ICYUS_SPACE_3);
+    y += hh + N_Relief::space(12);
   } else {
     heading_->hide();
   }
@@ -378,9 +378,9 @@ void N_Message::resizeform_icyus() {
   message_->resize(pad, y, inner, mh);
   y += mh;
   if (input_->visible()) {
-    y += N_Icyus::space(ICYUS_SPACE_4);
-    input_->resize(pad, y, inner, N_Icyus::size(ICYUS_SIZE_FIELD) - 4);
-    y += N_Icyus::size(ICYUS_SIZE_FIELD) - 4;
+    y += N_Relief::space(16);
+    input_->resize(pad, y, inner, N_Relief::control() - 4);
+    y += N_Relief::control() - 4;
   }
   y += pad;
 
@@ -394,8 +394,8 @@ void N_Message::resizeform_icyus() {
     x -= bw[i];
     button_[i]->resize(x, y, bw[i], bh);
     x -= gap;
-    if (i == 1) N_Icyus::style(button_[i], danger_ ? ICYUS_STYLE_DANGER : ICYUS_STYLE_PRIMARY);
-    else N_Icyus::style(button_[i], ICYUS_STYLE_SUBTLE);
+    if (i == 1) N_Relief::style(button_[i], danger_ ? RELIEF_STYLE_DANGER : RELIEF_STYLE_PRIMARY);
+    else N_Relief::style(button_[i], RELIEF_STYLE_DEFAULT);
   }
   // Tab goes left to right
   for (int k = 2; k >= 0; k--) {
@@ -479,7 +479,7 @@ int N_Message::innards(const char *fmt, va_list ap, const char *b0, const char *
 
   extern bool n_scheme_chosen;               // a dialog may be the first window
   if (!n_scheme_chosen) Ntk::scheme(NULL);
-  if (N_Icyus::active()) resizeform_icyus();
+  if (N_Relief::active()) resizeform_relief();
   else resizeform();
   danger_ = 0;
 

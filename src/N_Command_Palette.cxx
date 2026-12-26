@@ -8,12 +8,12 @@
 //
 
 #include <NTK/N_Command_Palette.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Action.H>
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Double_Window.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Language.H>
 #include <NTK/N_Search_Input.H>
 #include <NTK/n_draw.H>
@@ -21,7 +21,7 @@
 #include <algorithm>
 #include <string.h>
 
-#define PAD (N_Icyus::space(ICYUS_SPACE_3))
+#define PAD (N_Relief::space(12))
 static const int WIDTH = 560, FIELD = 44, ROWS = 8, ROW = 40;
 
 // ------------------------------------------------------------------ matching
@@ -76,19 +76,19 @@ public:
   // "Save   File            Ctrl+S"
   void draw_cell(int r, int, int X, int Y, int W, int H, N_Color tc) NTK_OVERRIDE {
     std::string name = model()->text(r, 0), group = model()->text(r, 1), key = model()->text(r, 2);
-    X += N_Icyus::space(ICYUS_SPACE_3); W -= 2 * N_Icyus::space(ICYUS_SPACE_3);
-    N_Color quiet = selected(r) ? tc : N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
-    int small = N_Icyus::type(ICYUS_TYPE_LABEL_MD).size;
+    X += N_Relief::space(12); W -= 2 * N_Relief::space(12);
+    N_Color quiet = selected(r) ? tc : N_Relief::color(RELIEF_TEXT_SECONDARY);
+    int small = N_Relief::type(RELIEF_TYPE_LABEL).size;
     n_font(NTK_HELVETICA, small);
     n_color(quiet);
-    int kw = key.empty() ? 0 : (int)n_width(key.c_str()) + N_Icyus::space(ICYUS_SPACE_3);
+    int kw = key.empty() ? 0 : (int)n_width(key.c_str()) + N_Relief::space(12);
     if (kw) n_draw(key.c_str(), X, Y, W, H, n_rtl_align(NTK_ALIGN_RIGHT) | NTK_ALIGN_CLIP, 0, 0);
     W -= kw;
     if (n_rtl) X += kw;
     n_font(labelfont(), labelsize());
     n_color(tc);
     n_draw(name.c_str(), X, Y, W, H, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP, 0, 0);
-    int nw = (int)n_width(name.c_str()) + N_Icyus::space(ICYUS_SPACE_2);
+    int nw = (int)n_width(name.c_str()) + N_Relief::space(8);
     if (nw < W) {
       n_font(NTK_HELVETICA, small);
       n_color(quiet);
@@ -123,10 +123,10 @@ class Palette : public N_Double_Window {
   std::vector<N_Action *> actions;              // of each row
 public:
   Palette(int X, int Y, int W, int H) : N_Double_Window(X, Y, W, H, n_tr("Find action")), found(3) {
-    color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_HIGH));
+    color(N_Relief::color(RELIEF_KEY));
     field = new Field(PAD, PAD, W - 2 * PAD, FIELD);
     field->placeholder(n_tr("Find an action"));
-    field->color(N_Icyus::color(ICYUS_SURFACE_CONTAINER_LOW));
+    field->color(N_Relief::color(RELIEF_PLANE));
     field->when(NTK_WHEN_CHANGED);
     field->on([this] { find(); });
     list = new Results(PAD, PAD + FIELD + PAD, W - 2 * PAD, H - FIELD - 3 * PAD);
@@ -151,7 +151,7 @@ public:
   void draw() NTK_OVERRIDE {
     N_Double_Window::draw();
     if (damage() & ~NTK_DAMAGE_CHILD) {         // an edge: it lies on a window like itself
-      n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
+      n_color(N_Relief::color(RELIEF_LINE));
       n_rect(0, 0, w(), h());
     }
   }
@@ -202,7 +202,7 @@ N_Window *N_Command_Palette::window() { return open_; }
 
 void N_Command_Palette::show(N_Window *owner) {
   if (open_) return;
-  int H = PAD + FIELD + PAD + ROWS * ROW + 2 * N_Icyus::space(ICYUS_SPACE_1) + PAD, W = WIDTH, X = 0, Y = 0;
+  int H = PAD + FIELD + PAD + ROWS * ROW + 2 * N_Relief::space(4) + PAD, W = WIDTH, X = 0, Y = 0;
   if (owner) {
     if (W > owner->w() - 2 * PAD) W = owner->w() - 2 * PAD;
     if (W < 240) W = 240;

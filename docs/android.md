@@ -3,8 +3,6 @@
 An NTK program becomes an Android app without changes: the same `main()`, the
 same widgets. Android 8 and newer, phones, tablets and Chromebooks.
 
-![NTK's app-library example on Android, light and dark](images/android.png)
-
 ## Try it
 
 You need the Android SDK (platform, build-tools, NDK; Android Studio or

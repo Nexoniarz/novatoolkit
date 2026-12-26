@@ -25,7 +25,7 @@
 #include <NTK/N_Image.H>
 #include <NTK/N_Tree_Prefs.H>
 #include <NTK/n_draw.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 
 /**
  \cond DriverDev
@@ -38,9 +38,9 @@
 //    │ + │   │ - │
 //    └───┘   └───┘
 void N_System_Driver::tree_draw_expando_button(int x, int y, bool state, bool active) {
-  if (N_Icyus::active()) {
-    // Icyus: a chevron, pointing right when closed and down when open
-    N_Color c = N_Icyus::color(ICYUS_ON_SURFACE_VARIANT);
+  if (N_Relief::active()) {
+    // ReliefUI: a chevron, pointing right when closed and down when open
+    N_Color c = N_Relief::color(RELIEF_TEXT_SECONDARY);
     n_color(active ? c : n_inactive(c));
     n_line_style(NTK_SOLID | NTK_CAP_ROUND | NTK_JOIN_ROUND, 2);
     if (state) { n_line(x + 4, y + 2, x + 7, y + 5); n_line(x + 7, y + 5, x + 4, y + 8); }

@@ -10,17 +10,17 @@
 #include <NTK/N_Header_Bar.H>
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Button.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 #include <stdlib.h>
 
 extern int (*n_window_edges)(int event, N_Window *);     // in Ntk.cxx, asked before a window gets an event
 
-#define PAD (N_Icyus::space(ICYUS_SPACE_2))
-#define GAP (N_Icyus::space(ICYUS_SPACE_2))
+#define PAD (N_Relief::space(8))
+#define GAP (N_Relief::space(8))
 static const int BUTTON = 32, EDGE = 6, CORNER = 14;
 
 N_Header_Bar *N_Header_Bar::first_ = 0;
@@ -51,11 +51,10 @@ public:
   void draw() NTK_OVERRIDE {
     n_rectf(x(), y(), w(), h(), parent()->color());
     bool over = Ntk::belowmouse() == this;
-    N_Color bg = parent()->color(), fg = N_Icyus::color(ICYUS_ON_SURFACE);
-    if (over && what_ == 2) { bg = N_Icyus::color(ICYUS_ERROR); fg = N_Icyus::color(ICYUS_ON_ERROR); }
-    else if (over) bg = N_Icyus::mix(bg, fg, ICYUS_STATE_HOVER);
-    if (value()) bg = N_Icyus::mix(bg, fg, ICYUS_STATE_PRESSED);
-    if (over || value()) n_icyus_circle_fill(x() + w() / 2.0, y() + h() / 2.0, w() / 2.0, bg);
+    N_Color bg = parent()->color(), fg = N_Relief::color(RELIEF_TEXT);
+    if (over && what_ == 2) { bg = N_Relief::color(RELIEF_DANGER); fg = N_Relief::color(RELIEF_ON_DANGER); }
+    else if (over) bg = N_Relief::color(RELIEF_KEY);
+    if (over || value()) n_relief_key(x(), y(), w(), h(), N_Relief::radius(), bg, value() ? 1 : 0, 0);
     int cx = x() + w() / 2, cy = y() + h() / 2;
     n_color(fg);
     n_line_style(NTK_SOLID | NTK_CAP_ROUND, 1);
@@ -79,7 +78,7 @@ N_Header_Bar::N_Header_Bar(int X, int Y, int W, int H, const char *L)
   n_window_edges = edges;
   if (L) copy_label(L);
   box(NTK_FLAT_BOX);
-  color(N_Icyus::color(ICYUS_SURFACE_CONTAINER));
+  color(N_Relief::color(RELIEF_PLANE));
   resizable(0);
   for (int i = 0; i < 3; i++) button_[i] = new Window_Button(i);
   if (bare()) window()->border(0);
@@ -122,7 +121,7 @@ void N_Header_Bar::layout() {
 void N_Header_Bar::draw() {
   if (damage() & ~NTK_DAMAGE_CHILD) {
     draw_box();
-    n_color(N_Icyus::color(ICYUS_OUTLINE_VARIANT));
+    n_color(N_Relief::color(RELIEF_LINE));
     n_xyline(x(), y() + h() - 1, x() + w() - 1);
     // the title: in the middle of the bar, or of the free room if that is too narrow
     int s = x() + PAD, e = x() + w() - PAD;
@@ -134,7 +133,7 @@ void N_Header_Bar::draw() {
     }
     const char *t = label() ? label() : window() ? window()->label() : 0;
     if (t && e - s > 20) {
-      const Icyus_Type_Style &big = N_Icyus::type(ICYUS_TYPE_LABEL_LG), &small = N_Icyus::type(ICYUS_TYPE_LABEL_MD);
+      const Relief_Type_Style &big = N_Relief::type(RELIEF_TYPE_BODY_STRONG), &small = N_Relief::type(RELIEF_TYPE_LABEL);
       int half = x() + w() / 2 - s < e - x() - w() / 2 ? x() + w() / 2 - s : e - x() - w() / 2;
       n_font(NTK_HELVETICA_BOLD, big.size);
       int need = (int)n_width(t) + 1, X = s, W = e - s;
@@ -143,11 +142,11 @@ void N_Header_Bar::draw() {
       if (!subtitle_.empty()) { n_font(NTK_HELVETICA, small.size); sh = n_height(); }
       int Y = y() + (h() - th - sh) / 2;
       n_font(NTK_HELVETICA_BOLD, big.size);
-      n_color(N_Icyus::color(ICYUS_ON_SURFACE));
+      n_color(N_Relief::color(RELIEF_TEXT));
       n_draw(t, X, Y, W, th, (need > W ? n_rtl_align(NTK_ALIGN_LEFT) : (N_Align)NTK_ALIGN_CENTER) | NTK_ALIGN_CLIP, 0, 0);
       if (sh) {
         n_font(NTK_HELVETICA, small.size);
-        n_color(N_Icyus::color(ICYUS_ON_SURFACE_VARIANT));
+        n_color(N_Relief::color(RELIEF_TEXT_SECONDARY));
         n_draw(subtitle_.c_str(), X, Y + th, W, sh, NTK_ALIGN_CENTER | NTK_ALIGN_CLIP, 0, 0);
       }
     }

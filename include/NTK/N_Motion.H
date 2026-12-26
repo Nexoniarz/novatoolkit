@@ -1,5 +1,5 @@
 //
-// N_Motion: springs and fades for drawing code.
+// N_Motion: smooth changes for drawing code.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -8,7 +8,7 @@
 //
 
 /** \file N_Motion.H
-  Smooth state changes for widgets, the Icyus way.
+  Smooth state changes for widgets, the ReliefUI way.
 
   Call N_Motion::value() from a widget's draw() with the value the widget
   should have now (0 or 1, a position, ...). It returns where the value is
@@ -17,13 +17,12 @@
   \code
   void My_Switch::draw() {
     double on = N_Motion::value(this, 0, value() ? 1 : 0, N_MOTION_FAST);
-    int knob_x = x() + int(on * (w() - h()));   // the knob springs across
+    int knob_x = x() + int(on * (w() - h()));   // the knob moves across
     ...
   }
   \endcode
 
-  Springs move a little past the target and settle (Icyus's fast, default
-  and slow springs); N_MOTION_FADE eases colours and opacity. The first
+  Everything follows ReliefUI's easing curve and stops at its target. The first
   value a widget asks for is taken at once, so nothing animates when a
   window opens. With reduced motion (desktop setting, or
   NTK_REDUCED_MOTION=1) every value is taken at once.
@@ -38,10 +37,10 @@ class N_Widget;
 
 /** How a value moves. */
 enum N_Motion_Kind {
-  N_MOTION_FAST,     ///< small things: switches, check boxes, presses (Icyus spring "fast")
-  N_MOTION_DEFAULT,  ///< most things: selection, cards, dialogs (spring "default")
-  N_MOTION_SLOW,     ///< big moves: pages, panels (spring "slow")
-  N_MOTION_FADE      ///< colours and opacity: no overshoot (Icyus "quick" + "effects" easing)
+  N_MOTION_FAST,     ///< a key that sinks or a switch that moves: 70 ms
+  N_MOTION_DEFAULT,  ///< most things: 140 ms
+  N_MOTION_SLOW,     ///< a bar that follows its value: 900 ms
+  N_MOTION_FADE      ///< colours: 140 ms
 };
 
 class NTK_EXPORT N_Motion {

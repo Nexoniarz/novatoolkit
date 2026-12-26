@@ -30,10 +30,12 @@
 //
 
 #include <NTK/N_File_Browser.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/Ntk.H>
 #include "N_System_Driver.H"
 #include <NTK/n_draw.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 #include <NTK/filename.H>
 #include <NTK/n_string_functions.h>
 #include <NTK/N_Image.H>        // icon
@@ -217,7 +219,7 @@ N_File_Browser::item_width(void *p) const      // I - List item data
   // If we have enabled icons then add space for them...
   if (N_File_Icon::first() != NULL)
     width += iconsize_ + 8;
-  else if (N_Icyus::active())
+  else if (N_Relief::active())
     width += 26;
 
   // Add space for the selection border..
@@ -260,7 +262,7 @@ N_File_Browser::item_draw(void *p,     // I - List item data
     n_font(textfont(), textsize());
 
   if (line->flags & SELECTED)
-    c = n_contrast(textcolor(), selection_color());
+    c = n_contrast(textcolor(), N_Relief::active() ? n_relief_chosen(selection_color()) : selection_color());
   else
     c = textcolor();
 
@@ -269,10 +271,10 @@ N_File_Browser::item_draw(void *p,     // I - List item data
     // No icons, just draw the text...
     X ++;
     W -= 2;
-    if (N_Icyus::active() && (H >= 16)) {        // a folder or a sheet of paper, in lines
+    if (N_Relief::active() && (H >= 16)) {        // a folder or a sheet of paper, in lines
       bool dir = line->txt[strlen(line->txt) - 1] == '/';
       int x0 = X + 3, y0 = Y + H / 2 - 6;
-      n_color(active_r() ? (line->flags & SELECTED) ? c : N_Icyus::color(dir ? ICYUS_PRIMARY : ICYUS_OUTLINE) : n_inactive(c));
+      n_color(active_r() ? (line->flags & SELECTED) ? c : N_Relief::color(dir ? RELIEF_ACCENT : RELIEF_TEXT_MUTED) : n_inactive(c));
       n_line_style(NTK_SOLID, 1);
       n_begin_loop();
       if (dir) {

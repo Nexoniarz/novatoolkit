@@ -92,7 +92,7 @@ configure_file(
 if(IOS)
   configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios.cmake ${CMAKE_CURRENT_BINARY_DIR}/ntk-ios.cmake COPYONLY)
   configure_file(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ntk-ios-Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/ntk-ios-Info.plist.in COPYONLY)
-  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/mona-sans/MonaSans.ttf ${CMAKE_CURRENT_BINARY_DIR}/fonts/MonaSans.ttf COPYONLY)
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex-sans/IBMPlexSans.ttf ${CMAKE_CURRENT_BINARY_DIR}/fonts/IBMPlexSans.ttf COPYONLY)
 endif()
 
 # generate NTKConfig.cmake for build directory use

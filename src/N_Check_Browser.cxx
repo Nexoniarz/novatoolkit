@@ -20,7 +20,8 @@
 #include <NTK/n_draw.H>
 #include <NTK/n_string_functions.h> // n_strdup()
 #include <NTK/N_Check_Browser.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
 
 /* This uses a cache for faster access when you're scanning the list
 either forwards or backwards. */
@@ -201,12 +202,12 @@ void N_Check_Browser::item_draw(void *v, int X, int Y, int W, int H) const {
   // draw the item text
   n_font(textfont(), tsize);
   if (i->selected) {
-    col = n_contrast(col, selection_color());
+    col = n_contrast(col, N_Relief::active() ? n_relief_chosen(selection_color()) : selection_color());
   }
   n_color(col);
   n_draw(s, X + CHECK_SIZE + 8, Y + tsize - 1);
-  if (Ntk::focus() == this && N_Icyus::focus_visible() && lineno(i) == at_) {
-    n_color(N_Icyus::color(ICYUS_SIGNAL));
+  if (Ntk::focus() == this && N_Relief::focus_visible() && lineno(i) == at_) {
+    n_color(N_Relief::color(RELIEF_ACCENT));
     n_rect(X - 2, top, W, H);
   }
 }

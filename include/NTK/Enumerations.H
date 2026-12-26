@@ -45,7 +45,7 @@
 #define NTK_MINOR_VERSION        12
 
 /** Which release of that month, from 1. */
-#define NTK_RELEASE_VERSION      1
+#define NTK_RELEASE_VERSION      2
 
 /** Which repair of that release, or 0 for the release itself. Programs needn't
     be compiled again for it. */

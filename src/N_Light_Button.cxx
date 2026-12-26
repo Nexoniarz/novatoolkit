@@ -26,19 +26,19 @@
 #include <NTK/N_Radio_Light_Button.H>
 #include <NTK/n_draw.H>
 #include "flstring.h"
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
 #include <NTK/N_Group.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 void N_Light_Button::draw() {
   if (box()) draw_box(this==Ntk::pushed() ? n_down(box()) : box(), color());
 
-  if (Ntk::is_scheme("icyus")) {
-    // Icyus: check box, radio button, or - for a light button - a switch.
-    int W = labelsize() + 4;        // 18 at the default label size, as in Icyus
-    if (W > 24) W = 24;
-    if (W > h() - 4) W = h() - 4;
+  if (Ntk::is_scheme("relief")) {
+    // ReliefUI: check box, radio button, or - for a light button - a switch.
+    int W = labelsize() + 8;        // 22 at the default label size, as in ReliefUI
+    if (W > 28) W = 28;
+    if (W > h() - 2) W = h() - 2;
     int bx = Ntk::box_dx(box());
     int dx = bx + 3;
     int on = value() != 0, act = active_r() != 0;
@@ -50,41 +50,40 @@ void N_Light_Button::draw() {
     // what shows behind the control: the button's own box, or its parent
     N_Color bg = color();
     if (!box()) {
-      bg = n_icyus_parent_bg(this);
+      bg = n_relief_parent_bg(this);
     }
     if (down_box() == _FL_ROUND_DOWN_BOX || down_box() == _FL_ROUND_UP_BOX) {
-      n_icyus_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FAST), act, bg);
+      n_relief_draw_radio(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FAST), act, bg);
       cr = W / 2.0;
     } else if (down_box()) {
-      n_icyus_draw_check(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FADE), act, bg);
-      cr = W * double(N_Icyus::shape(ICYUS_SHAPE_XS)) / 18;
+      n_relief_draw_check(cx, cy, W, N_Motion::value(this, 0, on, N_MOTION_FADE), act, bg);
+      cr = W * 6 / 22.0;
     } else {
-      ch = W + 2;
-      if (ch > h() - 4) ch = h() - 4;
+      ch = n_relief_switch_height();
+      if (ch > h() - 2) ch = h() - 2;
       int lw = 0, lh = 0;
       if (label()) measure_label(lw, lh);
-      if (lw && dx + n_icyus_switch_width(ch) + 8 + lw > w() - bx) {   // no room: a lamp
-        int d = labelsize() / 2 + 1;
-        N_Color on_c = N_Icyus::color(ICYUS_PRIMARY), off_c = N_Icyus::color(ICYUS_OUTLINE_VARIANT);
-        N_Color c = N_Icyus::mix(off_c, on_c, (float)(on ? 1 : 0));
-        n_icyus_circle_fill(SIDE(x() + bx + 6, d) + d / 2.0, y() + h() / 2.0, d / 2.0, act ? c : n_inactive(c));
+      if (lw && dx + n_relief_switch_width(ch) + 8 + lw > w() - bx) {   // no room: a status light
+        int d = RELIEF_LED_SIZE;
+        N_Color on_c = N_Relief::color(RELIEF_ACCENT);
+        n_relief_led(SIDE(x() + bx + 6, d) + d / 2.0, y() + h() / 2.0, on && act, act ? on_c : n_inactive(on_c), bg);
         int lx = bx + d + 10;
         draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
         if (Ntk::focus() == this) draw_focus();
         return;
       }
       cy = y() + (h() - ch) / 2;
-      cw = n_icyus_switch_width(ch);
+      cw = n_relief_switch_width(ch);
       cx = SIDE(x() + dx, cw);
       double held = N_Motion::value(this, 1, Ntk::pushed() == this ? 1 : 0, N_MOTION_FAST);
-      n_icyus_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held);
-      cr = ch / 2.0;
+      n_relief_draw_switch(cx, cy, ch, N_Motion::value(this, 0, on, N_MOTION_FAST), act, held);
+      cr = N_Relief::radius() * ch / (double)n_relief_switch_height();
     }
-    int lx = dx + cw + 8;
+    int lx = dx + cw + 10;
     draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
     #undef SIDE
-    if (Ntk::focus() == this && N_Icyus::focus_visible() && visible_focus())
-      n_icyus_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Icyus::color(ICYUS_SIGNAL), 2);
+    if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
+      n_relief_rrect_line(cx - 3, cy - 3, cw + 6, ch + 6, cr + 3, N_Relief::color(RELIEF_ACCENT), 2);
     return;
   }
   N_Color col = value() ? (active_r() ? selection_color() :

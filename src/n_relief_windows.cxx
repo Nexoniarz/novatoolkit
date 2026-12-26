@@ -1,5 +1,5 @@
 //
-// Icyus on Windows: follows the system's settings, dresses windows to match.
+// ReliefUI on Windows: follows the system's settings, dresses windows to match.
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -17,9 +17,9 @@
 #endif
 #include <windows.h>
 
-#include "n_icyus.h"
+#include "n_relief.h"
 #include "N_Window_Driver.H"
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_utf8.h>
@@ -39,29 +39,29 @@ static bool number(HKEY root, const wchar_t *key, const wchar_t *name, DWORD *ou
 }
 
 // Root is HKEY_CURRENT_USER; the tests have their own.
-void n_icyus_windows_read(HKEY root) {
+void n_relief_windows_read(HKEY root) {
   DWORD v;
   bool light = !number(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", &v) || v;
-  n_icyus_system_dark(light ? 0 : 1);
+  n_relief_system_dark(light ? 0 : 1);
   if (number(root, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", &v))      // 0xAABBGGRR
-    n_icyus_system_accent((int)((v & 0xff) << 16 | (v & 0xff00) | (v >> 16 & 0xff)));
-  else n_icyus_system_accent(-1);
-  if (number(root, L"Software\\Microsoft\\Accessibility", L"TextScaleFactor", &v)) n_icyus_system_text(v / 100.0);
+    n_relief_system_accent((int)((v & 0xff) << 16 | (v & 0xff00) | (v >> 16 & 0xff)));
+  else n_relief_system_accent(-1);
+  if (number(root, L"Software\\Microsoft\\Accessibility", L"TextScaleFactor", &v)) n_relief_system_text(v / 100.0);
 }
 
 static void read_all() {
-  n_icyus_windows_read(HKEY_CURRENT_USER);
+  n_relief_windows_read(HKEY_CURRENT_USER);
   HIGHCONTRASTW hc;
   memset(&hc, 0, sizeof(hc));
   hc.cbSize = sizeof(hc);
-  n_icyus_system_contrast(SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON));
+  n_relief_system_contrast(SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON));
   BOOL moves = TRUE;
-  if (SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &moves, 0)) n_icyus_system_reduced_motion(!moves);
+  if (SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &moves, 0)) n_relief_system_reduced_motion(!moves);
 }
 
-void n_icyus_portal_start() {
+void n_relief_portal_start() {
   if (started) return;
-  const char *off = getenv("NTK_ICYUS_FOLLOW_SYSTEM");
+  const char *off = getenv("NTK_RELIEF_FOLLOW_SYSTEM");
   if (off && !strcmp(off, "0")) return;
   started = true;
   read_all();
@@ -70,7 +70,7 @@ void n_icyus_portal_start() {
 static void later(void *) { read_all(); }
 
 // WM_SETTINGCHANGE: every window gets it, one look is enough.
-void n_icyus_windows_changed() {
+void n_relief_windows_changed() {
   if (started && !Ntk::has_timeout(later)) Ntk::add_timeout(0.05, later);
 }
 
@@ -92,7 +92,7 @@ void n_windows_cloak(HWND h, bool on) { attribute(h, 13 /* DWMWA_CLOAK */, on); 
 
 static void title_bar(N_Window *w) {
   if (w->parent() || !w->shown()) return;
-  attribute(n_xid(w), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, N_Icyus::active() && N_Icyus::is_dark());
+  attribute(n_xid(w), 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, N_Relief::active() && N_Relief::is_dark());
 }
 
 static void all_title_bars(void *) {
@@ -100,9 +100,9 @@ static void all_title_bars(void *) {
 }
 
 // A new window: its title bar is dark in dark mode, popups have round corners (Windows 11).
-void n_icyus_windows_dress(N_Window *w) {
+void n_relief_windows_dress(N_Window *w) {
   static bool listening = false;
-  if (!listening) { listening = true; N_Icyus::add_listener(all_title_bars, 0); }
+  if (!listening) { listening = true; N_Relief::add_listener(all_title_bars, 0); }
   title_bar(w);
   if (N_Window_Driver::driver(w)->has_header_bar()) {        // the system's shadow around it
     typedef HRESULT (WINAPI *Extend)(HWND, const int *);
@@ -111,7 +111,7 @@ void n_icyus_windows_dress(N_Window *w) {
     const int margins[4] = { 0, 0, 1, 0 };
     if (extend) extend(n_xid(w), margins);
   }
-  if (N_Icyus::active() && !w->parent() && (w->menu_window() || w->tooltip_window()))
+  if (N_Relief::active() && !w->parent() && (w->menu_window() || w->tooltip_window()))
     attribute(n_xid(w), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, 3 /* small and round */);
 }
 
@@ -137,12 +137,12 @@ static bool load_font(const wchar_t *path) {
 
 // Loads the font for this process only. Returns its family's name, or 0.
 // Apps bring it along: NTKSans-Regular.ttf and NTKSans-Bold.ttf beside the
-// program, or in fonts\ there. MonaSans.ttf works too, but GDI draws it thin.
-const char *n_icyus_windows_font(const char **places, int n) {
+// program, or in fonts\ there. IBMPlexSans.ttf works too, but GDI draws it thin.
+const char *n_relief_windows_font(const char **places, int n) {
   static const wchar_t *const beside[] = { L"fonts\\NTKSans-Regular.ttf", L"NTKSans-Regular.ttf" };
-  static const wchar_t *const thin[] = { L"fonts\\MonaSans.ttf", L"MonaSans.ttf" };
+  static const wchar_t *const thin[] = { L"fonts\\IBMPlexSans.ttf", L"IBMPlexSans.ttf" };
   static const struct { const wchar_t *wide; const char *name; } families[] = {
-    { L"NTK Sans", "NTK Sans" }, { L"Mona Sans VF", "Mona Sans VF" }, { L"Mona Sans", "Mona Sans" } };
+    { L"NTK Sans", "NTK Sans" }, { L"IBM Plex Sans Var", "IBM Plex Sans Var" }, { L"IBM Plex Sans", "IBM Plex Sans" } };
   wchar_t path[MAX_PATH + 40];
   for (int i = 0; i < n + 4; i++) {
     if (i < 2 || i >= n + 2) {

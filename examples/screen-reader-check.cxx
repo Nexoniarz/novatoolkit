@@ -20,7 +20,7 @@
 #include <NTK/N_Flex.H>
 #include <NTK/N_Hold_Browser.H>
 #include <NTK/N_Hor_Slider.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Switch.H>
 #include <NTK/N_Toast.H>
@@ -74,25 +74,25 @@ static void update(void *) {                      // after every event
   expected->window()->redraw();
 }
 
-static N_Box *text(const char *s, Icyus_Type size, bool bold = false) {
+static N_Box *text(const char *s, Relief_Type size, bool bold = false) {
   N_Box *b = new N_Box(0, 0, 10, 10, s);
   b->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE | NTK_ALIGN_WRAP);
-  b->labelsize(N_Icyus::type(size).size);
+  b->labelsize(N_Relief::type(size).size);
   if (bold) b->labelfont(NTK_HELVETICA_BOLD);
   return b;
 }
 
 int main(int argc, char **argv) {
-  Ntk::scheme("icyus");
+  Ntk::scheme("relief");
   N_Double_Window window(400, 660, "Can you hear it?");
   N_Flex page(0, 0, 400, 660, N_Flex::COLUMN);
   page.margin(20, 16, 20, 16);
   page.gap(10);
 
-  N_Box *title = text("Can you hear it?", ICYUS_TYPE_TITLE_LG, true);
+  N_Box *title = text("Can you hear it?", RELIEF_TYPE_XL, true);
   N_Accessible::role(title, N_ROLE_HEADING);
   N_Box *how = text("Turn the screen reader on and go through this window. "
-                    "Compare what you hear with the box at the bottom.", ICYUS_TYPE_BODY_MD);
+                    "Compare what you hear with the box at the bottom.", RELIEF_TYPE_BODY);
 
   N_Input name(0, 0, 10, 10);
   name.value("Ada");
@@ -118,8 +118,8 @@ int main(int argc, char **argv) {
   N_Button say(0, 0, 10, 10, "Say hello");
   say.on([&] { N_Toast::show(&window, "Hello from NTK"); });
 
-  N_Box *label = text("You should hear:", ICYUS_TYPE_LABEL_LG, true);
-  expected = text("", ICYUS_TYPE_TITLE_MD);
+  N_Box *label = text("You should hear:", RELIEF_TYPE_BODY_STRONG, true);
+  expected = text("", RELIEF_TYPE_LG);
   expected->box(NTK_DOWN_BOX);
   N_Accessible::role(label, N_ROLE_NONE);         // or it would be read, too
   N_Accessible::role(expected, N_ROLE_NONE);

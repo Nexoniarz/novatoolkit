@@ -5,12 +5,12 @@
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Header_Bar.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Notify.H>
 #include <NTK/platform.H>
 #include <string.h>
 
-void n_icyus_windows_read(HKEY root);                        // n_icyus_windows.cxx
+void n_relief_windows_read(HKEY root);                        // n_relief_windows.cxx
 
 static void set(HKEY root, const wchar_t *key, const wchar_t *name, DWORD v) {
   HKEY k;
@@ -22,20 +22,20 @@ static void set(HKEY root, const wchar_t *key, const wchar_t *name, DWORD v) {
 TEST(windows_dark_mode_and_accent) {
   HKEY root;                                                 // not the user's settings
   RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\NTK-tests", 0, 0, 0, KEY_ALL_ACCESS, 0, &root, 0);
-  bool was = N_Icyus::follow_system();
-  N_Icyus::follow_system(true);
+  bool was = N_Relief::follow_system();
+  N_Relief::follow_system(true);
   set(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 0);
   set(root, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", 0xff2050c0);      // blue, green, red
-  n_icyus_windows_read(root);
-  CHECK(N_Icyus::is_dark());
-  CHECK_EQ(N_Icyus::accent(), 0xc05020u);
+  n_relief_windows_read(root);
+  CHECK(N_Relief::is_dark());
+  CHECK_EQ(N_Relief::accent(), 0xc05020u);
   set(root, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 1);
-  n_icyus_windows_read(root);
-  CHECK(!N_Icyus::is_dark());
+  n_relief_windows_read(root);
+  CHECK(!N_Relief::is_dark());
   RegDeleteTreeW(root, 0);
   RegCloseKey(root);
   RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\NTK-tests");
-  N_Icyus::follow_system(was);
+  N_Relief::follow_system(was);
 }
 
 TEST(windows_font) {

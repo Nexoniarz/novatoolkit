@@ -8,12 +8,12 @@ people who want something else.
 
 | What | How | Notes |
 |---|---|---|
-| Dark mode, accent colour, high contrast, reduced motion | freedesktop portal (`org.freedesktop.appearance`), live | [Icyus](icyus.md#following-the-desktop) |
+| Dark mode, accent colour, high contrast, reduced motion | freedesktop portal (`org.freedesktop.appearance`), live | [ReliefUI](reliefui.md#following-the-desktop) |
 | File dialogs | the desktop's own, through the portal (`org.freedesktop.portal.FileChooser`) | GNOME's dialog on GNOME, KDE's on KDE; also inside Flatpak |
 | Icons | `N_Icon` reads the desktop's icon theme (freedesktop spec) | `NTK_ICON_THEME` |
 | Notifications | `N_Notify` → `org.freedesktop.Notifications`, with buttons | see below |
 | Screen readers | AT-SPI2 | [Accessibility](accessibility.md) |
-| Font | Mona Sans (Icyus), loaded for the app only | nothing installed on the system |
+| Font | IBM Plex Sans (ReliefUI), loaded for the app only | nothing installed on the system |
 | Display | Wayland and X11, both first-class | `NTK_BACKEND=x11` or `wayland` |
 
 File dialogs fall back in this order when there is no portal: zenity,
@@ -37,7 +37,7 @@ GTK's settings.ini), then Adwaita and hicolor; `NTK_ICON_THEME=Papirus`
 or `N_Icon::theme("Papirus")` picks one. `-symbolic` icons take the text
 colour and follow dark mode; a missing `edit-delete-symbolic` falls back to
 `edit-delete`, then `edit` (as in GTK). `N_Icon::add_folder()` adds the
-app's own icons. Under Icyus a label's image and text get an 8 px gap.
+app's own icons. Under ReliefUI a label's image and text get an 8 px gap.
 
 ## Notifications
 
@@ -95,7 +95,7 @@ files may hold your own settings.
 | File dialogs | Windows' own |
 | Notifications | `N_Notify`, in the notification area. No buttons: the callback gets `"default"` |
 | Screen readers | [UI Automation](accessibility.md) |
-| Font | NTK Sans if the app brings it: put `NTKSans-Regular.ttf`, `NTKSans-Bold.ttf` and `OFL-NTKSans.txt` from `third_party/fonts/ntk-sans` beside the program or into `fonts\` there. It is Mona Sans, made fit for Windows' way to draw letters. Else the system font |
+| Font | NTK Sans if the app brings it: put `NTKSans-Regular.ttf`, `NTKSans-Bold.ttf` and `OFL-NTKSans.txt` from `third_party/fonts/ntk-sans` beside the program or into `fonts\` there. It is IBM Plex Sans, made fit for Windows' way to draw letters. Else the system font |
 
 The tests run in Wine and on a real Windows.
 
@@ -108,10 +108,10 @@ Native file dialogs and the system font. The rest is on the [roadmap](roadmap.md
 | Variable | Does |
 |---|---|
 | `NTK_BACKEND=x11\|wayland` | which display system to use |
-| `NTK_SCHEME=icyus\|none\|gtk+\|plastic\|gleam\|oxy` | the look (`none`: classic) |
-| `NTK_ICYUS_ACCENT=#rrggbb` | accent colour |
-| `NTK_ICYUS_MODE=light\|dark\|…` | light, dark, contrast, black |
-| `NTK_ICYUS_FOLLOW_SYSTEM=0` | ignore the desktop's appearance settings |
+| `NTK_SCHEME=relief\|none\|gtk+\|plastic\|gleam\|oxy` | the look (`none`: classic) |
+| `NTK_RELIEF_ACCENT=blue\|#rrggbb` | accent colour |
+| `NTK_RELIEF_MODE=oled\|dark\|light\|…` | OLED, dark, light, high contrast |
+| `NTK_RELIEF_FOLLOW_SYSTEM=0` | ignore the desktop's appearance settings |
 | `NTK_REDUCED_MOTION=1` | no animations |
 | `NTK_MOTION_SCALE=10` | animations ten times slower (for looking at them) |
 | `NTK_A11Y=1\|0` | screen-reader support always on / off |

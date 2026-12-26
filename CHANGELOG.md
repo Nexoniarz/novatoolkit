@@ -3,6 +3,36 @@
 Versions are dates: year, month, and which release of that month. A fourth part
 means that it only repairs that release: 26.12.01.01.
 
+## 26.12.02
+
+**NTK's look is now [ReliefUI](https://github.com/Nexoniarz/ReliefUI)** (1.1.0). Icyus is gone.
+
+- Keys have a lip and sink into it, planes are flat, wells take input: every widget is
+  drawn that way. See [docs/reliefui.md](docs/reliefui.md).
+- Themes OLED (the default), dark and light, each also with high contrast; the accents
+  mono, blue, signal, green, violet and rose, or any colour; comfortable and compact.
+- **Tests compare NTK with ReliefUI's own CSS** as Chrome draws it, in every theme and
+  density. Flat areas are the same pixel for pixel.
+- The font is IBM Plex Sans (on Windows, NTK Sans is made from it now).
+- A key's label is semibold. Progress bars have stripes while their value changes.
+- **Fixed:** black in the OLED theme is really black (it was #010101).
+- **Fixed:** `N_Input_Choice` cut off the first letter of its text.
+
+**To change in your code** (there are no old names left):
+
+| 26.12.01 | 26.12.02 |
+|---|---|
+| `N_Icyus`, `<NTK/N_Icyus.H>` | `N_Relief`, `<NTK/N_Relief.H>` |
+| `NTK_ICYUS_...` in the environment, scheme `icyus` | `NTK_RELIEF_...`, scheme `relief` |
+| `ICYUS_SURFACE`, `ICYUS_ON_SURFACE`, `ICYUS_ON_SURFACE_VARIANT` | `RELIEF_GROUND`, `RELIEF_TEXT`, `RELIEF_TEXT_SECONDARY` |
+| `ICYUS_SURFACE_CONTAINER_LOWEST`, `_LOW`, `_CONTAINER` | `RELIEF_WELL`, `RELIEF_PLANE`, `RELIEF_KEY` |
+| `ICYUS_OUTLINE_VARIANT` | `RELIEF_LINE` |
+| `ICYUS_PRIMARY`, `ICYUS_ON_PRIMARY`, `ICYUS_PRIMARY_CONTAINER` | `RELIEF_ACCENT`, `RELIEF_ON_ACCENT`, `RELIEF_ACCENT_SOFT` |
+| `ICYUS_ERROR` | `RELIEF_DANGER` |
+| `ICYUS_DARK_BLACK` | `RELIEF_OLED` |
+| `shape()`, `size()`, `space(ICYUS_SPACE_2)` | `radius()`, `control()`, `space(8)` |
+| `vivid()`, `turn()`, tonal and subtle styles | gone: an accent is always itself |
+
 ## 26.12.01
 
 NTK's first version. It has all of the [roadmap](docs/roadmap.md) up to *Later*.
@@ -137,7 +167,7 @@ NTK's first version. It has all of the [roadmap](docs/roadmap.md) up to *Later*.
 - **Notifications:** new `N_Notify` (desktop notifications with buttons and callbacks; Linux/BSD).
 - `N_Browser::line_box()`; `N_Nav::item_at()` and `item_box()` are public.
 
-**NTK's look is now [Icyus](https://github.com/Nexoniarz/Icyus).**
+**NTK's look is now Icyus.**
 
 - New default scheme `"icyus"`. `Ntk::scheme("none")` or `NTK_SCHEME=none`
   still gives the classic look; `gtk+`, `gleam`, `oxy`, `plastic` still work.

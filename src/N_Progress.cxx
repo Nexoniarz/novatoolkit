@@ -28,9 +28,11 @@
 #include <NTK/N_Progress.H>
 #include <NTK/n_draw.H>
 #include <NTK/N_Group.H>
-#include <NTK/N_Icyus.H>
+#include <NTK/N_Window.H>
+#include <math.h>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
-#include "n_icyus.h"
+#include "n_relief.h"
 
 
 //
@@ -60,38 +62,24 @@ void N_Progress::draw()
   tx = x() + bx;
   tw = w() - bw;
 
-  if (N_Icyus::active()) {
-    // Icyus: a quiet pill track with the accent pill growing over it
+  if (N_Relief::active()) {
+    // ReliefUI: a bar in a well. At rest it is plain; stripes run to the right while
+    // the value goes up, to the left while it goes down.
     double f = maximum_ > minimum_ ? (value_ - minimum_) / (maximum_ - minimum_) : 0;
-    if (f < 0) f = 0; if (f > 1) f = 1;
-    N_Color track = color() == NTK_BACKGROUND2_COLOR ? N_Icyus::color(ICYUS_SECONDARY_CONTAINER) : color();
-    bool dawn = selection_color() == NTK_YELLOW;     // default: Icyus's primary-to-signal gradient
-    N_Color fill  = dawn ? N_Icyus::color(ICYUS_PRIMARY) : selection_color();
-    N_Color fill2 = dawn ? N_Icyus::color(ICYUS_SIGNAL) : fill;
-    if (!active_r()) { track = n_inactive(track); fill = n_inactive(fill); fill2 = n_inactive(fill2); }
-    N_Color bg = n_icyus_parent_bg(this);
-    n_rectf(x(), y(), w(), h(), bg);
-    int th = h() > 16 && label() ? 16 : h();     // with a label the bar stays thin
-    if (th > 16) th = 16;
-    int ty = y() + (h() - th) / 2;
-    n_icyus_rrect_fill(x(), ty, w(), th, th / 2.0, track);
-    if (busy_) {
-      // a part 40% long runs along the track; with reduced motion it rests in the middle
-      double seg = w() * 0.4;
-      double pos = N_Motion::reduced() ? (w() - seg) / 2 : -seg + (w() + seg) * phase_;
-      double a = pos < 0 ? 0 : pos, b = pos + seg > w() ? w() : pos + seg;
-      if (n_rtl) { double t = w() - b; b = w() - a; a = t; N_Color c = fill; fill = fill2; fill2 = c; }
-      if (b - a > 1) {
-        n_push_clip(x(), ty, w(), th);
-        n_icyus_gradient_pill(x() + a, ty, b - a, th, fill, fill2);
-        n_pop_clip();
-      }
-    } else {
-      int pw = (int)(w() * f + .5);
-      if (pw > 0 && pw < th) pw = th;
-      if (pw > 0) n_icyus_gradient_pill(n_rtl ? x() + w() - pw : x(), ty, pw, th,
-                                        n_rtl ? fill2 : fill, n_rtl ? fill : fill2);
+    if (f < 0) f = 0;
+    if (f > 1) f = 1;
+    N_Color fill = selection_color() == NTK_YELLOW ? N_Relief::color(RELIEF_ACCENT) : selection_color();
+    n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
+    int th = h() > 16 ? 16 : h(), ty = y() + (h() - th) / 2;
+    double stripes = -1;
+    bool still = N_Motion::reduced();
+    if (busy_) { f = 1; stripes = still ? 0 : phase_; }
+    else {
+      f = N_Motion::value(this, 0, f, N_MOTION_SLOW);
+      if (flow_ && !still) stripes = phase_;
     }
+    if (n_rtl && stripes > 0) stripes = 1 - stripes;
+    n_relief_draw_progress(x(), ty, w(), th, n_rtl ? 1 - f : 0, n_rtl ? 1 : f, fill, stripes, active_r());
     draw_label();
     return;
   }
@@ -143,6 +131,9 @@ N_Progress::N_Progress(int X, int Y, int W, int H, const char* L)
   color(NTK_BACKGROUND2_COLOR, NTK_YELLOW);
   busy_ = false;
   phase_ = 0;
+  flow_ = 0;
+  left_ = 0;
+  value_ = minimum_ = 0;
   minimum(0.0f);
   maximum(100.0f);
   value(0.0f);
@@ -154,17 +145,29 @@ N_Progress::~N_Progress() {
 
 void N_Progress::tick_(void *v) {
   N_Progress *p = (N_Progress *)v;
-  if (!p->busy_) return;
-  p->phase_ += 1.0 / (60 * 1.6);         // one run every 1.6 s
-  if (p->phase_ >= 1) p->phase_ -= 1;
+  if (!p->busy_ && !p->flow_) return;
+  p->phase_ += (p->busy_ || p->flow_ > 0 ? 1 : -1) / 60.0 / (RELIEF_MOTION_FLOW / 1000.0);
+  p->phase_ -= floor(p->phase_);
+  if (!p->busy_ && (p->left_ -= 1.0 / 60) <= 0) p->flow_ = 0;
   if (p->visible_r() && !N_Motion::reduced()) p->redraw();
-  Ntk::repeat_timeout(1.0 / 60, tick_, v);
+  if (p->busy_ || p->flow_) Ntk::repeat_timeout(1.0 / 60, tick_, v);
+}
+
+// A new value: stripes run until it has settled.
+void N_Progress::go_(float v) {
+  if (busy_ || N_Motion::reduced() || !window() || !window()->shown()) return;
+  bool running = flow_ != 0;
+  flow_ = v > value_ ? 1 : -1;
+  left_ = RELIEF_MOTION_SETTLE / 1000.0;
+  if (!running) Ntk::add_timeout(1.0 / 60, tick_, this);
 }
 
 void N_Progress::indeterminate(bool on) {
   if (on == busy_) return;
   busy_ = on;
   phase_ = 0;
+  if (flow_) Ntk::remove_timeout(tick_, this);
+  flow_ = 0;
   if (on) Ntk::add_timeout(1.0 / 60, tick_, this);
   else Ntk::remove_timeout(tick_, this);
   redraw();
