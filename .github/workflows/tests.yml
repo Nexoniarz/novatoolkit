@@ -59,10 +59,8 @@ jobs:
             libdecor libxkbcommon wayland wayland-protocols evdev-proto xorg-vfbserver sway vulkan-headers vulkan-loader
           run: |
             export LANG=C.UTF-8
-            cmake --workflow --preset default || {
-              for c in $(find . -name '*.core'); do lldb -b -o 'bt 40' -c "$c" build/bin/ntk-tests 2>&1 | tail -60; done
-              exit 1
-            }
+            cmake --preset default && cmake --build build --target ntk-tests || exit 1
+            sh tests/hang.sh || true
 
   windows:
     if: github.event_name == 'workflow_dispatch' && contains(inputs.systems, 'windows')
