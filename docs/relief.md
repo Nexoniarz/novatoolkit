@@ -175,11 +175,20 @@ Its tokens are the source of truth. After changing and building them there:
 ```sh
 git clone https://github.com/Nexoniarz/ReliefUI ../ReliefUI      # once
 cmake -DFROM=../ReliefUI -P cmake/relief-sync.cmake
-cmake --build build
+cmake -DFROM=../ReliefUI -P cmake/relief-pictures.cmake          # needs Chrome or Chromium
+cmake --workflow --preset default
 ```
 
-This rewrites `include/NTK/relief_tokens.H` and `src/relief_themes.h`. Don't edit
-those by hand.
+The first rewrites `include/NTK/relief_tokens.H` and `src/relief_themes.h`, the second
+the pictures in `tests/relief/`. Don't edit those by hand.
+
+## Is it really ReliefUI?
+
+`tests/test_relief.cxx` compares NTK's drawing with ReliefUI's own CSS, as Chrome draws
+it: keys, wells, planes, check boxes, radio buttons, switches, a slider and progress
+bars, in every theme and density. Where the browser's picture is flat, NTK's has to be
+the same, pixel for pixel; along round edges, which two programs never smooth alike, it
+may differ a little.
 
 ## Turning it off
 

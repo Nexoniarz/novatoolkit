@@ -32,6 +32,7 @@
 #include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
 #include "n_relief.h"
+#include <math.h>
 
 
 //
@@ -70,17 +71,19 @@ void N_Progress::draw()
     N_Color stripe = N_Relief::mix(fill, selection_color() == NTK_YELLOW ? N_Relief::rgb(RELIEF_ON_ACCENT) : n_contrast(NTK_WHITE, fill), 0.24f);
     if (!act) { fill = n_inactive(fill); stripe = n_inactive(stripe); }
     n_rectf(x(), y(), w(), h(), n_relief_parent_bg(this));
-    int th = h() > 16 ? 16 : h(), ty = y() + (h() - th) / 2, in = th >= 8 ? 2 : 1;
+    int th = h() > 16 ? 16 : h(), ty = y() + (h() - th) / 2;
+    int in = th < 6 ? 1 : 3, low = th < 12 ? in : 2;       // the bar is 2px from the well's edge, 1px at the bottom of a high one
     double r = N_Relief::radius(RELIEF_RADIUS_KEY);
     if (r > th / 2.0) r = th / 2.0;
-    n_relief_well(x(), ty, w(), th, r, color(), act, th >= 14 ? 2 : th >= 8 ? 1 : 0);
-    double room = w() - 2 * in, a = 0, b = room * f;
+    n_relief_well(x(), ty, w(), th, r, color(), act, th < 6 ? 0 : th < 10 ? 1 : N_Relief::size(RELIEF_LIP));
+    double room = w() - 2 * in, a = 0, b = floor(room * f + 0.5);
     if (busy_) {                                 // no value: a part 40% long runs along; it rests in the middle with reduced motion
       double seg = room * 0.4, pos = N_Motion::reduced() ? (room - seg) / 2 : -seg + (room + seg) * phase_;
       a = pos < 0 ? 0 : pos; b = pos + seg > room ? room : pos + seg;
     }
     if (n_rtl) { double t = room - b; b = room - a; a = t; }
-    double bh = th - 2 * in, br = r - in > 1 ? r - in : 1;
+    double bh = th - in - low, br = N_Relief::radius(RELIEF_RADIUS_KEY) - 4;
+    if (br > bh / 2) br = bh / 2;
     if (b - a >= 1) {
       if (br > (b - a) / 2) br = (b - a) / 2;
       n_relief_rrect_fill(x() + in + a, ty + in, b - a, bh, br, fill);

@@ -44,6 +44,7 @@ void n_relief_rrect_line(double x, double y, double w, double h, double r, N_Col
 void n_relief_rrect4_fill(double x, double y, double w, double h,
                           double tl, double tr, double br, double bl, N_Color c);
 void n_relief_circle_fill(double cx, double cy, double r, N_Color c);
+void n_relief_edged(double x, double y, double w, double h, double r, N_Color edge, N_Color face);   // a 1px edge around a face
 
 // ---------------------------------------------------------------- the three heights
 

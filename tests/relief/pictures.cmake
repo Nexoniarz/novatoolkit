@@ -1,0 +1,20 @@
+# Writes relief_pictures.h: ReliefUI's pictures as bytes, so that ntk-tests is one file on every system.
+#   cmake -DOUT=relief_pictures.h -P pictures.cmake
+file(GLOB PICTURES "${CMAKE_CURRENT_LIST_DIR}/*.png")
+set(BYTES)
+set(TABLE)
+foreach(FILE ${PICTURES})
+  get_filename_component(NAME "${FILE}" NAME_WE)
+  string(REPLACE "-" "_" ID ${NAME})
+  string(TOUPPER ${NAME} WORDS)
+  string(REPLACE "-" ";" WORDS ${WORDS})
+  list(GET WORDS 0 THEME)
+  list(GET WORDS 1 DENSITY)
+  list(GET WORDS 2 ACCENT)
+  file(READ "${FILE}" HEX HEX)
+  string(REGEX REPLACE "(..)" "0x\\1," HEX "${HEX}")
+  string(APPEND BYTES "static const unsigned char ${ID}[] = {${HEX}};\n")
+  string(APPEND TABLE "  { \"${NAME}\", RELIEF_${THEME}, RELIEF_${DENSITY}, RELIEF_${ACCENT}, ${ID}, (int)sizeof(${ID}) },\n")
+endforeach()
+file(WRITE "${OUT}" "struct Relief_Picture { const char *name; Relief_Theme theme; Relief_Density density; Relief_Accent accent; const unsigned char *bytes; int size; };
+${BYTES}static const Relief_Picture relief_pictures[] = {\n${TABLE}};\n")

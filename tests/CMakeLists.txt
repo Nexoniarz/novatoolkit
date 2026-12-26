@@ -27,6 +27,7 @@ target_sources(ntk-tests PRIVATE
   test_keyboard.cxx
   test_language.cxx
   test_model.cxx
+  test_relief.cxx
   test_rich.cxx
   test_signal.cxx
   test_task.cxx
@@ -48,7 +49,16 @@ if(IOS)
 elseif(APPLE AND NOT NTK_BACKEND_X11)
   target_sources(ntk-tests PRIVATE test_mac.mm)
 endif()
-target_link_libraries(ntk-tests PRIVATE ntk::ntk)
+target_link_libraries(ntk-tests PRIVATE ntk::ntk ntk::images)
+file(GLOB PICTURES CONFIGURE_DEPENDS relief/*.png)
+add_custom_command(                               # ReliefUI's CSS, photographed (cmake/relief-pictures.cmake)
+  OUTPUT relief_pictures.h
+  COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/relief_pictures.h -P ${CMAKE_CURRENT_SOURCE_DIR}/relief/pictures.cmake
+  DEPENDS ${PICTURES} relief/pictures.cmake
+  VERBATIM
+)
+target_sources(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/relief_pictures.h)
+target_include_directories(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 if(NTK_USE_GL)
   target_sources(ntk-tests PRIVATE test_gl.cxx)
   target_link_libraries(ntk-tests PRIVATE ntk::gl)

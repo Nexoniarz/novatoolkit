@@ -9,7 +9,8 @@ means that it only repairs that release: 26.12.01.01.
   Keys stand up, data goes into wells, colour is for state. `N_Icyus` became `N_Relief`,
   `N_Icyus.H` `N_Relief.H`, the scheme `"icyus"` `"relief"`, `NTK_ICYUS_*` `NTK_RELIEF_*`,
   and `mode()` `theme()`. New: `density()`, `high_contrast()`, `system_accent()`. The
-  fonts are IBM Plex. See [docs/relief.md](docs/relief.md).
+  fonts are IBM Plex. See [docs/relief.md](docs/relief.md). The tests compare NTK's drawing
+  with ReliefUI's own CSS as Chrome draws it, pixel by pixel.
 - **Windows draws with Direct2D** and DirectWrite, no more GDI+. `NTK_D2D=off` draws
   with GDI.
 - **Vulkan:** `N_Vulkan_Window` (`ntk::vulkan`) on Linux, BSD, Windows and Android. Example:

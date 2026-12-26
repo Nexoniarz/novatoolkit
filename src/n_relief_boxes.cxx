@@ -72,6 +72,12 @@ void n_relief_circle_fill(double cx, double cy, double r, N_Color c) {
   n_end_complex_polygon();
 }
 
+// As CSS does it: the edge's colour on all of it, and the face inside.
+void n_relief_edged(double x, double y, double w, double h, double r, N_Color edge, N_Color face) {
+  n_relief_rrect_fill(x, y, w, h, r, edge);
+  n_relief_rrect_fill(x + 1, y + 1, w - 2, h - 2, r > 1 ? r - 1 : 0, face);
+}
+
 // A rounded rectangle with its own radius per corner (top-left, top-right,
 // bottom-right, bottom-left).
 void n_relief_rrect4_fill(double x, double y, double w, double h,
@@ -138,9 +144,10 @@ void n_relief_key(double x, double y, double w, double h, double r, N_Color fill
   if (r > fh / 2) r = fh / 2;
   if (r > w / 2) r = w / 2;
   if (down < 1) n_relief_rrect_fill(x, y + lip, w, fh, r, shown(under, active));
-  n_relief_rrect_fill(x, fy, w, fh, r, shown(fill, active));
-  if (w > 2 * r + 2 && fh > 6) n_relief_rrect_fill(x + r, fy + 1, w - 2 * r, 1, 0, shown(light, active));
-  n_relief_rrect_line(x, fy, w, fh, r, shown(edge, active), 1);
+  if (w < 3 || fh < 4) { n_relief_rrect_fill(x, fy, w, fh, r, shown(fill, active)); return; }
+  // the light along the top follows the corners: the face lies on it, 1px lower
+  n_relief_edged(x, fy, w, fh, r, shown(edge, active), shown(light, active));
+  n_relief_rrect_fill(x + 1, fy + 2, w - 2, fh - 3, r > 1 ? r - 1 : 0, shown(fill, active));
 }
 
 void n_relief_well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip) {
@@ -151,12 +158,13 @@ void n_relief_well(double x, double y, double w, double h, double r, N_Color fil
   if (r > m) r = m;
   bool own = same(fill, N_Relief::rgb(RELIEF_WELL));
   N_Color shade = own ? N_Relief::rgb(RELIEF_WELL_INSET) : N_Relief::mix(fill, NTK_BLACK, 0.15f);
-  if (h > lip + 2) {
-    n_relief_rrect_fill(x, y, w, h, r, shown(shade, active));
-    double rr = r < (h - lip) / 2 ? r : (h - lip) / 2;
-    n_relief_rrect_fill(x, y + lip, w, h - lip, rr, shown(fill, active));
-  } else n_relief_rrect_fill(x, y, w, h, r, shown(fill, active));
-  n_relief_rrect_line(x, y, w, h, r, role(RELIEF_WELL_EDGE, active), 1);
+  // the shade lies below the edge
+  N_Color edge = role(RELIEF_WELL_EDGE, active);
+  if (lip > 0 && h > lip + 3) {
+    n_relief_edged(x, y, w, h, r, edge, shown(shade, active));
+    double fh = h - 2 - lip, rr = r > 1 ? r - 1 : 0;
+    n_relief_rrect_fill(x + 1, y + 1 + lip, w - 2, fh, rr < fh / 2 ? rr : fh / 2, shown(fill, active));
+  } else n_relief_edged(x, y, w, h, r, edge, shown(fill, active));
 }
 
 // Corners of a plane of this size.
@@ -205,8 +213,8 @@ static bool cell_box(int x, int y, int w, int h, N_Color c) {
 }
 
 static void plane(int x, int y, int w, int h, double r, N_Color c) {
-  n_relief_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c), on()));
-  n_relief_rrect_line(x, y, w, h, r, role(RELIEF_LINE, on()), 1);
+  if (w < 3 || h < 3) n_relief_rrect_fill(x, y, w, h, r, shown(Ntk::box_color(c), on()));
+  else n_relief_edged(x, y, w, h, r, role(RELIEF_LINE, on()), shown(Ntk::box_color(c), on()));
 }
 
 static void up_box(int x, int y, int w, int h, N_Color c) {
@@ -324,28 +332,27 @@ void n_relief_draw_check(int x, int y, int s, double t, int active, N_Color) {
   if (t < 1) n_relief_well(x, y, s, s, r, N_Relief::rgb(RELIEF_WELL), act, s < 16 ? 1 : 2);
   if (t <= 0) return;
   N_Color well = N_Relief::rgb(RELIEF_WELL);
-  n_relief_rrect_fill(x, y, s, s, r, shown(N_Relief::mix(well, lip, (float)t), act));
-  n_relief_rrect_fill(x, y, s, s - (s < 16 ? 1 : 2), r, shown(N_Relief::mix(well, acc, (float)t), act));
-  n_relief_rrect_line(x, y, s, s, r, shown(N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), lip, (float)t), act), 1);
-  n_color(shown(N_Relief::mix(well, N_Relief::rgb(RELIEF_ON_ACCENT), (float)t), act));
-  n_line_style(NTK_SOLID | NTK_CAP_ROUND | NTK_JOIN_ROUND, 2);
-  double ox = x - HALF, oy = y - HALF - 0.5;
-  n_begin_line();
-  n_vertex(ox + s * .27, oy + s * .52);
-  n_vertex(ox + s * .43, oy + s * .68);
-  n_vertex(ox + s * .74, oy + s * .34);
-  n_end_line();
-  n_line_style(0);
+  int in = s < 16 ? 1 : 2;                       // the lip at its bottom
+  n_relief_rrect_fill(x, y, s, s, r, shown(N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), lip, (float)t), act));
+  n_relief_rrect_fill(x + 1, y + 1, s - 2, s - 2 - in, r - 1, shown(N_Relief::mix(well, acc, (float)t), act));
+  // the tick, in CSS: a box of 11 x 6 with a 2px edge at its left and bottom, turned by -45 degrees
+  static const double L[6][2] = { { -5.5, -3 }, { -3.5, -3 }, { -3.5, 1 }, { 5.5, 1 }, { 5.5, 3 }, { -5.5, 3 } };
+  double k = s / 22.0, cx = x + s / 2.0, cy = y + s / 2.0 - HALF - k, q = 0.70710678118654752 * k;
+  n_color(shown(N_Relief::mix(acc, N_Relief::rgb(RELIEF_ON_ACCENT), (float)t), act));
+  n_begin_complex_polygon();
+  for (int i = 0; i < 6; i++) n_vertex(cx + q * (L[i][0] + L[i][1]), cy + q * (L[i][1] - L[i][0]));
+  n_end_complex_polygon();
 }
 
 // The radio button: a round well with a dot of the accent.
 void n_relief_draw_radio(int x, int y, int s, double t, int active, N_Color) {
   t = clamp01(t);
   bool act = active != 0;
-  n_relief_well(x, y, s, s, s / 2.0, N_Relief::rgb(RELIEF_WELL), act, s < 16 ? 1 : 2);
-  if (t <= 0) return;
-  n_relief_rrect_line(x, y, s, s, s / 2.0, shown(N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_ACCENT), (float)t), act), 1);
-  n_relief_circle_fill(x + s / 2.0, y + s / 2.0, s * 5.0 / 22 * t, role(RELIEF_ACCENT, act));
+  int in = s < 16 ? 1 : 2;
+  N_Color edge = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_ACCENT), (float)t);
+  n_relief_edged(x, y, s, s, s / 2.0, shown(edge, act), role(RELIEF_WELL_INSET, act));
+  n_relief_rrect_fill(x + 1, y + 1 + in, s - 2, s - 2 - in, s / 2.0 - 1, role(RELIEF_WELL, act));
+  if (t > 0) n_relief_circle_fill(x + s / 2.0, y + s / 2.0, s * 5.0 / 22 * t, role(RELIEF_ACCENT, act));
 }
 
 // The switch: a well, filled with the accent when on, with a key in it. place: where that is, from the left.
@@ -355,18 +362,17 @@ void n_relief_draw_switch(int x, int y, int h, double place, int active, double 
   bool act = active != 0;
   double r = N_Relief::radius(RELIEF_RADIUS_KEY) * h / (N_Relief::size(RELIEF_CONTROL) - 10.0);
   if (r > N_Relief::radius(RELIEF_RADIUS_KEY)) r = N_Relief::radius(RELIEF_RADIUS_KEY);
-  n_relief_well(x, y, w, h, r, N_Relief::rgb(RELIEF_WELL), act, lip);
-  if (t > 0) {
-    N_Color well = N_Relief::rgb(RELIEF_WELL), under = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_INSET), N_Relief::rgb(RELIEF_ACCENT_LIP), (float)t);
-    n_relief_rrect_fill(x, y, w, h, r, shown(under, act));
-    n_relief_rrect_fill(x, y + lip, w, h - lip, r, shown(N_Relief::mix(well, N_Relief::rgb(RELIEF_ACCENT), (float)t), act));
-    n_relief_rrect_line(x, y, w, h, r, shown(under, act), 1);
-  }
-  int kw = h - 2 < w / 2 + 2 ? h - 2 : w / 2 + 2;
-  n_relief_key(x + 3 + (w - 6 - kw) * clamp01(place), y + 3, kw, h - 5, r > 4 ? r - 2 : 2, N_Relief::rgb(RELIEF_KEY), clamp01(press), act, lip);
+  N_Color edge = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_ACCENT_LIP), (float)t);
+  N_Color shade = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_INSET), N_Relief::rgb(RELIEF_ACCENT_LIP), (float)t);
+  N_Color fill = N_Relief::mix(N_Relief::rgb(RELIEF_WELL), N_Relief::rgb(RELIEF_ACCENT), (float)t);
+  n_relief_edged(x, y, w, h, r, shown(edge, act), shown(shade, act));
+  n_relief_rrect_fill(x + 1, y + 1 + lip, w - 2, h - 2 - lip, r > 1 ? r - 1 : 0, shown(fill, act));
+  // the key: 2px inside the edge, and its lip reaches the bottom one
+  double kw = w - 26.0 * h / (N_Relief::size(RELIEF_CONTROL) - 10);
+  n_relief_key(x + 3 + (w - 6 - kw) * clamp01(place), y + 3, kw, h - 4, r > 4 ? r - 2 : 2, N_Relief::rgb(RELIEF_KEY), clamp01(press), act, lip);
 }
 
-int n_relief_switch_width(int h) { return (h * 54 + 15) / 30; }
+int n_relief_switch_width(int h) { return h + 24 * h / (N_Relief::size(RELIEF_CONTROL) - 10); }
 
 // The slider: a thin well that fills with the accent, and a key to drag. Without one it is a meter.
 void n_relief_draw_slider(int x, int y, int w, int h, double pos, int thumb, int horizontal, int active,
@@ -376,20 +382,33 @@ void n_relief_draw_slider(int x, int y, int w, int h, double pos, int thumb, int
   int t = thumb ? (thick < 20 ? 6 : 8) : (thick > 16 ? 16 : thick);
   double r = thumb ? t / 2.0 : t * 0.35;
   double p = thumb ? thumb / 2.0 + pos * (len - thumb) : pos * len;
-  double tx = horizontal ? x : x + (w - t) / 2, ty = horizontal ? y + (h - t) / 2 : y;
-  n_relief_well(tx, ty, horizontal ? len : t, horizontal ? t : len, r, N_Relief::rgb(RELIEF_WELL), act, thumb ? 0 : 2);
-  double a = from_end ? p : 0, b = from_end ? len : p;
-  if (!thumb) { a += from_end ? 0 : 2; b -= from_end ? 2 : 0; }
-  double in = thumb ? 0 : 2, rr = r - in > 1 ? r - in : 1;
-  if (b - a > 1) {
-    if (rr > (b - a) / 2) rr = (b - a) / 2;
-    if (horizontal) n_relief_rrect_fill(tx + a, ty + in, b - a, t - 2 * in, rr, role(RELIEF_ACCENT, act));
-    else            n_relief_rrect_fill(tx + in, ty + a, t - 2 * in, b - a, rr, role(RELIEF_ACCENT, act));
+  int lip = N_Relief::size(RELIEF_LIP), k = thick < 22 + lip ? thick : 22 + lip;      // the key, across; lip included
+  int up = thumb && horizontal ? lip : 0;        // its face is in the middle of the track, the lip hangs below
+  int tx = horizontal ? x : x + (w - t) / 2, ty = horizontal ? y + (h - t - up) / 2 : y;
+  int a = (int)((from_end ? p : 0) + 0.5), b = (int)((from_end ? len : p) + 0.5);
+  if (thumb) {
+    n_relief_well(tx, ty, horizontal ? len : t, horizontal ? t : len, r, N_Relief::rgb(RELIEF_WELL), act, 0);
+    if (a < 1) a = 1;
+    if (b > len - 1) b = len - 1;
+    if (b > a) {                                 // cut straight at the key
+      if (horizontal) n_push_clip(tx + a, ty, b - a, t); else n_push_clip(tx, ty + a, t, b - a);
+      n_relief_rrect_fill(tx + 1, ty + 1, (horizontal ? len : t) - 2, (horizontal ? t : len) - 2, r - 1, role(RELIEF_ACCENT, act));
+      n_pop_clip();
+    }
+  } else {
+    n_relief_well(tx, ty, horizontal ? len : t, horizontal ? t : len, r, N_Relief::rgb(RELIEF_WELL), act, 2);
+    if (from_end) b -= 2; else a += 2;
+    double rr = r - 2 > 1 ? r - 2 : 1;
+    if (rr > (b - a) / 2.0) rr = (b - a) / 2.0;
+    if (b - a > 1) {
+      if (horizontal) n_relief_rrect_fill(tx + a, ty + 2, b - a, t - 4, rr, role(RELIEF_ACCENT, act));
+      else            n_relief_rrect_fill(tx + 2, ty + a, t - 4, b - a, rr, role(RELIEF_ACCENT, act));
+    }
+    return;
   }
-  if (!thumb) return;
-  int k = thick < 25 ? thick : 25;               // across; lip included
-  if (horizontal) n_relief_key(x + p - thumb / 2.0, y + (h - k) / 2, thumb, k, 6, N_Relief::rgb(RELIEF_KEY), down, act);
-  else            n_relief_key(x + (w - k) / 2, y + p - thumb / 2.0, k, thumb, 6, N_Relief::rgb(RELIEF_KEY), down, act);
+  double at = floor(p - thumb / 2.0 + 0.5);
+  if (horizontal) n_relief_key(x + at, y + (h - k) / 2, thumb, k, 6, N_Relief::rgb(RELIEF_KEY), down, act, k < 25 && k < 22 + lip ? -1 : lip);
+  else            n_relief_key(x + (w - k) / 2, y + at, k, thumb, 6, N_Relief::rgb(RELIEF_KEY), down, act, lip);
 }
 
 // Slanted stripes that say: this value is changing.
@@ -455,45 +474,36 @@ int n_relief_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
   return 1;
 }
 
-// How much of a shadow (blurred edge) reaches d pixels outside the edge.
-static double shadow_cover(double d, double blur) {
-  if (blur <= 0) return d < 0.5 ? 1 : 0;
-  double sigma = blur / 2.0;
-  return 0.5 * erfc(d / (sigma * 1.4142135623730951));
-}
-
-// How far a point is from the edge of a rounded box (negative: inside it).
-static double box_distance(double px, double py, double x, double y, double w, double h, double r) {
-  double qx = fabs(px - x - w / 2) - w / 2 + r, qy = fabs(py - y - h / 2) - h / 2 + r;
-  double ax = qx > 0 ? qx : 0, ay = qy > 0 ? qy : 0;
-  double in = qx > qy ? qx : qy;
-  return sqrt(ax * ax + ay * ay) + (in < 0 ? in : 0) - r;
+// How much of a blurred box covers a point, as CSS blurs it: along x and y on its own.
+// (The blur is wider than the corners: how round they are can't be seen.)
+static double blurred(double p, double from, double to, double blur) {
+  if (to <= from) return 0;
+  if (blur <= 0) return p >= from && p < to ? 1 : 0;
+  double s = blur / 2.0 * 1.4142135623730951;
+  return 0.5 * (erf((p - from) / s) - erf((p - to) / s));
 }
 
 // One layer: it is the only shadow there is, and only floating planes have it. On black it is a glow.
 struct Shadow {
-  double x, y, w, h, r, blur, alpha;
+  double x, y, w, h, blur, alpha;
   uchar ink[3];
   double reach;                                  // outside of the box
-  Shadow(double X, double Y, double W, double H, double R, double k) {
+  Shadow(double X, double Y, double W, double H, double k) {
     const Relief_Shadow &s = relief_shadows[N_Relief::theme()];
     double sp = s.spread * k;
     x = X + s.dx * k - sp; y = Y + s.dy * k - sp; w = W + 2 * sp; h = H + 2 * sp;
-    if (w < 1) w = 1;
-    if (h < 1) h = 1;
-    r = R * k + sp > 0 ? R * k + sp : 0;
     blur = s.blur * k; alpha = s.alpha;
     ink[0] = (uchar)(s.rgb >> 16); ink[1] = (uchar)(s.rgb >> 8); ink[2] = (uchar)s.rgb;
     int far = abs(s.dx) > abs(s.dy) ? abs(s.dx) : abs(s.dy);
     reach = (s.blur + s.spread + far) * k;
   }
-  double at(double px, double py) const { return alpha * shadow_cover(box_distance(px, py, x, y, w, h, r), blur); }
+  double at(double px, double py) const { return alpha * blurred(px, x, x + w, blur) * blurred(py, y, y + h, blur); }
 };
 
 // The box itself has to be drawn on top of it.
 void n_relief_shadow(int x, int y, int w, int h, double r) {
   if (w <= 0 || h <= 0) return;
-  Shadow s(x, y, w, h, r, 1);
+  Shadow s(x, y, w, h, 1);
   int pad = (int)ceil(s.reach);
   // four sides, the corners with those above and below
   int part[4][4] = { { x - pad, y - pad, w + 2 * pad, pad + (int)r }, { x - pad, y + h - (int)r, w + 2 * pad, pad + (int)r },
@@ -515,9 +525,9 @@ void n_relief_shadow(int x, int y, int w, int h, double r) {
 }
 
 void n_relief_shadow_pixels(int w, int h, int, double r, double scale, int &pad, std::vector<unsigned> &out) {
-  Shadow zero(0, 0, w, h, r, scale);
+  Shadow zero(0, 0, w, h, scale);
   pad = (int)ceil(zero.reach);
-  Shadow s(pad, pad, w, h, r, scale);
+  Shadow s(pad, pad, w, h, scale);
   int W = w + 2 * pad, H = h + 2 * pad;
   out.assign((size_t)W * H, 0);
   int corner = (int)ceil(r * scale);             // the popup hides all but its corners
