@@ -7,6 +7,8 @@ means that it only repairs that release: 26.12.01.01.
 
 - **Fixed:** on X11 with a window manager, a click outside an `N_Popover` (calendars, date
   fields) didn't close it unless it was on one of the program's own windows.
+- **Fixed:** `n_copy_offscreen()` ignored the clip region on X11, so a window that was redrawn
+  in part could lose what is on top of the copied picture.
 
 ## 26.12.02
 

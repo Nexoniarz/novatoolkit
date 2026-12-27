@@ -18,6 +18,9 @@
     Implementation of class N_X11_Cairo_Graphics_Driver.
 */
 
+#include <algorithm>
+#include <vector>
+#include <math.h>
 #include "N_X11_Cairo_Graphics_Driver.H"
 #include <NTK/platform.H>
 #include <cairo/cairo.h>
@@ -50,9 +53,32 @@ void N_X11_Cairo_Graphics_Driver::scale(float f) {
 
 void N_X11_Cairo_Graphics_Driver::copy_offscreen(int x, int y, int w, int h,
                                                   N_Offscreen pixmap, int srcx, int srcy) {
-  XCopyArea(n_display, pixmap, n_window, (GC)N_Graphics_Driver::default_driver().gc(),
+  GC copy_gc = (GC)N_Graphics_Driver::default_driver().gc();
+  // What is clipped is known to Cairo, not to X.
+  cairo_rectangle_list_t *clip = cairo_ ? cairo_copy_clip_rectangle_list(cairo_) : 0;
+  bool clipped = clip && clip->status == CAIRO_STATUS_SUCCESS;
+  if (clipped) {
+    std::vector<XRectangle> parts(clip->num_rectangles);
+    for (size_t i = 0; i < parts.size(); i++) {
+      const cairo_rectangle_t &r = clip->rectangles[i];
+      double left = r.x, top = r.y, right = r.x + r.width, bottom = r.y + r.height;
+      cairo_user_to_device(cairo_, &left, &top);
+      cairo_user_to_device(cairo_, &right, &bottom);
+      const double most = 32767;                 // X has 16 bits
+      left = std::min(std::max(rint(left), 0.), most);
+      top = std::min(std::max(rint(top), 0.), most);
+      parts[i].x = short(left);
+      parts[i].y = short(top);
+      parts[i].width = (unsigned short)(std::min(std::max(rint(right), left), most) - left);
+      parts[i].height = (unsigned short)(std::min(std::max(rint(bottom), top), most) - top);
+    }
+    XSetClipRectangles(n_display, copy_gc, 0, 0, parts.data(), int(parts.size()), Unsorted);
+  }
+  if (clip) cairo_rectangle_list_destroy(clip);
+  XCopyArea(n_display, pixmap, n_window, copy_gc,
             int(srcx*scale()), int(srcy*scale()),
             int(w*scale()), int(h*scale()), int(x*scale()), int(y*scale()));
+  if (clipped) XSetClipMask(n_display, copy_gc, None);
 }
 
 

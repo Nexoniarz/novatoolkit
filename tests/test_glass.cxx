@@ -1,5 +1,6 @@
 // See-through windows, N_Glass, n_alpha()
 #include "test.h"
+#include <memory>
 #include <NTK/N_Box.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Glass.H>
@@ -99,4 +100,31 @@ TEST(window_opacity) {
   CHECK(win.visible());
   win.hide();
   show(&win);
+}
+
+TEST(offscreen_copies_are_clipped) {
+  N_Offscreen red = n_create_offscreen(20, 20);
+  n_begin_offscreen(red);
+  n_rectf(0, 0, 20, 20, 255, 0, 0);
+  n_end_offscreen();
+
+  N_Image_Surface s(20, 20);
+  N_Surface_Device::push_current(&s);
+  n_rectf(0, 0, 20, 20, 0, 0, 255);
+  n_push_clip(4, 4, 6, 6);
+  n_copy_offscreen(0, 0, 20, 20, red, 0, 0);
+  n_pop_clip();
+  n_copy_offscreen(16, 16, 4, 4, red, 0, 0);     // not clipped any more
+  N_Surface_Device::pop_current();
+  n_delete_offscreen(red);
+
+  std::unique_ptr<N_RGB_Image> img(s.image());
+  int row = img->ld() ? img->ld() : img->data_w() * img->d(), scale = img->data_w() / 20;
+  auto is_red = [&](int x, int y) { return img->array[(y * row + x * img->d()) * scale + scale / 2 * img->d()] > 128; };
+  CHECK(is_red(6, 6));
+  CHECK(!is_red(1, 6));
+  CHECK(!is_red(6, 1));
+  CHECK(!is_red(13, 6));
+  CHECK(!is_red(6, 13));
+  CHECK(is_red(18, 18));
 }

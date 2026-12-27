@@ -296,6 +296,7 @@ void N_X11_Window_Driver::flush_double(int erase_overlay)
 #if NTK_USE_CAIRO
   cairo_t *cairo_ = ((N_Cairo_Graphics_Driver*)other_xid->driver())->cr();
   ((N_X11_Cairo_Graphics_Driver*)n_graphics_driver)->set_cairo(cairo_);
+  n_restore_clip();                              // the buffer still has the one of the last drawing
 #endif
   bool use_clip_box = true;
   if (pWindow->damage() & ~NTK_DAMAGE_EXPOSE) {
