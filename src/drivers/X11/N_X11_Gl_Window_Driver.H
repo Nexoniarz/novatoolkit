@@ -35,6 +35,7 @@ class N_X11_Gl_Window_Driver : public N_Gl_Window_Driver {
   void swap_interval(int) NTK_OVERRIDE;
   int swap_interval() const NTK_OVERRIDE;
   N_Gl_Choice *find(int m, const int *alistp) NTK_OVERRIDE;
+  N_Gl_Choice *find_blended(int m);
   GLContext create_gl_context(N_Window* window, const N_Gl_Choice* g) NTK_OVERRIDE;
   void set_gl_context(N_Window* w, GLContext context) NTK_OVERRIDE;
   void delete_gl_context(GLContext) NTK_OVERRIDE;

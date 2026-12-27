@@ -5,6 +5,8 @@ means that it only repairs that release: 26.12.01.01.
 
 ## Unreleased
 
+- **OpenGL in see-through windows:** on X11 an `N_Gl_Window` with `NTK_ALPHA` inside of a window
+  with `background_opacity()` below 1 is blended with the desktop too, by its alpha channel.
 - **Fixed:** on X11 with a window manager, a click outside an `N_Popover` (calendars, date
   fields) didn't close it unless it was on one of the program's own windows.
 - **Fixed:** `n_copy_offscreen()` ignored the clip region on X11, so a window that was redrawn

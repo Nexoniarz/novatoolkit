@@ -6,6 +6,7 @@
 #include <NTK/N_RGB_Image.H>
 #include <NTK/gl.h>
 #include <NTK/n_draw.H>
+#include <NTK/platform.H>
 
 struct Two_Colours : N_Gl_Window {                       // the lower half green, the upper one red
   int valids;
@@ -163,6 +164,52 @@ TEST(gl_window_draws_everything) {
   CHECK_EQ(at(43, 58), 0xffffffu);
   CHECK_EQ(at(58, 58), 0xff0000u);                // through the hole
 }
+
+#ifdef NTK_USE_X11
+TEST(gl_window_see_through) {                     // its alpha channel gets to the desktop
+  if (!n_x11_display()) return;                   // on Wayland
+  char name[24];
+  snprintf(name, sizeof(name), "_NET_WM_CM_S%d", n_screen);
+  Atom manager = XInternAtom(n_display, name, False);
+  if (XGetSelectionOwner(n_display, manager) != None) { printf("    (a real compositor runs here)\n"); return; }
+  Window us = XCreateSimpleWindow(n_display, RootWindow(n_display, n_screen), 0, 0, 1, 1, 0, 0, 0);
+  XSetSelectionOwner(n_display, manager, us, CurrentTime);
+  struct Half : N_Gl_Window {
+    Half() : N_Gl_Window(10, 10, 80, 80) { mode(NTK_RGB | NTK_DOUBLE | NTK_ALPHA); end(); }
+    void draw() override { glClearColor(0.5f, 0, 0, 0.5f); glClear(GL_COLOR_BUFFER_BIT); }
+  };
+  if (!N_Gl_Window::can_do(NTK_RGB | NTK_DOUBLE | NTK_ALPHA)) printf("    (no OpenGL here)\n");
+  else {
+    N_Double_Window win(100, 100);
+    Half gl;
+    win.end();
+    win.background_opacity(0.5);
+    show(&win);
+    wait_until([&] { return !win.damage() && !gl.damage(); });
+    CHECK(win.translucent());
+    XWindowAttributes a;
+    XGetWindowAttributes(n_display, n_xid(&gl), &a);
+    if (a.depth != 32) printf("    (no OpenGL with an alpha channel here)\n");
+    else {
+      auto pixel = [&] {
+        XImage *i = XGetImage(n_display, n_xid(&gl), 40, 40, 1, 1, AllPlanes, ZPixmap);
+        unsigned long v = i ? XGetPixel(i, 0, 0) : 0;
+        if (i) XDestroyImage(i);
+        return v;
+      };
+      CHECK(wait_until([&] { return pixel() >> 24 >= 0x7f && pixel() >> 24 <= 0x80; }, 5));
+      CHECK((pixel() >> 16 & 255) >= 0x7f && (pixel() >> 16 & 255) <= 0x80);
+    }
+    win.background_opacity(1);                    // and back
+    wait_until([&] { return !win.damage() && !gl.damage(); });
+    CHECK(!win.translucent());
+    XGetWindowAttributes(n_display, n_xid(&gl), &a);
+    CHECK(a.depth != 32 || DefaultDepth(n_display, n_screen) == 32);
+  }
+  XDestroyWindow(n_display, us);
+  XSync(n_display, False);
+}
+#endif
 
 TEST(gl_window_alone) {                           // a window of its own keeps drawing
   if (!N_Gl_Window::can_do(NTK_RGB | NTK_DEPTH | NTK_DOUBLE)) { printf("    (no OpenGL here)\n"); return; }

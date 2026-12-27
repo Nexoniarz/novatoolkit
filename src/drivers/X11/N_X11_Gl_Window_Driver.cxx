@@ -236,7 +236,52 @@ void N_X11_Gl_Window_Driver::redraw_overlay() {
 }
 
 
+// For OpenGL inside of a see-through window (N_Window::background_opacity()):
+// a visual with an alpha channel that a compositing manager looks at. GLX itself
+// prefers the ones without, as programs rarely mean their alpha for the desktop.
+N_Gl_Choice *N_X11_Gl_Window_Driver::find_blended(int m) {
+  static const int blended = 0x40000000;                // no mode of ours; only to find it again
+  if (N_Gl_Choice *known = find_begin(m | blended, 0)) return known;
+  XVisualInfo wanted;
+  wanted.screen = n_screen;
+  wanted.depth = 32;
+  wanted.c_class = TrueColor;
+  int count = 0;
+  XVisualInfo *all = XGetVisualInfo(n_display, VisualScreenMask | VisualDepthMask | VisualClassMask, &wanted, &count);
+  N_X11_Gl_Choice *found = 0;
+  for (int i = 0; i < count && !found; i++) {
+    int gl = 0, rgba = 0, twice = 0, alpha = 0, depth = 0, stencil = 0, samples = 0;
+    if (glXGetConfig(n_display, &all[i], GLX_USE_GL, &gl) || !gl) continue;
+    glXGetConfig(n_display, &all[i], GLX_RGBA, &rgba);
+    glXGetConfig(n_display, &all[i], GLX_DOUBLEBUFFER, &twice);
+    glXGetConfig(n_display, &all[i], GLX_ALPHA_SIZE, &alpha);
+    glXGetConfig(n_display, &all[i], GLX_DEPTH_SIZE, &depth);
+    glXGetConfig(n_display, &all[i], GLX_STENCIL_SIZE, &stencil);
+#    if defined(GLX_VERSION_1_1) && defined(GLX_SGIS_multisample)
+    glXGetConfig(n_display, &all[i], GLX_SAMPLES_SGIS, &samples);
+#    endif
+    if (!rgba || alpha < 8 || !twice != !(m & NTK_DOUBLE)) continue;
+    if (((m & NTK_DEPTH) && !depth) || ((m & NTK_STENCIL) && !stencil) || (!(m & NTK_MULTISAMPLE) && samples > 1)) continue;
+    XVisualInfo one;
+    one.visualid = all[i].visualid;
+    int n = 0;
+    found = new N_X11_Gl_Choice(m | blended, 0, first);
+    found->vis = XGetVisualInfo(n_display, VisualIDMask, &one, &n);
+    found->colormap = XCreateColormap(n_display, RootWindow(n_display, n_screen), found->vis->visual, AllocNone);
+    first = found;
+  }
+  if (all) XFree(all);
+  return found;
+}
+
+
 void N_X11_Gl_Window_Driver::before_show(int&) {
+  if ((mode() & NTK_ALPHA) && !alist() && pWindow->parent()) {
+    // The window around it may have become see-through, or the opposite, since the last time.
+    N_Gl_Choice *fitting = pWindow->top_window()->translucent() ? find_blended(mode()) : 0;
+    if (!fitting) fitting = find(mode(), 0);
+    if (fitting) g(fitting);
+  }
   N_X11_Gl_Choice *g = (N_X11_Gl_Choice*)this->g();
   N_X::make_xid(pWindow, g->vis, g->colormap);
 }
