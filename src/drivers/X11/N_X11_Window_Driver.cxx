@@ -63,6 +63,8 @@ N_X11_Window_Driver::N_X11_Window_Driver(N_Window *win)
   translucent_ = false;
   xlib_cairo_ = NULL;
   shadow_ = 0;
+  cut_ = 0;
+  cut_w_ = cut_h_ = cut_radius_ = 0;
 #endif
 }
 
@@ -256,6 +258,37 @@ void N_X11_Window_Driver::popup_shadow(double radius, int level) {
   XConfigureWindow(n_display, shadow_, CWSibling | CWStackMode, &c);
   move_shadow();
   XMapWindow(n_display, shadow_);
+}
+
+// Without a compositing manager there are no soft edges, but there are shapes.
+bool N_X11_Window_Driver::popup_corners(double radius) {
+  if (!shown() || pWindow->parent() || shape_data_) return false;
+  double s = Ntk::screen_driver()->scale(screen_num());
+  int W = (int)(pWindow->w() * s), H = (int)(pWindow->h() * s), r = (int)rint(radius * s);
+  if (r > W / 2) r = W / 2;
+  if (r > H / 2) r = H / 2;
+  Window xid = n_xid(pWindow);
+  if (xid == cut_ && W == cut_w_ && H == cut_h_ && r == cut_radius_) return true;
+  static int can_shape = -1;
+  if (can_shape < 0) {
+    int event = 0, error = 0;
+    can_shape = XShapeQueryExtension(n_display, &event, &error) != 0;
+  }
+  if (!can_shape || W < 1 || H < 1) return false;
+  std::vector<XRectangle> rows;
+  XRectangle row;
+  for (int y = 0; y < r; y++) {
+    double up = r - y - 0.5;
+    int gap = (int)rint(r - sqrt((double)r * r - up * up));
+    row.x = (short)gap; row.width = (unsigned short)(W - 2 * gap); row.height = 1;
+    row.y = (short)y; rows.push_back(row);
+    row.y = (short)(H - 1 - y); rows.push_back(row);
+  }
+  row.x = 0; row.y = (short)r; row.width = (unsigned short)W; row.height = (unsigned short)(H - 2 * r);
+  if (H > 2 * r) rows.push_back(row);
+  XShapeCombineRectangles(n_display, xid, ShapeBounding, 0, 0, &rows[0], (int)rows.size(), ShapeSet, Unsorted);
+  cut_ = xid; cut_w_ = W; cut_h_ = H; cut_radius_ = r;
+  return true;
 }
 
 void N_X11_Window_Driver::move_shadow() {
@@ -570,6 +603,7 @@ void N_X11_Window_Driver::hide() {
   if (hide_common()) return;
 # if NTK_USE_CAIRO
   drop_shadow();
+  cut_ = 0;
 # endif
   if (ip->region) N_Graphics_Driver::default_driver().XDestroyRegion(ip->region);
 # if USE_XFT && ! NTK_USE_CAIRO
@@ -596,6 +630,7 @@ void N_X11_Window_Driver::map() {
 void N_X11_Window_Driver::unmap() {
 #if NTK_USE_CAIRO
   drop_shadow();
+  cut_ = 0;
 #endif
   XUnmapWindow(n_display, n_xid(pWindow));
 }

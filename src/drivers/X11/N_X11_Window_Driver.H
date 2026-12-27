@@ -90,6 +90,9 @@ private:
   int shadow_w_, shadow_h_, shadow_pad_;
   int shadow_theme_;
   void popup_shadow(double radius, int level) NTK_OVERRIDE;
+  bool popup_corners(double radius) NTK_OVERRIDE;
+  Window cut_;                     // whose corners are cut, and how
+  int cut_w_, cut_h_, cut_radius_;
   void drop_shadow();
   void move_shadow();
 #endif

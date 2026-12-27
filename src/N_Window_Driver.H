@@ -139,6 +139,8 @@ public:
   virtual void clear_to_transparent() {}              // inside the clip
   // Puts a ReliefUI shadow under a translucent popup. Called whenever it is drawn.
   virtual void popup_shadow(double /*radius*/, int /*level*/) {}
+  // Cuts the corners off a popup that can't be translucent; false if that can't be done.
+  virtual bool popup_corners(double /*radius*/) { return false; }
   bool wants_translucency() {                         // popups: for their round corners
     return pWindow->background_opacity() < 1 ||
            (!pWindow->parent() && (pWindow->menu_window() || pWindow->tooltip_window()));

@@ -246,14 +246,15 @@ void n_relief_popup_box(N_Window *w, N_Color fill, bool edge) { theme().popup(w,
 
 void N_Theme::popup(N_Window *w, N_Color fill, bool edge) {
   N_Color line = N_Relief::rgb(RELIEF_KEY_EDGE);
+  double r = N_Relief::radius(RELIEF_RADIUS_KEY);
+  if (w->tooltip_window() && r > 6) r = 6;
   if (!w->translucent()) {
     n_rectf(0, 0, w->w(), w->h(), fill);
-    if (edge) { n_color(line); n_rect(0, 0, w->w(), w->h()); }
+    if (!N_Window_Driver::driver(w)->popup_corners(r)) r = 0;
+    if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, 1);
     return;
   }
   N_Window_Driver::driver(w)->clear_to_transparent();
-  double r = N_Relief::radius(RELIEF_RADIUS_KEY);
-  if (w->tooltip_window() && r > 6) r = 6;
   n_relief_rrect_fill(0, 0, w->w(), w->h(), r, fill);
   if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, 1);
   if (!w->tooltip_window()) N_Window_Driver::driver(w)->popup_shadow(r, 1);

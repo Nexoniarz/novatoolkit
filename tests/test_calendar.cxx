@@ -4,7 +4,11 @@
 #include <NTK/N_Calendar.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Popover.H>
+#include <NTK/N_Relief.H>
 #include <NTK/platform.H>
+#ifdef NTK_USE_X11
+#  include <X11/extensions/shape.h>
+#endif
 
 TEST(date_counts_days) {
   CHECK_EQ(N_Date(1, 1, 1).number(), 0L);
@@ -163,5 +167,41 @@ TEST(popover_does_not_wait_for_the_window_manager) {
     pop.close();
   }
   XCloseDisplay(manager);
+}
+
+// Without a compositing manager nothing is translucent, but the corners are cut off.
+TEST(popover_is_round_without_a_compositor) {
+  if (!n_x11_display() || !N_Relief::active()) return;
+  char name[24];
+  snprintf(name, sizeof(name), "_NET_WM_CM_S%d", n_screen);
+  if (XGetSelectionOwner(n_display, XInternAtom(n_display, name, False)) != None) {
+    printf("    (a compositor runs here)\n");
+    return;
+  }
+  N_Window win(200, 100);
+  N_Button open(10, 10, 80, 30, "Open");
+  win.end();
+  N_Popover pop(120, 80);
+  pop.end();
+  show(&win);
+  for (int H : { 80, 60 }) {                   // also after another size
+    pop.size(120, H);
+    pop.popup(&open);
+    wait_until([&] { return pop.shown() && !pop.damage(); });
+    CHECK(!pop.translucent());
+    float s = Ntk::screen_scale(pop.screen_num());
+    int n = 0, order = 0, widest = 0, bottom = 0, top = 1 << 20;
+    XRectangle *r = XShapeGetRectangles(n_display, n_xid(&pop), ShapeBounding, &n, &order);
+    for (int i = 0; i < n; i++) {
+      if (r[i].y == 0) top = r[i].width;
+      if (r[i].width > widest) widest = r[i].width;
+      if (r[i].y + r[i].height > bottom) bottom = r[i].y + r[i].height;
+    }
+    if (r) XFree(r);
+    CHECK_EQ(widest, int(120 * s));
+    CHECK_EQ(bottom, int(H * s));
+    CHECK(top < widest);
+    pop.close();
+  }
 }
 #endif
