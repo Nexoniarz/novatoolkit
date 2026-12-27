@@ -127,12 +127,18 @@ TEST(picture_gif_frame_beyond_screen) {
   CHECK_EQ(image.h(), 2);
 }
 
+static void say_nothing(const char *, ...) {}
+
 TEST(picture_gif_too_large) {
   const Bytes file = gif(65535, 65535, 65535, 65535, 10);
+  // on Windows an error is a dialog, which waits for somebody to close it
+  void (*const before)(const char *, ...) = Ntk::error;
+  Ntk::error = say_nothing;
   N_GIF_Image still(NULL, raw(file), file.size());
   CHECK(still.fail());
   N_Anim_GIF_Image moving(NULL, raw(file), file.size());
   CHECK(!moving.valid());
+  Ntk::error = before;
 }
 
 TEST(picture_svg_too_large) {
