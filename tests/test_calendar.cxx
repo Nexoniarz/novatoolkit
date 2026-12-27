@@ -4,6 +4,7 @@
 #include <NTK/N_Calendar.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Popover.H>
+#include <NTK/platform.H>
 
 TEST(date_counts_days) {
   CHECK_EQ(N_Date(1, 1, 1).number(), 0L);
@@ -129,3 +130,38 @@ TEST(date_input) {
   delete d;                                        // with its calendar open
   CHECK(!N_Popover::current());
 }
+
+#ifdef NTK_USE_X11
+static int refused;
+static int on_refused(Display *, XErrorEvent *) { refused = 1; return 0; }
+
+// A window manager shows windows when it gets round to it. A popover can't wait for
+// that: it needs the pointer at once, or no click outside closes it.
+TEST(popover_does_not_wait_for_the_window_manager) {
+  if (!n_x11_display()) return;                // Wayland
+  N_Window win(200, 100);
+  N_Button open(10, 10, 80, 30, "Open");
+  win.end();
+  N_Popover pop(120, 80);
+  pop.end();
+  show(&win);
+
+  Display *manager = XOpenDisplay(DisplayString(n_x11_display()));
+  CHECK(manager != 0);
+  if (!manager) return;
+  refused = 0;
+  int (*before)(Display *, XErrorEvent *) = XSetErrorHandler(on_refused);
+  XSelectInput(manager, DefaultRootWindow(manager), SubstructureRedirectMask);
+  XSync(manager, 0);
+  XSetErrorHandler(before);
+  if (!refused) {                              // there is no other one: we are it, and do nothing
+    pop.popup(&open);
+    XSync(n_x11_display(), 0);
+    int got = XGrabPointer(manager, DefaultRootWindow(manager), 0, 0, GrabModeAsync, GrabModeAsync,
+                           None, None, CurrentTime);
+    CHECK_EQ(got, AlreadyGrabbed);
+    pop.close();
+  }
+  XCloseDisplay(manager);
+}
+#endif

@@ -3,6 +3,11 @@
 Versions are dates: year, month, and which release of that month. A fourth part
 means that it only repairs that release: 26.12.01.01.
 
+## Unreleased
+
+- **Fixed:** on X11 with a window manager, a click outside an `N_Popover` (calendars, date
+  fields) didn't close it unless it was on one of the program's own windows.
+
 ## 26.12.02
 
 - **Your own themes:** `N_Theme` is the look of every widget, in one place. A theme

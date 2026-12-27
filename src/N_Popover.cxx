@@ -23,7 +23,7 @@ N_Popover::N_Popover(int W, int H) : N_Menu_Window(W, H) {
   color(N_Relief::color(RELIEF_KEY));
   box(NTK_FLAT_BOX);
   set_menu_window();
-  clear_border();
+  set_override();                              // X11: shown at once, so it can take the pointer; no border either
 }
 
 N_Popover::~N_Popover() { closed.clear(); hide(); }
