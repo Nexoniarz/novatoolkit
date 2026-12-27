@@ -123,27 +123,30 @@ void N_PNG_Image::load_png_(const char *name_png, int offset, const unsigned cha
   int channels;         // Number of color channels
   png_structp pp;       // PNG read pointer
   png_infop info = 0;   // PNG info pointers
-  png_bytep *rows;      // PNG row pointers
   n_png_memory png_mem_data;
   int from_memory = (buffer_png != NULL); // true if reading image from memory
 
   // Note: The file pointer fp must not be an automatic (stack) variable
   // to avoid potential clobbering by setjmp/longjmp (gcc: [-Wclobbered]).
-  // Hence the actual 'fp' is allocated with operator new.
+  // Hence what the error path needs is allocated with operator new.
 
-  FILE** fp = new FILE*;   // always allocate file pointer
-  *fp = NULL;
+  struct Kept {
+    FILE *file;
+    png_bytep *rows;       // PNG row pointers
+  } *kept = new Kept;
+  kept->file = NULL;
+  kept->rows = NULL;
 
   if (!from_memory) {
-    if ((*fp = n_fopen(name_png, "rb")) == NULL) {
+    if ((kept->file = n_fopen(name_png, "rb")) == NULL) {
       ld(ERR_FILE_ACCESS);
-      delete fp;
+      delete kept;
       return;
     }
-    if (offset > 0 && fseek(*fp, (long)offset, SEEK_SET) == -1) {
-      fclose(*fp);
+    if (offset > 0 && fseek(kept->file, (long)offset, SEEK_SET) == -1) {
+      fclose(kept->file);
       ld(ERR_FORMAT);
-      delete fp;
+      delete kept;
       return;
     }
   }
@@ -154,19 +157,20 @@ void N_PNG_Image::load_png_(const char *name_png, int offset, const unsigned cha
   if (pp) info = png_create_info_struct(pp);
   if (!pp || !info) {
     if (pp) png_destroy_read_struct(&pp, NULL, NULL);
-    if (!from_memory) fclose(*fp);
+    if (!from_memory) fclose(kept->file);
     Ntk::warning("Cannot allocate memory to read PNG file or data \"%s\".\n", display_name);
     w(0); h(0); d(0); ld(ERR_FORMAT);
-    delete fp;
+    delete kept;
     return;
   }
 
   if (setjmp(png_jmpbuf(pp))) {
     png_destroy_read_struct(&pp, &info, NULL);
-    if (!from_memory) fclose(*fp);
+    delete[] kept->rows;
+    if (!from_memory) fclose(kept->file);
     Ntk::warning("PNG file or data \"%s\" is too large or contains errors!\n", display_name);
     w(0); h(0); d(0); ld(ERR_FORMAT);
-    delete fp;
+    delete kept;
     return;
   }
 
@@ -177,7 +181,7 @@ void N_PNG_Image::load_png_(const char *name_png, int offset, const unsigned cha
     // Initialize the function pointer to the PNG read "engine"...
     png_set_read_fn (pp, (png_voidp) &png_mem_data, png_read_data_from_mem);
   } else {
-    png_init_io(pp, *fp); // Initialize the PNG file read "engine"...
+    png_init_io(pp, kept->file); // Initialize the PNG file read "engine"...
   }
 
   // Get the image dimensions and convert to grayscale or RGB...
@@ -214,24 +218,25 @@ void N_PNG_Image::load_png_(const char *name_png, int offset, const unsigned cha
     png_set_tRNS_to_alpha(pp);
 #  endif // HAVE_PNG_GET_VALID && HAVE_PNG_SET_TRNS_TO_ALPHA
 
-  if (((size_t)w()) * h() * d() > max_size() ) longjmp(png_jmpbuf(pp), 1);
+  if (!size_ok(w(), h(), d())) longjmp(png_jmpbuf(pp), 1);
   array = new uchar[w() * h() * d()];
   alloc_array = 1;
 
   // Allocate pointers...
-  rows = new png_bytep[h()];
+  kept->rows = new png_bytep[h()];
 
   for (i = 0; i < h(); i ++)
-    rows[i] = (png_bytep)(array + i * w() * d());
+    kept->rows[i] = (png_bytep)(array + i * w() * d());
 
   // Read the image, handling interlacing as needed...
   for (i = png_set_interlace_handling(pp); i > 0; i --)
-    png_read_rows(pp, rows, NULL, h());
+    png_read_rows(pp, kept->rows, NULL, h());
 
   if (channels == 4) Ntk::system_driver()->png_extra_rgba_processing((uchar*)array, w(), h());
 
   // Free memory and return...
-  delete[] rows;
+  delete[] kept->rows;
+  kept->rows = NULL;
 
   png_read_end(pp, info);
   png_destroy_read_struct(&pp, &info, NULL);
@@ -242,8 +247,8 @@ void N_PNG_Image::load_png_(const char *name_png, int offset, const unsigned cha
       si->add();
     }
   } else {
-    fclose(*fp);
+    fclose(kept->file);
   }
-  delete fp;
+  delete kept;
 #endif // HAVE_LIBPNG && HAVE_LIBZ
 }

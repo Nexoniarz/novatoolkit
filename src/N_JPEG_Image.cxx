@@ -320,7 +320,7 @@ void N_JPEG_Image::load_jpg_(const char *filename, const char *sharename, const 
   h(dinfo.output_height);
   d(dinfo.output_components);
 
-  if (((size_t)w()) * h() * d() > max_size() ) longjmp(jerr.errhand_, 1);
+  if (!size_ok(w(), h(), d())) longjmp(jerr.errhand_, 1);
   array = new uchar[w() * h() * d()];
   alloc_array = 1;
 

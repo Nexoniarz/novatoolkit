@@ -130,7 +130,7 @@ N_PNM_Image::N_PNM_Image(const char *filename)        // I - File to read
 
 //  printf("%s = %dx%dx%d\n", filename, w(), h(), d());
 
-  if (((size_t)w()) * h() * d() > max_size() ) {
+  if (!size_ok(w(), h(), d())) {
     Ntk::warning("PNM file \"%s\" is too large!\n", filename);
     fclose(fp);
     w(0); h(0); d(0); ld(ERR_FORMAT);

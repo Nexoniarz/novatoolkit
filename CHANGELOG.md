@@ -9,6 +9,10 @@ means that it only repairs that release: 26.12.01.01.
   fields) didn't close it unless it was on one of the program's own windows.
 - **Fixed:** `n_copy_offscreen()` ignored the clip region on X11, so a window that was redrawn
   in part could lose what is on top of the copied picture.
+- **Security:** picture files that lie about their size or their number of colours could write
+  outside of memory (PNG, BMP, PNM, JPEG, SVG) or end the program (GIF). All readers now use
+  the same check, `N_RGB_Image::size_ok()`.
+- **Fixed:** a PNG file that ends too early left a little memory behind.
 
 ## 26.12.02
 

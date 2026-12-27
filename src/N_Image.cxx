@@ -14,6 +14,7 @@
 //     https://www.fltk.org/bugs.php
 //
 
+#include <limits.h>
 #include <config.h>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
@@ -333,6 +334,15 @@ bool N_Image::register_images_done = false;
 // RGB image class...
 //
 size_t N_RGB_Image::max_size_ = ~((size_t)0);
+
+bool N_RGB_Image::size_ok(int W, int H, int D) {
+  if (W <= 0 || H <= 0 || D <= 0) return false;
+  // W * H and then * D can't pass 64 bits, as W * H is checked in between
+  unsigned long long bytes = (unsigned long long)W * (unsigned long long)H;
+  if (bytes > (unsigned long long)INT_MAX) return false;
+  bytes *= (unsigned long long)D;
+  return bytes <= (unsigned long long)INT_MAX && bytes <= (unsigned long long)max_size_;
+}
 
 int n_convert_pixmap(const char*const* cdata, uchar* out, N_Color bg);
 

@@ -289,9 +289,12 @@ void N_SVG_Image::init_(const char *name, const unsigned char *in_data, size_t l
   }
   counted_svg_image_->svg_image = nsvgParse((char*)data, "px", 96);
   if (in_data != data) free(data);
-  if (counted_svg_image_->svg_image->width != 0 && counted_svg_image_->svg_image->height != 0) {
-    w(int(counted_svg_image_->svg_image->width + 0.5));
-    h(int(counted_svg_image_->svg_image->height + 0.5));
+  // Compared as floats, since what doesn't fit into an int can't be converted. NaN fails as well.
+  const float most = 1e6f, svg_w = counted_svg_image_->svg_image->width, svg_h = counted_svg_image_->svg_image->height;
+  if (svg_w > 0 && svg_h > 0 && svg_w < most && svg_h < most &&
+      size_ok(int(svg_w + 1), int(svg_h + 1), 4)) {
+    w(int(svg_w + 0.5));
+    h(int(svg_h + 0.5));
     d(4);
     ld(0);
   }

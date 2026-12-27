@@ -190,7 +190,7 @@ void N_ICO_Image::load_ico_(N_Image_Reader &rdr, int id)
   h(icondirentry_[pickedID].bHeight);
   d(4);
 
-  if (((size_t)w()) * h() * d() > max_size()) {
+  if (!size_ok(w(), h(), d())) {
     Ntk::warning("ICO file \"%s\" is too large!\n", rdr.name());
     w(0); h(0); d(0);
     ld(ERR_FORMAT);

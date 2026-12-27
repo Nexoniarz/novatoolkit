@@ -391,6 +391,9 @@ public:
    \sa  void N_RGB_Image::max_size(size_t)
    */
   static size_t max_size() {return max_size_;}
+  /** Whether a picture of this size, with D bytes per pixel, may be loaded: it isn't empty, keeps
+   to max_size(), and all its offsets fit into an int. For sizes from files, which can claim anything. */
+  static bool size_ok(int W, int H, int D);
   /** Returns whether an image is an N_SVG_Image or not.
   This virtual method returns a pointer to the N_SVG_Image if this object is an instance of N_SVG_Image or NULL if not. */
   virtual N_SVG_Image *as_svg_image() { return NULL; }

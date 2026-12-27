@@ -685,6 +685,13 @@ void N_GIF_Image::load_gif_(N_Image_Reader &rdr, bool anim/*=false*/)
 
       // now read the LZW compressed image data
 
+      // an animation keeps the whole screen as RGBA
+      if (!N_RGB_Image::size_ok(Width, Height, anim ? 4 : 1) ||
+          (anim && !N_RGB_Image::size_ok(ScreenWidth, ScreenHeight, 4))) {
+        Ntk::warning("GIF file \"%s\" is too large or empty!\n", rdr.name());
+        ld(ERR_FORMAT);
+        return;
+      }
       Image = new uchar[Width*Height];
       lzw_decode(rdr, Image, Width, Height, CodeSize, ColorMapSize, Interlace);
       if (ld()) return; // CHECK_ERROR aborted already
@@ -732,7 +739,7 @@ void N_GIF_Image::load_gif_(N_Image_Reader &rdr, bool anim/*=false*/)
             memcpy(dst, src, xmax-xstart);
           }
           char **new_data = convert_to_xpm(moved_image, ScreenWidth, ScreenHeight, CMap, ColorMapSize, has_transparent ? transparent_pixel : -1);
-          data((const char **)new_data, Height + 2);
+          data((const char **)new_data, ScreenHeight + 2);
           alloc_data = 1;
           delete[] moved_image;
         } else {

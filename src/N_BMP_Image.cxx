@@ -254,6 +254,10 @@ void N_BMP_Image::load_bmp_(N_Image_Reader &rdr, int ico_height, int ico_width)
   if (colors_used == 0 && depth <= 8)
     colors_used = 1 << depth;
 
+  // More than a byte can choose from is never used, and the file says where the image begins.
+  if (colors_used < 0 || colors_used > 256) colors_used = 256;
+  memset(colormap, 0, sizeof(colormap));
+
   for (int i = 0; i < colors_used; i++) {
     // Read BGR color...
     colormap[i][0] = rdr.read_byte();
@@ -277,8 +281,9 @@ void N_BMP_Image::load_bmp_(N_Image_Reader &rdr, int ico_height, int ico_width)
   if (offbits) rdr.seek((unsigned int)offbits);
   CHECK_ERROR
 
-  if (((size_t)width) * height * bDepth > max_size() ) {
+  if (!size_ok(width, height, bDepth)) {
     Ntk::warning("BMP file \"%s\" is too large!\n", rdr.name());
+    w(0);
     ld(ERR_FORMAT);
     return;
   }

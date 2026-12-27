@@ -30,6 +30,7 @@ target_sources(ntk-tests PRIVATE
   test_language.cxx
   test_layout.cxx
   test_model.cxx
+  test_pictures.cxx
   test_relief.cxx
   test_rich.cxx
   test_signal.cxx
