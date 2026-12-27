@@ -26,6 +26,7 @@
 #include <config.h>
 #include "../../N_System_Driver.H"
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -52,7 +53,16 @@ public:
     return pmode == -1 ?  ::open(f, oflags) : ::open(f, oflags, pmode);
   }
   char *getenv(const char *v) NTK_OVERRIDE { return ::getenv(v); }
-  int putenv(const char *var) NTK_OVERRIDE {return ::putenv(strdup(var));}
+  // ::putenv() keeps the text itself, so each call would lose the one before.
+  int putenv(const char *var) NTK_OVERRIDE {
+    const char *equals = strchr(var, '=');
+    if (!equals) return ::unsetenv(var);
+    char *name = strndup(var, equals - var);
+    if (!name) return -1;
+    int ret = ::setenv(name, equals + 1, 1);
+    free(name);
+    return ret;
+  }
 #ifdef NTK_USE_UIKIT
   int system(const char*) NTK_OVERRIDE {return -1;}         // iOS has no shell
 #else
