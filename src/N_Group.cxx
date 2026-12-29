@@ -185,7 +185,13 @@ int N_Group::handle(int event) {
       if (o->takesevents() && !Ntk::event_inside(o) && send(o,NTK_SHORTCUT))
         return 1;
     }
-    if ((Ntk::event_key() == NTK_Enter || Ntk::event_key() == NTK_KP_Enter)) return navigation(NTK_Down);
+    // Enter goes to the next field, but only when no key of the whole window wants it. The group under the
+    // pointer is asked first, and knows only its own children.
+    if (!parent() && (Ntk::event_key() == NTK_Enter || Ntk::event_key() == NTK_KP_Enter)) {
+      N_Group *g = Ntk::focus() && contains(Ntk::focus()) ? Ntk::focus()->parent() : 0;
+      for (; g && g != this; g = g->parent()) if (g->navigation(NTK_Down)) return 1;
+      return navigation(NTK_Down);
+    }
     return 0;
 
   case NTK_ENTER:

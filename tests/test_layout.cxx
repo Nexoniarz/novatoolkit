@@ -11,6 +11,7 @@
 #include <NTK/N_Scroll.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Return_Button.H>
 #include <NTK/N_Theme.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
@@ -391,4 +392,33 @@ TEST(hidden_child_takes_no_room) {
   CHECK(wait_until([&] { return w.h() < both; }));
   a->show();
   CHECK(wait_until([&] { return w.h() == both; }));
+}
+
+// With the pointer over the fields, their layout took Enter to go to the next one.
+TEST(enter_presses_the_key_of_a_nested_layout) {
+  N_Double_Window w(300, 0);
+  N_Column *page = new N_Column;
+  N_Column *fields = new N_Column;
+  N_Input *first = new N_Input(0, 0, 0, 0);
+  N_Input *second = new N_Input(0, 0, 0, 0);
+  fields->end();
+  N_Row *keys = new N_Row;
+  N_Return_Button *ok = new N_Return_Button(0, 0, 0, 0, "OK");
+  keys->end();
+  page->end();
+  w.end();
+  w.content(page);
+  w.fit();
+  int pressed = 0;
+  ok->on([&] { pressed++; });
+  show(&w);
+  click(first);
+  CHECK(Ntk::focus() == first);
+  key(&w, NTK_Enter);
+  CHECK_EQ(pressed, 1);
+  CHECK(Ntk::focus() == first);
+  ok->deactivate();                                   // nobody wants it: to the next field, as before
+  key(&w, NTK_Enter);
+  CHECK_EQ(pressed, 1);
+  CHECK(Ntk::focus() == second);
 }

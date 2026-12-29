@@ -19,6 +19,8 @@ means that it only repairs that release: 26.12.01.01.
 - **Fixed:** `N_Browser` counted its height wrong after the theme or font changed; `line_box()` ignored `linespacing()`.
 - **Fixed:** `N_Grid::widget()` wrote past the end when given the row or column after the last one.
 - **Fixed:** functions given to `N_Task::post()` never ran in an app that had not used threads before.
+- **Fixed:** Enter presses an `N_Return_Button` also when the pointer is over a group with fields. It went to
+  the next field.
 - **Fixed:** measuring text right after its font was replaced used freed memory.
 - **Themes that look like other systems:** NTK comes with `material`, `cupertino`, `fluent`,
   `windows-classic`, `adwaita`, `breeze`, `nord`, `graphite` and `flat`. `NTK_THEME=material` tries one

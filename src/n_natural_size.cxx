@@ -59,6 +59,7 @@ void N_Widget::natural_size(int &W, int &H) {
   int lw, lh;
   label_size(this, lw, lh);
   if (!lw && !lh) { W = own_w_; H = own_h_; return; }
+  if (!box() && image() && !(label() && *label())) { W = lw; H = lh; return; }   // only a picture
   W = lw + Ntk::box_dw(box()) + 2 * label_pad();
   H = lh + Ntk::box_dh(box()) + label_pad();
   if (wraps(this) && lw > PLEASANT_LINE * labelsize()) {
