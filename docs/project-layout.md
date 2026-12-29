@@ -10,8 +10,6 @@ novatoolkit/
 │
 ├── include/
 │   ├── NTK/              public headers, installed as <NTK/...>
-│   ├── GL/glut.h         GLUT compatibility header
-│   ├── forms.h           XForms compatibility header
 │   └── mac_endianness.h  build helper for macOS universal binaries
 │
 ├── src/                  the toolkit itself

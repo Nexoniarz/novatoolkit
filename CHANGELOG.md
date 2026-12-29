@@ -5,6 +5,9 @@ means that it only repairs that release: 26.12.01.01.
 
 ## Unreleased
 
+- **Removed:** what kept programs for FLTK 1.x and older toolkits compiling: the XForms library (`ntk::forms`,
+  `NTK/forms.H`), GLUT (`NTK/glut.H`, `GL/glut.h`) and the options `NTK_BUILD_FORMS` and `NTK_INSTALL_LINKS`.
+  `N_Gl_Window` does what GLUT did.
 - **Layout is a part of every widget:** each one says how large it wants to be, how high at a given
   width, and how small it can get (`natural_size()`, `height_for()`, `least_width()`, `least_height()`). A label,
   font or picture that changes, or a child that is shown or hidden, makes the layouts around it place their children

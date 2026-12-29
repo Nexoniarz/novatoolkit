@@ -121,7 +121,7 @@ else(CMAKE_CROSSCOMPILING)
     _ntk_make_alias(ntk-options ntk::options)
     _ntk_make_alias(ntk-options-cmd ntk::options-cmd)
 
-    foreach(target cairo forms gl vulkan metal images jpeg png z)
+    foreach(target cairo gl vulkan metal images jpeg png z)
       _ntk_make_alias(ntk_${target} ntk::${target})
       _ntk_make_alias(ntk_${target}-shared ntk::${target}-shared)
     endforeach()

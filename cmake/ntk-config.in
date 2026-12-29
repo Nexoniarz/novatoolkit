@@ -107,8 +107,6 @@ Options telling what we are doing:
     [--use-vulkan]    use Vulkan (N_Vulkan_Window)
     [--use-metal]     use Metal (N_Metal_Window; macOS and iOS)
     [--use-images]    use extra image formats (PNG, JPEG)
-    [--use-glut]      use glut compatibility layer
-    [--use-forms]     use forms compatibility layer
     [--use-cairo]     use cairo graphics lib
 
 Options telling what information we request:
@@ -174,11 +172,8 @@ do
         --use-metal)
             use_metal=yes
             ;;
-        --use-gl | --use-glut)
+        --use-gl)
             use_gl=yes
-            ;;
-        --use-forms)
-            use_forms=yes
             ;;
         --use-images)
             use_images=yes
@@ -280,10 +275,6 @@ fi
 LDSTATIC="$libdir/libntk.a $LDLIBS"
 LDLIBS="-lntk$SHAREDSUFFIX $LDLIBS"
 
-if test x$use_forms = xyes; then
-    LDLIBS="-lntk_forms$SHAREDSUFFIX $LDLIBS"
-    LDSTATIC="$libdir/libntk_forms.a $LDSTATIC"
-fi
 
 if test x$use_vulkan = xyes; then
     LDLIBS="-lntk_vulkan$SHAREDSUFFIX $LDLIBS"
@@ -427,9 +418,6 @@ fi
 if test "$echo_libs" = "yes"; then
     USELIBS="$libdir/libntk.a"
 
-    if test x$use_forms = xyes; then
-        USELIBS="$libdir/libntk_forms.a $USELIBS"
-    fi
 
     if test x$use_vulkan = xyes; then
         USELIBS="$libdir/libntk_vulkan.a $USELIBS"

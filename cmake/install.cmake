@@ -44,10 +44,6 @@ install(DIRECTORY
     PATTERN "*.[hH]"
 )
 
-if(NTK_INSTALL_LINKS)
-  install(SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/install-symlinks.cmake)
-endif(NTK_INSTALL_LINKS)
-
 # generate NTKConfig.cmake for installed directory use
 set(INCLUDE_DIRS ${CMAKE_INSTALL_PREFIX}/include)
 if(NTK_HAVE_CAIRO)

@@ -106,8 +106,7 @@ cmake --build build
 ```
 
 Other libraries: `ntk::images` (PNG/JPEG/SVG/GIF loading), `ntk::gl` (OpenGL),
-`ntk::vulkan`, `ntk::metal` (macOS and iOS),
-`ntk::forms` (old XForms compatibility).
+`ntk::vulkan`, `ntk::metal` (macOS and iOS).
 
 Or without CMake:
 

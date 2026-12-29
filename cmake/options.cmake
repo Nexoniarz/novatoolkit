@@ -269,7 +269,6 @@ set(HAVE_LIBJPEG 1)
 #######################################################################
 
 if(UNIX)
-  option(NTK_INSTALL_LINKS "create backwards compatibility links" OFF)
   list(APPEND NTK_LDLIBS -lm)
   if(NOT APPLE AND NOT ANDROID)
     option(NTK_BACKEND_WAYLAND "support the Wayland backend" ON)
@@ -435,7 +434,6 @@ option(NTK_BUILD_SHARED_LIBS
 option(NTK_OPTION_PRINT_SUPPORT      "allow print support"        ON)
 option(NTK_OPTION_FILESYSTEM_SUPPORT "allow file system support"  ON)
 
-option(NTK_BUILD_FORMS        "Build forms compatibility library" ON)
 if(ANDROID OR IOS)                # the tools are for the desktop
   set(NTK_BUILD_NUID OFF CACHE BOOL "" FORCE)
   set(NTK_BUILD_NTK_OPTIONS OFF CACHE BOOL "" FORCE)
@@ -452,12 +450,6 @@ if(NTK_IS_TOPLEVEL)
   option(NTK_BUILD_TEST       "Build test/demo programs"          ON)
 else()
   option(NTK_BUILD_TEST       "Build test/demo programs"          OFF)
-endif()
-
-if(NTK_BUILD_FORMS)
-  set(NTK_HAVE_FORMS 1)
-else()
-  set(NTK_HAVE_FORMS 0)
 endif()
 
 #######################################################################

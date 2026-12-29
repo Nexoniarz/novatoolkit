@@ -165,16 +165,3 @@ configure_file(
   "${CMAKE_CURRENT_BINARY_DIR}/${CONFIG_H}"
   @ONLY
 )
-
-if(NTK_INSTALL_LINKS)
-  # Set PREFIX_INCLUDE to the proper value.
-  if(IS_ABSOLUTE ${NTK_INCLUDEDIR})
-    set(PREFIX_INCLUDE ${NTK_INCLUDEDIR})
-  else()
-    set(PREFIX_INCLUDE "${CMAKE_INSTALL_PREFIX}/${NTK_INCLUDEDIR}")
-  endif(IS_ABSOLUTE ${NTK_INCLUDEDIR})
-  configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/install-symlinks.cmake.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/install-symlinks.cmake"
-    @ONLY)
-endif(NTK_INSTALL_LINKS)

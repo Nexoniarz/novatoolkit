@@ -43,7 +43,7 @@
 #if HAVE_GL_GLU_H
 #  include <NTK/glu.h>  // for gluUnProject()
 #endif
-#include <NTK/glut.H> // for glutStrokeString() and glutStrokeLength()
+#include "gl_stroke_text.h"
 #include <stdlib.h>
 
 #ifndef GL_TEXTURE_RECTANGLE_ARB
@@ -503,7 +503,7 @@ void gl_texture_pile_height(int max)
 
 void N_Gl_Window_Driver::draw_string_legacy(const char* str, int n)
 {
-  draw_string_legacy_glut(str,  n);
+  draw_string_legacy_strokes(str,  n);
 }
 
 
@@ -592,10 +592,10 @@ void N_Gl_Window_Driver::draw_string_legacy_get_list(const char* str, int n) {
 }
 
 /* Platform-independent, no-texture, GL text drawing procedure when there's no OS support whatsoever:
- glutStrokeString() is used to draw text. It's possible to vary text size, but not text font,
+ Text of lines (gl_stroke_text.cxx) is used to draw text. It's possible to vary text size, but not text font,
  and only ASCII characters can be drawn.
  */
-void N_Gl_Window_Driver::draw_string_legacy_glut(const char* str, int n)
+void N_Gl_Window_Driver::draw_string_legacy_strokes(const char* str, int n)
 {
   uchar *str_nul = new uchar[n + 1];
   int m = 0;
@@ -608,7 +608,7 @@ void N_Gl_Window_Driver::draw_string_legacy_glut(const char* str, int n)
   n_graphics_driver->font_descriptor(gl_fontsize);
   N_Gl_Window *gwin = N_Window::current()->as_gl_window();
   gl_scale = (gwin ? gwin->pixels_per_unit() : 1);
-  float ratio = float(n_width((char*)str_nul, n) * gl_scale/glutStrokeLength(GLUT_STROKE_ROMAN, str_nul));
+  float ratio = float(n_width((char*)str_nul, n) * gl_scale/n_gl_stroke_length(str_nul));
   N_Surface_Device::pop_current();
 
   //setup matrices
@@ -633,7 +633,7 @@ void N_Gl_Window_Driver::draw_string_legacy_glut(const char* str, int n)
   glScalef (R/winw, R/winh, 1.0f);
   glTranslatef (-winw/R, -winh/R, 0.0f);
   glTranslatef(pos[0]*2/R, pos[1]*2/R, 0.0);
-  glutStrokeString(GLUT_STROKE_ROMAN, str_nul);
+  n_gl_stroke_draw(str_nul);
   float width = float(n_width((char*)str_nul));
   delete[] str_nul;
   glPopAttrib();

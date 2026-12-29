@@ -71,7 +71,7 @@ phone only.
 - **Tried on** Android 16, on a phone and in the emulator, not yet on older versions.
 - **OpenGL** is OpenGL ES 3: `N_Gl_Window` works with shaders, and NTK widgets can
   be on top of it (example: `gl-cube`). The old functions such
-  as `glBegin()` don't exist there, nor do `gl_draw()` and GLUT. Link `ntk::gl`.
+  as `glBegin()` don't exist there, nor does `gl_draw()`. Link `ntk::gl`.
 - **Vulkan:** `N_Vulkan_Window`, the same code as on the desktop. It is built for
   Android, but not tried on a phone yet.
 - **No PDF or printing** yet.

@@ -674,15 +674,11 @@ static const char *class_matcher[] = {
 /**
  Finish a group of widgets and optionally transform its children's coordinates.
 
- Implements the same functionality as N_Group::forms_end() from the forms
- compatibility library would have done:
+ Ends a group from a design of XForms (.fd):
 
  - resize the group to surround its children if the group's w() == 0
  - optionally flip the \p y coordinates of all children relative to the group's window
  - N_Group::end() the group
-
- \note Copied from forms_compatibility.cxx and modified as a static nuid
- function so we don't have to link to ntk_forms.
 
  \param[in]  g     the N_Group widget
  \param[in]  flip  flip children's \p y coordinates if true (non-zero)

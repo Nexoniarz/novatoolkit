@@ -90,10 +90,10 @@ public:
   virtual void waitGL() {} // support for gl_finish() function
   virtual void gl_visual(N_Gl_Choice*); // support for Ntk::gl_visual() function
   virtual void gl_start() {} // support for gl_start() function
-  virtual void* GetProcAddress(const char *procName); // support for glutGetProcAddress()
+  virtual void* GetProcAddress(const char *procName);
   virtual void draw_string_legacy(const char* str, int n); // support for gl_draw()
   void draw_string_legacy_get_list(const char* str, int n); // support for gl_draw()
-  static void draw_string_legacy_glut(const char* str, int n); // support for gl_draw()
+  static void draw_string_legacy_strokes(const char* str, int n); // support for gl_draw()
   virtual void get_list(N_Font_Descriptor*, int) {} // support for gl_draw() without textures
   virtual void gl_bitmap_font(N_Font_Descriptor *) {} // support for gl_font() without textures
   virtual int overlay_color(N_Color) {return 0;} // support for gl_color() with HAVE_GL_OVERLAY

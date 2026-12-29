@@ -402,7 +402,7 @@ void N_Cocoa_Gl_Window_Driver::apply_scissor() {
 
 
 /* Some old Apple hardware doesn't implement the GL_EXT_texture_rectangle extension.
- For it, draw_string_legacy_glut() is used to draw text. */
+ For it, draw_string_legacy_strokes() is used to draw text. */
 
 char *N_Cocoa_Gl_Window_Driver::alpha_mask_for_string(const char *str, int n, int w, int h, N_Fontsize fs)
 {

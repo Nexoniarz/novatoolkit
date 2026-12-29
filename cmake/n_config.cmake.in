@@ -38,15 +38,6 @@
 
 
 /*
- * NTK_HAVE_FORMS
- *
- * Do we have the Forms compatibility library available?
-*/
-
-#cmakedefine NTK_HAVE_FORMS 1
-
-
-/*
  * NTK_USE_X11
  *
  * Do we use X11 for the current platform?

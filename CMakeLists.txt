@@ -325,12 +325,6 @@ if(NTK_BUILD_SHARED_LIBS AND GENERATE_EXPORT_HEADERS)
       STATIC_DEFINE NTK_STATIC_LIB
     )
 
-    generate_export_header(ntk_forms_SHARED
-      BASE_NAME n_forms
-      EXPORT_FILE_NAME NTK/ntk_forms_export.h
-      STATIC_DEFINE NTK_STATIC_LIB
-    )
-
     generate_export_header(ntk_gl_SHARED
       BASE_NAME n_gl
       EXPORT_FILE_NAME NTK/ntk_gl_export.h
@@ -359,7 +353,6 @@ feature_summary(WHAT ALL DESCRIPTION "Configuration Summary for ${_descr} --\n")
 #                "title"               dir  build (bool)             option to set
 n_summary_build("Static libraries"    lib  TRUE                     "n/a")
 n_summary_build("Shared libraries"    lib  NTK_BUILD_SHARED_LIBS   NTK_BUILD_SHARED_LIBS)
-n_summary_build("The forms library"   lib  NTK_BUILD_FORMS         NTK_BUILD_FORMS)
 n_summary_build("The OpenGL library"  lib  NTK_USE_GL              NTK_BUILD_GL)
 n_summary_build("nuid"               bin  NTK_BUILD_NUID         NTK_BUILD_NUID)
 n_summary_build("ntk-options"        bin  NTK_BUILD_NTK_OPTIONS  NTK_BUILD_NTK_OPTIONS)
@@ -433,7 +426,7 @@ message(STATUS "End of Configuration Summary --\n")
 
 if(0) # debug built library and nuid targets
   message(STATUS "------------------------ TARGETS ------------------------")
-  foreach(tgt ntk nuid nuid-cmd options options-cmd images gl vulkan metal forms cairo jpeg png z)
+  foreach(tgt ntk nuid nuid-cmd options options-cmd images gl vulkan metal cairo jpeg png z)
     if(TARGET ntk::${tgt})
       message("Target: ntk::${tgt}")
       # n_debug_target(ntk::${tgt})

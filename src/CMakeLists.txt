@@ -543,32 +543,15 @@ set(CPPFILES
   ${DRIVER_FILES}
 )
 
-if(NTK_BUILD_FORMS)
-  set(FORMS_FILES
-    forms_compatibility.cxx
-    forms_bitmap.cxx
-    forms_free.cxx
-    forms_fselect.cxx
-    forms_pixmap.cxx
-    forms_timer.cxx
-  )
-else()
-  set(FORMS_FILES "")
-endif()
-
 set(GLCPPFILES
   N_Gl_Choice.cxx
   N_Gl_Device_Plugin.cxx
   N_Gl_Overlay.cxx
   N_Gl_Window.cxx
-  freeglut_geometry.cxx
-  freeglut_stroke_mono_roman.cxx
-  freeglut_stroke_roman.cxx
-  freeglut_teapot.cxx
   gl_draw.cxx
   gl_start.cxx
-  glut_compatibility.cxx
-  glut_font.cxx
+  gl_stroke_roman.cxx
+  gl_stroke_text.cxx
 )
 
 set(GL_DRIVER_FILES)
@@ -1083,13 +1066,6 @@ endif()
 
 #######################################################################
 
-if(NTK_BUILD_FORMS)
-  n_add_library(ntk_forms STATIC "${FORMS_FILES}")
-  target_link_libraries(ntk_forms PUBLIC ntk::ntk)
-endif()
-
-#######################################################################
-
 if(0)
   message(STATUS "----------------------   ntk_images   -----------------------")
   n_debug_var(NTK_JPEG_LIBRARIES)
@@ -1159,13 +1135,6 @@ if(NTK_BUILD_SHARED_LIBS AND NOT MSVC)
 
   n_add_library(ntk SHARED "${SHARED_FILES}")
   add_optional_libs(ntk-shared)
-
-  ###################################################################
-
-  if(NTK_BUILD_FORMS)
-    n_add_library(ntk_forms SHARED "${FORMS_FILES}")
-    target_link_libraries(ntk_forms-shared PUBLIC ntk::ntk-shared)
-  endif()
 
   ###################################################################
 
