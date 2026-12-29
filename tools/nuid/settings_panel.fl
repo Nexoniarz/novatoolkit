@@ -76,7 +76,7 @@ decl {\#include "nuid_filename.h"} {public local
 decl {\#include <NTK/n_string_functions.h>} {public local
 }
 
-decl {\#include <NTK/N_Scheme_Choice.H>} {public local
+decl {\#include <NTK/N_Theme_Choice.H>} {public local
 }
 
 decl {\#include <NTK/N_Preferences.H>} {private global
@@ -94,8 +94,8 @@ decl {\#include <string.h>} {private global
 decl {\#include "../../src/flstring.h"} {private global
 }
 
-decl {void init_scheme(void);} {
-  comment {// initialize the scheme from preferences} public global
+decl {void init_theme(void);} {
+  comment {// use the theme from preferences} public global
 }
 
 decl {extern struct N_Menu_Item *dbmanager_item;} {public local
@@ -104,7 +104,7 @@ decl {extern struct N_Menu_Item *dbmanager_item;} {public local
 decl {extern void i18n_cb(N_Choice *,void *);} {public local
 }
 
-decl {void scheme_cb(N_Scheme_Choice *, void *);} {public local
+decl {void theme_cb(N_Theme_Choice *, void *);} {public local
 }
 
 decl {int w_settings_shell_list_selected;} {public local
@@ -164,12 +164,12 @@ Function {make_settings_window()} {open
           callback {propagate_load(o, v);} open
           xywh {156 105 169 34}
         } {
-          N_Choice scheme_choice {
-            label {Scheme: }
-            callback scheme_cb open
+          N_Choice theme_choice {
+            label {Theme: }
+            callback theme_cb open
             xywh {156 105 156 34} down_box BORDER_BOX labelfont 1 labelsize 13
-            code0 {init_scheme();}
-            class N_Scheme_Choice
+            code0 {init_theme();}
+            class N_Theme_Choice
           } {}
           N_Box {} {
             xywh {312 105 13 34} hide resizable

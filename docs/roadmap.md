@@ -113,7 +113,7 @@ See [building-apps.md](building-apps.md).
 - More C++ modernization of the API where it helps (std::string, RAII),
   without breaking simple code
 - Shared libraries by default
-- [x] `ntk-port`: turns FLTK app code into NTK code
+- [x] `ntk-port`: turns FLTK app code into NTK code, once; NTK itself is not compatible with FLTK
 - [x] Automated test suite (ctest, headless, X11 and Wayland)
 - [x] CI: GitHub Actions, Linux and Wine on every push; a real Windows and
       macOS by hand

@@ -580,44 +580,6 @@ enum N_Boxtype { // boxtypes (if you change these you must also change n_boxtype
   _FL_OSHADOW_BOX,              ///< see figure [Standard Box Types](@ref boxTypesImage), use NTK_OSHADOW_BOX
   _FL_OVAL_FRAME,               ///< see figure [Standard Box Types](@ref boxTypesImage), use NTK_OVAL_FRAME
   _FL_OFLAT_BOX,                ///< see figure [Standard Box Types](@ref boxTypesImage), use NTK_OFLAT_BOX
-  _FL_PLASTIC_UP_BOX,           ///< plastic version of NTK_UP_BOX, use NTK_PLASTIC_UP_BOX
-  _FL_PLASTIC_DOWN_BOX,         ///< plastic version of NTK_DOWN_BOX, use NTK_PLASTIC_DOWN_BOX
-  _FL_PLASTIC_UP_FRAME,         ///< plastic version of NTK_UP_FRAME, use NTK_PLASTIC_UP_FRAME
-  _FL_PLASTIC_DOWN_FRAME,       ///< plastic version of NTK_DOWN_FRAME, use NTK_PLASTIC_DOWN_FRAME
-  _FL_PLASTIC_THIN_UP_BOX,      ///< plastic version of NTK_THIN_UP_BOX, use NTK_PLASTIC_THIN_UP_BOX
-  _FL_PLASTIC_THIN_DOWN_BOX,    ///< plastic version of NTK_THIN_DOWN_BOX, use NTK_PLASTIC_THIN_DOWN_BOX
-  _FL_PLASTIC_ROUND_UP_BOX,     ///< plastic version of NTK_ROUND_UP_BOX, use NTK_PLASTIC_ROUND_UP_BOX
-  _FL_PLASTIC_ROUND_DOWN_BOX,   ///< plastic version of NTK_ROUND_DOWN_BOX, use NTK_PLASTIC_ROUND_DOWN_BOX
-  _FL_GTK_UP_BOX,               ///< gtk+ version of NTK_UP_BOX, use NTK_GTK_UP_BOX
-  _FL_GTK_DOWN_BOX,             ///< gtk+ version of NTK_DOWN_BOX, use NTK_GTK_DOWN_BOX
-  _FL_GTK_UP_FRAME,             ///< gtk+ version of NTK_UP_FRAME, use NTK_GTK_UP_FRAME
-  _FL_GTK_DOWN_FRAME,           ///< gtk+ version of NTK_DOWN_FRAME, use NTK_GTK_DOWN_FRAME
-  _FL_GTK_THIN_UP_BOX,          ///< gtk+ version of NTK_THIN_UP_BOX, use NTK_GTK_THIN_UP_BOX
-  _FL_GTK_THIN_DOWN_BOX,        ///< gtk+ version of NTK_THIN_DOWN_BOX, use NTK_GTK_THIN_DOWN_BOX
-  _FL_GTK_THIN_UP_FRAME,        ///< gtk+ version of NTK_THIN_UP_FRAME, use NTK_GTK_THIN_UP_FRAME
-  _FL_GTK_THIN_DOWN_FRAME,      ///< gtk+ version of NTK_THIN_DOWN_FRAME, use NTK_GTK_THIN_DOWN_FRAME
-  _FL_GTK_ROUND_UP_BOX,         ///< gtk+ version of NTK_ROUND_UP_BOX, use NTK_GTK_ROUND_UP_BOX
-  _FL_GTK_ROUND_DOWN_BOX,       ///< gtk+ version of NTK_ROUND_DOWN_BOX, use NTK_GTK_ROUND_DOWN_BOX
-  _FL_GLEAM_UP_BOX,             ///< gleam version of NTK_UP_BOX, use NTK_GLEAM_UP_BOX
-  _FL_GLEAM_DOWN_BOX,           ///< gleam version of NTK_DOWN_BOX, use NTK_GLEAM_DOWN_BOX
-  _FL_GLEAM_UP_FRAME,           ///< gleam version of NTK_UP_FRAME, use NTK_GLEAM_UP_FRAME
-  _FL_GLEAM_DOWN_FRAME,         ///< gleam version of NTK_DOWN_FRAME, use NTK_GLEAM_DOWN_FRAME
-  _FL_GLEAM_THIN_UP_BOX,        ///< gleam version of NTK_THIN_UP_BOX, use NTK_GLEAM_THIN_UP_BOX
-  _FL_GLEAM_THIN_DOWN_BOX,      ///< gleam version of NTK_THIN_DOWN_BOX, use NTK_GLEAM_THIN_DOWN_BOX
-  _FL_GLEAM_ROUND_UP_BOX,       ///< gleam version of NTK_ROUND_UP_BOX, use NTK_GLEAM_ROUND_UP_BOX
-  _FL_GLEAM_ROUND_DOWN_BOX,     ///< gleam version of NTK_ROUND_DOWN_BOX, use NTK_GLEAM_ROUND_DOWN_BOX
-  _FL_OXY_UP_BOX,               ///< oxy version of NTK_UP_BOX, use NTK_OXY_UP_BOX
-  _FL_OXY_DOWN_BOX,             ///< oxy version of NTK_DOWN_BOX, use NTK_OXY_DOWN_BOX
-  _FL_OXY_UP_FRAME,             ///< oxy version of NTK_UP_FRAME, use NTK_OXY_UP_FRAME
-  _FL_OXY_DOWN_FRAME,           ///< oxy version of NTK_DOWN_FRAME, use NTK_OXY_DOWN_FRAME
-  _FL_OXY_THIN_UP_BOX,          ///< oxy version of NTK_THIN_UP_BOX, use NTK_OXY_THIN_UP_BOX
-  _FL_OXY_THIN_DOWN_BOX,        ///< oxy version of NTK_THIN_DOWN_BOX, use NTK_OXY_THIN_DOWN_BOX
-  _FL_OXY_THIN_UP_FRAME,        ///< oxy version of NTK_THIN_UP_FRAME, use NTK_OXY_THIN_UP_FRAME
-  _FL_OXY_THIN_DOWN_FRAME,      ///< oxy version of NTK_THIN_DOWN_FRAME, use NTK_OXY_THIN_DOWN_FRAME
-  _FL_OXY_ROUND_UP_BOX,         ///< oxy version of NTK_ROUND_UP_BOX, use NTK_OXY_ROUND_UP_BOX
-  _FL_OXY_ROUND_DOWN_BOX,       ///< oxy version of NTK_ROUND_DOWN_BOX, use NTK_OXY_ROUND_DOWN_BOX
-  _FL_OXY_BUTTON_UP_BOX,        ///< NTK_OXY_BUTTON_UP_BOX (new boxtype ?), use NTK_OXY_BUTTON_UP_BOX
-  _FL_OXY_BUTTON_DOWN_BOX,      ///< NTK_OXY_BUTTON_DOWN_BOX (new boxtype ?), use NTK_OXY_BUTTON_DOWN_BOX
   NTK_FREE_BOXTYPE,              ///< the first free box type for creation of new box types
   NTK_MAX_BOXTYPE = 255          ///< highest legal index for a box type
 };
@@ -645,52 +607,6 @@ extern NTK_EXPORT N_Boxtype n_define_FL_OVAL_BOX();
 #define NTK_OSHADOW_BOX (N_Boxtype)(n_define_FL_OVAL_BOX()+1)
 #define NTK_OVAL_FRAME (N_Boxtype)(n_define_FL_OVAL_BOX()+2)
 #define NTK_OFLAT_BOX (N_Boxtype)(n_define_FL_OVAL_BOX()+3)
-
-extern NTK_EXPORT N_Boxtype n_define_FL_PLASTIC_UP_BOX();
-#define NTK_PLASTIC_UP_BOX n_define_FL_PLASTIC_UP_BOX()
-#define NTK_PLASTIC_DOWN_BOX (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+1)
-#define NTK_PLASTIC_UP_FRAME (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+2)
-#define NTK_PLASTIC_DOWN_FRAME (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+3)
-#define NTK_PLASTIC_THIN_UP_BOX (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+4)
-#define NTK_PLASTIC_THIN_DOWN_BOX (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+5)
-#define NTK_PLASTIC_ROUND_UP_BOX (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+6)
-#define NTK_PLASTIC_ROUND_DOWN_BOX (N_Boxtype)(n_define_FL_PLASTIC_UP_BOX()+7)
-
-extern NTK_EXPORT N_Boxtype n_define_FL_GTK_UP_BOX();
-#define NTK_GTK_UP_BOX n_define_FL_GTK_UP_BOX()
-#define NTK_GTK_DOWN_BOX (N_Boxtype)(n_define_FL_GTK_UP_BOX()+1)
-#define NTK_GTK_UP_FRAME (N_Boxtype)(n_define_FL_GTK_UP_BOX()+2)
-#define NTK_GTK_DOWN_FRAME (N_Boxtype)(n_define_FL_GTK_UP_BOX()+3)
-#define NTK_GTK_THIN_UP_BOX (N_Boxtype)(n_define_FL_GTK_UP_BOX()+4)
-#define NTK_GTK_THIN_DOWN_BOX (N_Boxtype)(n_define_FL_GTK_UP_BOX()+5)
-#define NTK_GTK_THIN_UP_FRAME (N_Boxtype)(n_define_FL_GTK_UP_BOX()+6)
-#define NTK_GTK_THIN_DOWN_FRAME (N_Boxtype)(n_define_FL_GTK_UP_BOX()+7)
-#define NTK_GTK_ROUND_UP_BOX (N_Boxtype)(n_define_FL_GTK_UP_BOX()+8)
-#define NTK_GTK_ROUND_DOWN_BOX (N_Boxtype)(n_define_FL_GTK_UP_BOX()+9)
-
-extern NTK_EXPORT N_Boxtype n_define_FL_GLEAM_UP_BOX();
-#define NTK_GLEAM_UP_BOX n_define_FL_GLEAM_UP_BOX()
-#define NTK_GLEAM_DOWN_BOX (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+1)
-#define NTK_GLEAM_UP_FRAME (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+2)
-#define NTK_GLEAM_DOWN_FRAME (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+3)
-#define NTK_GLEAM_THIN_UP_BOX (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+4)
-#define NTK_GLEAM_THIN_DOWN_BOX (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+5)
-#define NTK_GLEAM_ROUND_UP_BOX (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+6)
-#define NTK_GLEAM_ROUND_DOWN_BOX (N_Boxtype)(n_define_FL_GLEAM_UP_BOX()+7)
-
-extern NTK_EXPORT N_Boxtype n_define_FL_OXY_UP_BOX();
-#define NTK_OXY_UP_BOX n_define_FL_OXY_UP_BOX()
-#define NTK_OXY_DOWN_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+1)
-#define NTK_OXY_UP_FRAME (N_Boxtype)(n_define_FL_OXY_UP_BOX()+2)
-#define NTK_OXY_DOWN_FRAME (N_Boxtype)(n_define_FL_OXY_UP_BOX()+3)
-#define NTK_OXY_THIN_UP_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+4)
-#define NTK_OXY_THIN_DOWN_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+5)
-#define NTK_OXY_THIN_UP_FRAME (N_Boxtype)(n_define_FL_OXY_UP_BOX()+6)
-#define NTK_OXY_THIN_DOWN_FRAME (N_Boxtype)(n_define_FL_OXY_UP_BOX()+7)
-#define NTK_OXY_ROUND_UP_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+8)
-#define NTK_OXY_ROUND_DOWN_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+9)
-#define NTK_OXY_BUTTON_UP_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+10)
-#define NTK_OXY_BUTTON_DOWN_BOX (N_Boxtype)(n_define_FL_OXY_UP_BOX()+11)
 
 #endif // ! NTK_DOXYGEN
 

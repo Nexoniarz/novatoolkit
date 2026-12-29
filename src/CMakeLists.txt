@@ -88,8 +88,7 @@ set(CPPFILES
   N_Return_Button.cxx
   N_Roller.cxx
   N_Round_Button.cxx
-  N_Scheme.cxx
-  N_Scheme_Choice.cxx
+  N_Theme_Choice.cxx
   N_Screen_Driver.cxx
   N_Scroll.cxx
   N_Scrollbar.cxx
@@ -163,7 +162,6 @@ set(CPPFILES
   n_engraved_label.cxx
   n_file_dir.cxx
   n_font.cxx
-  n_gleam.cxx
   n_relief_boxes.cxx
   n_relief_export.cxx
   n_relief_portal.cxx
@@ -207,14 +205,11 @@ set(CPPFILES
   N_Split_View.cxx
   N_Shell_Window.cxx
   N_Task.cxx
-  n_gtk.cxx
   n_labeltype.cxx
   n_line_layout.cxx
   n_open_uri.cxx
   n_oval_box.cxx
   n_overlay.cxx
-  n_oxy.cxx
-  n_plastic.cxx
   n_read_image.cxx
   n_rect.cxx
   n_round_box.cxx

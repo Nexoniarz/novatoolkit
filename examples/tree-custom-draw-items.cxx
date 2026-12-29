@@ -19,7 +19,7 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Tree.H>
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 
 #ifndef MAX
 #define MAX(a,b) ((a)>(b))?(a):(b)
@@ -120,7 +120,6 @@ void Timer_CB(void *data) {
 }
 
 int main(int argc, char *argv[]) {
-  Ntk::scheme("gtk+"); // default scheme: can be overridden by commandline
   N_Tree *tree = 0;
   N_Double_Window *win = new N_Double_Window(350, 450, "Tree Custom Draw Items");
   win->begin();
@@ -179,7 +178,7 @@ int main(int argc, char *argv[]) {
 
     // Create the scheme choice box
 
-    new N_Scheme_Choice((win->w() - 130) / 2, win->h() - 40, 130, 30, "Scheme: ");
+    new N_Theme_Choice((win->w() - 130) / 2, win->h() - 40, 130, 30, "Theme: ");
 
     // Set up a timer to keep time in tree updated
     Ntk::add_timeout(0.2, Timer_CB, (void*)tree);

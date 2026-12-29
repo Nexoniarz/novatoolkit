@@ -378,7 +378,6 @@ void run_autodoc(const N_String &target_dir) {
   N_Margin xrow_margin(NTK_SNAP_TO_WINDOW, 14, NTK_SNAP_TO_WINDOW, 4);
   N_Margin row_blend(0, 10, 0, 10);
 
-//  Ntk::scheme("gtk+");
 
   // Create a silly project that contains all widgets that we want to document
   new_project(false);

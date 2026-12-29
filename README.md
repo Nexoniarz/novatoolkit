@@ -5,7 +5,7 @@ It draws its own widgets, has almost no dependencies, and runs natively on
 **X11 and Wayland**, Windows, macOS, BSD, Android and iOS.
 
 NTK started as a hard fork of [FLTK](https://www.fltk.org) 1.4.5 and is now
-developed as its own toolkit: own names, own layout, own direction.
+its own toolkit, with its own names, layout, themes and direction. It is not compatible with FLTK.
 
 > **Version 26.12.02** (year, month, release). NTK draws with its own look,
 > [ReliefUI](docs/relief.md), and its tests run on all the systems below.

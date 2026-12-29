@@ -1754,7 +1754,6 @@ RebuildTree();
 /*tree->show_self();*/} {}
   code {// NTK stuff
 
-//Ntk::scheme("gtk+");
 
 N_Tooltip::size(10);           // small font for tooltips
 

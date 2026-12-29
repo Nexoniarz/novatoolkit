@@ -365,7 +365,8 @@ bool n_relief_coming() {
   if (applied) return true;
   if (n_scheme_chosen) return Ntk::is_scheme("relief") != 0;
   const char *env = n_getenv("NTK_SCHEME");
-  return !env || !*env || !strcmp(env, "relief");
+  extern bool n_scheme_is_classic(const char *);
+  return !env || !n_scheme_is_classic(env);
 }
 
 N_Color N_Relief::color(Relief_Role role) {

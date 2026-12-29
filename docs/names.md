@@ -6,7 +6,7 @@ or other libraries.
 | Kind | NTK | Example |
 |---|---|---|
 | Classes and types | `N_` | `N_Window`, `N_Button`, `N_Color` |
-| Toolkit-wide functions | `Ntk::` | `Ntk::run()`, `Ntk::scheme("gtk+")` |
+| Toolkit-wide functions | `Ntk::` | `Ntk::run()`, `Ntk::add_timeout()` |
 | Drawing and utility functions | `n_` | `n_color()`, `n_rectf()`, `n_draw()` |
 | Constants, enums, macros | `NTK_` | `NTK_RED`, `NTK_BOLD`, `NTK_UP_BOX` |
 | Headers | `<NTK/...>` | `#include <NTK/N_Window.H>` |
@@ -19,8 +19,8 @@ template parameters and macros (`template <int N>`, `#define N 10`).
 
 ## Coming from FLTK
 
-NTK started as FLTK 1.4.5, so FLTK knowledge and code carry over with a
-mechanical rename:
+NTK started as FLTK 1.4.5 with other names, and has gone its own way since. It is not compatible with
+FLTK and doesn't try to be. Most names still follow from FLTK's:
 
 | FLTK | NTK |
 |---|---|
@@ -35,10 +35,10 @@ mechanical rename:
 | FLUID, `fluid`, `fltk_run_fluid()` | NUID, `nuid`, `ntk_run_nuid()` |
 
 `build/bin/ntk-port my-app` shows what would change in a program, and `--write`
-changes it. It also lists the lines to look at yourself.
+changes it. It also lists the lines to look at yourself: what NTK doesn't have (XForms, GLUT, FLTK's schemes)
+or counts differently. After that, the [changelog](../CHANGELOG.md) says what behaves differently.
 
 The exact rules NTK itself was converted with are in `tools/ntk-port/`. NUID opens `.fl` design files with either `FL_` or `NTK_`
 names.
 
-Since the fork, NTK and FLTK develop separately: new NTK features have no
-FLTK equivalent, and FLTK changes are not merged automatically.
+FLTK's changes are not merged automatically.

@@ -97,8 +97,6 @@ void N_Light_Button::draw() {
   // determine the color of the check mark or radio button (circle)
 
   N_Color check_color = selection_color(); // default = selection color
-  if (Ntk::is_scheme("gtk+"))
-    check_color = NTK_SELECTION_COLOR;       // exception for gtk+
   if (!active_r())
     check_color = n_inactive(check_color);
   // select a color with enough contrast
@@ -122,8 +120,6 @@ void N_Light_Button::draw() {
     switch (down_box()) {
       case NTK_DOWN_BOX :
       case NTK_UP_BOX :
-      case _FL_PLASTIC_DOWN_BOX :
-      case _FL_PLASTIC_UP_BOX :
         // Check box...
         draw_box(down_box(), cx, cy, W, W, NTK_BACKGROUND2_COLOR);
         if (value()) {
@@ -162,13 +158,7 @@ void N_Light_Button::draw() {
     int ww = W/2+1;
     int xx = dx;
     if (w()<ww+2*xx) xx = (w()-ww)/2;
-    if (Ntk::is_scheme("plastic")) {
-      col = active_r() ? selection_color() : n_inactive(selection_color());
-      n_color(value() ? col : n_color_average(col, NTK_BLACK, 0.5f));
-      n_pie(x()+xx, y()+dy+1, ww, hh, 0, 360);
-    } else {
-      draw_box(NTK_THIN_DOWN_BOX, x()+xx, y()+dy+1, ww, hh, col);
-    }
+    draw_box(NTK_THIN_DOWN_BOX, x()+xx, y()+dy+1, ww, hh, col);
     lx = dx + ww + 2;
   }
   draw_label(x()+lx, y(), w()-lx-bx, h());

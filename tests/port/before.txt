@@ -5,3 +5,7 @@
 #define MY_FL_NAME "\nFl_Box\t%sFl_Group::current() %-3dfl_width"
 static int fluffy = FL_RED, myFl_thing = 1;      // ask on fltk.general or www.fltk.org
 int main() { Fl_Window w(10, 10); fl_draw("Fl", 0, 0); return Fl::run(); }
+Fl_Scheme_Choice *themes; w.box(FL_PLASTIC_ROUND_UP_BOX); o->box(FL_OXY_BUTTON_DOWN_BOX);   // box GTK_THIN_UP_FRAME
+void look() { Fl::scheme("gtk+"); }
+#include <FL/forms.H>
+#include <FL/glut.H>

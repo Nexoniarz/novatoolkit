@@ -26,7 +26,7 @@
 #include <NTK/N_Sys_Menu_Bar.H>
 #include <NTK/N_Toggle_Button.H>
 #include <NTK/N_Menu_Button.H>
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 #include <NTK/N_Value_Slider.H>
 #include <stdio.h>
 #include <stdlib.h>
@@ -244,7 +244,7 @@ int main(int argc, char **argv) {
   }
   N_Double_Window window(WIDTH,400+TERMINAL_HEIGHT);
 
-  N_Scheme_Choice scheme_choice(300, 50, 100, 25, "&scheme");
+  N_Theme_Choice theme_choice(300, 50, 100, 25, "&theme");
 
   G_tty = new N_Terminal(0,400,WIDTH,TERMINAL_HEIGHT);
 

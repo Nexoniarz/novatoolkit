@@ -22,7 +22,6 @@
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
-#include "n_oxy.h"
 #include "n_relief.h"
 #include <NTK/N_Relief.H>
 
@@ -88,21 +87,6 @@ static int n_draw_arrow_single(N_Rect r, N_Orientation o, N_Color col, int d = -
 
   int x1, y1;
 
-  // Revert gtk+ specific "chevron style" arrow drawing: see GitHub Issue #1117.
-  //  - gtk_chevron == true  : use gtk+ specific ("chevron style") arrows
-  //  - gtk_chevron == false : use standard ("triangle") arrows
-  //
-  // Note 1: the "chevron style" was initially copied from N_Scrollbar and
-  //   then used in all "arrow" drawings, e.g. in N_Menu to unify arrow
-  //   appearance across all widgets and per scheme. This was probably
-  //   too much as mentioned in GitHub Issue #1117. The consequence is to
-  //   set 'gtk_chevron' to false to prevent the "chevron style".
-  //
-  // Note 2: In the future we may use more specific arrow types if needed and
-  //   integrate arrow drawing in N_Scheme_* classes.
-
-  static const bool gtk_chevron = false; // ... or: Ntk::is_scheme("gtk+");
-
   x1 = r.x();
   y1 = r.y();
   if (d < 0)
@@ -115,39 +99,25 @@ static int n_draw_arrow_single(N_Rect r, N_Orientation o, N_Color col, int d = -
     case NTK_ORIENT_LEFT:
       x1 += (r.w()-d)/2 - 1;
       y1 += r.h()/2;
-      if (gtk_chevron)
-        n_polygon(x1, y1, x1+d, y1-d, x1+d-1, y1, x1+d, y1+d);
-      else
-        n_polygon(x1, y1, x1+d, y1-d, x1+d, y1+d);
+      n_polygon(x1, y1, x1+d, y1-d, x1+d, y1+d);
       return 1;
 
     case NTK_ORIENT_RIGHT:
       x1 += (r.w()-d)/2;
       y1 += r.h()/2;
-      if (gtk_chevron)
-        n_polygon(x1, y1-d, x1+1, y1, x1, y1+d, x1+d, y1);
-      else
-        n_polygon(x1, y1-d, x1, y1+d, x1+d, y1);
+      n_polygon(x1, y1-d, x1, y1+d, x1+d, y1);
       return 1;
 
     case NTK_ORIENT_UP:
       x1 += r.w()/2;
       y1 += (r.h()-d)/2 - 1;
-      if (gtk_chevron)
-        n_polygon(x1, y1, x1+d, y1+d, x1, y1+d-1, x1-d, y1+d);
-      else
-        n_polygon(x1, y1, x1+d, y1+d, x1-d, y1+d);
+      n_polygon(x1, y1, x1+d, y1+d, x1-d, y1+d);
       return 1;
 
     case NTK_ORIENT_DOWN:
       x1 += r.w()/2-d;
       y1 += (r.h()-d)/2;
-      if (gtk_chevron) {
-        n_polygon(x1, y1, x1+d, y1+1, x1+d, y1+d);
-        n_polygon(x1+d, y1+1, x1+2*d, y1, x1+d, y1+d);
-      } else {
-        n_polygon(x1, y1, x1+d, y1+d, x1+2*d, y1);
-      }
+      n_polygon(x1, y1, x1+d, y1+d, x1+2*d, y1);
       return 1;
 
     default:            // orientation not handled: return error
@@ -227,12 +197,6 @@ static int n_draw_arrow_choice(N_Rect r, N_Color col) {
 /**
   Draw an "arrow like" GUI element for the selected scheme.
 
-  In the future this function should be integrated in N_Scheme
-  as a virtual method, i.e. it would call a method like ...
-  \code
-    N_Scheme::current()->draw_arrow(r, t, o, col);
-  \endcode
-
   \param[in]  r    bounding box
   \param[in]  t    arrow type
   \param[in]  o    orientation
@@ -247,13 +211,6 @@ void n_draw_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
   N_Color saved_color = n_color();
 
   debug_arrow(r);
-
-  // special case: arrows for the "oxy" scheme
-
-  if (Ntk::is_scheme("oxy")) {
-    oxy_arrow(r, t, o, col);
-    return;
-  }
 
   if (Ntk::is_scheme("relief") && n_relief_arrow(r, t, o, col)) {
     n_color(saved_color);

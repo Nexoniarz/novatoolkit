@@ -139,7 +139,6 @@ public:
 };
 
 int main(int argc, char *argv[]) {
-  Ntk::scheme("gtk+");
   Application *app = new Application();
   app->show(argc,argv);
   return(Ntk::run());

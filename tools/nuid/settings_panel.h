@@ -27,14 +27,14 @@
 #include <NTK/N_Text_Display.H>
 #include "nuid_filename.h"
 #include <NTK/n_string_functions.h>
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 /**
- // initialize the scheme from preferences
+ // use the theme from preferences
 */
-void init_scheme(void);
+void init_theme(void);
 extern struct N_Menu_Item *dbmanager_item;
 extern void i18n_cb(N_Choice *,void *);
-extern void scheme_cb(N_Scheme_Choice *, void *);
+extern void theme_cb(N_Theme_Choice *, void *);
 extern int w_settings_shell_list_selected;
 #include <NTK/N_Double_Window.H>
 extern N_Double_Window *script_panel;
@@ -52,8 +52,8 @@ extern N_Double_Window *settings_window;
 #include <NTK/N_Tabs.H>
 extern N_Tabs *w_settings_tabs;
 extern N_Group *w_settings_general_tab;
-extern void scheme_cb(N_Scheme_Choice*, void*);
-extern N_Scheme_Choice *scheme_choice;
+extern void theme_cb(N_Theme_Choice*, void*);
+extern N_Theme_Choice *theme_choice;
 #include <NTK/N_Check_Button.H>
 extern N_Check_Button *tooltips_button;
 extern N_Check_Button *completion_button;

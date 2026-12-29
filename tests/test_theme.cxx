@@ -8,6 +8,7 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Relief.H>
 #include <NTK/N_Theme.H>
+#include <NTK/N_Theme_Choice.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_utf8.h>
@@ -432,4 +433,34 @@ TEST(theme_font_replaced_while_in_use) {
   Ntk::set_font(NTK_FREE_FONT, "Serif");
   CHECK(n_height() > 0);
   if (was) Ntk::set_font(NTK_FREE_FONT, was);
+}
+
+// A menu of the themes uses the chosen one before it tells the program.
+static std::string theme_at_callback;
+static void remember_theme(N_Widget *, void *) { theme_at_callback = N_Theme::current().name(); }
+TEST(theme_a_menu_of_themes_uses_the_chosen_one) {
+  N_Theme::use(0);
+  N_Group::current(0);
+  N_Theme_Choice c(0, 0, 200, 34);
+  c.callback(remember_theme);
+  int usable = 0;
+  for (const N_Theme::Info &info : N_Theme::list()) usable += info.error.empty();
+  CHECK_EQ(c.size() - 1, usable);
+  CHECK_EQ(std::string(c.text()), N_Theme::current().name());
+  int at = c.find_index("Material");
+  CHECK(at >= 0);
+  c.picked(c.menu() + at);
+  CHECK_EQ(theme_at_callback, "Material");
+  CHECK_EQ(c.theme(), "material");
+  CHECK(!c.theme("no-such-theme"));
+  CHECK_EQ(std::string(N_Theme::current().name()), "Material");
+  N_Theme::use(0);
+}
+
+TEST(theme_the_classic_drawing_has_two_names_and_all_others_are_relief) {
+  CHECK_EQ(Ntk::scheme("none"), 0);
+  CHECK(Ntk::scheme() == 0);
+  CHECK_EQ(Ntk::scheme("Base"), 0);
+  CHECK_EQ(Ntk::scheme("gtk+"), 1);
+  CHECK_EQ(std::string(Ntk::scheme()), "relief");
 }

@@ -17,7 +17,7 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Input_Choice.H>
 #include <NTK/N_Choice.H>
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 #include <NTK/N_Check_Button.H>
 #include <NTK/N_Terminal.H>
 
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
   active_group->end();
 
   // Interactive control of scheme
-  N_Scheme_Choice *sch = new N_Scheme_Choice(180, 120, 100, 25, "Choose scheme:");
+  N_Theme_Choice *sch = new N_Theme_Choice(180, 120, 100, 25, "Choose theme:");
   sch->visible_focus(0);
 
   N_Check_Button *active = new N_Check_Button(50, 160, 160, 30, "Activate/deactivate");

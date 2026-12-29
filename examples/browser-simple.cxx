@@ -42,7 +42,6 @@ void MultiBrowserCallback(N_Widget *w, void *data) {
 }
 
 int main(int argc, char *argv[]) {
-  Ntk::scheme("gtk+");
   N_Double_Window *win = new N_Double_Window(250, 220, "Simple Browser");
   win->begin();
   {

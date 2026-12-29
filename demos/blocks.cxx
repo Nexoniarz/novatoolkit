@@ -501,7 +501,6 @@ N_Preferences  BlockWindow::prefs_(N_Preferences::USER_L, "fltk.org", "blocks");
 
 
 int main(int argc, char *argv[]) {
-  Ntk::scheme("plastic");
   Ntk::visible_focus(0);
 
   BlockWindow   *bw = new BlockWindow(BLOCK_COLS * BLOCK_SIZE,

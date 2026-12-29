@@ -334,7 +334,6 @@ private:
   static int awake_ring_tail_;
 public:
   static const char* scheme_;
-  static N_Image* scheme_bg_;
 
   static int e_original_keysym; // late addition
   static int scrollbar_size_;
@@ -433,7 +432,7 @@ public:
 
     Example:
     \code
-      if (Ntk::is_scheme("gtk+")) { your_code_here(); }
+      if (Ntk::is_scheme("relief")) { your_code_here(); }
     \endcode
 
     \param[in] name \b lowercase string of requested scheme name.

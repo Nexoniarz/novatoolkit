@@ -169,16 +169,6 @@ void N_Scroll::draw_clip(void* v,int X, int Y, int W, int H) {
     case _FL_SHADOW_FRAME :
     case _FL_ROUNDED_FRAME :
     case _FL_OVAL_FRAME :
-    case _FL_PLASTIC_UP_FRAME :
-    case _FL_PLASTIC_DOWN_FRAME :
-        if (s->parent() == (N_Group *)s->window() && Ntk::scheme_bg_) {
-          Ntk::scheme_bg_->draw(X-(X%((N_Tiled_Image *)Ntk::scheme_bg_)->image()->w()),
-                               Y-(Y%((N_Tiled_Image *)Ntk::scheme_bg_)->image()->h()),
-                               W+((N_Tiled_Image *)Ntk::scheme_bg_)->image()->w(),
-                               H+((N_Tiled_Image *)Ntk::scheme_bg_)->image()->h());
-          break;
-        }
-
     default :
       if (s->active_r())
         n_color(s->color());
@@ -559,8 +549,7 @@ void N_Scroll::scroll_to(int X, int Y) {
     if (o == &hscrollbar || o == &scrollbar) continue;
     o->position(o->x()+dx, o->y()+dy);
   }
-  if (parent() == (N_Group *)window() && Ntk::scheme_bg_) damage(NTK_DAMAGE_ALL);
-  else damage(NTK_DAMAGE_SCROLL);
+  damage(NTK_DAMAGE_SCROLL);
 }
 
 void N_Scroll::hscrollbar_cb(N_Widget* o, void*) {

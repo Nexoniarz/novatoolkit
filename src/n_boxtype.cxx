@@ -324,44 +324,6 @@ static struct {
   {n_border_box,       1,1,2,2,0}, // _FL_OVAL_SHADOW_BOX
   {n_border_frame,     1,1,2,2,0}, // _FL_OVAL_FRAME
   {n_flat_box,         0,0,0,0,0}, // _FL_OVAL_FLAT_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_PLASTIC_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_PLASTIC_DOWN_BOX
-  {n_up_frame,         2,2,4,4,0}, // _FL_PLASTIC_UP_FRAME
-  {n_down_frame,       2,2,4,4,0}, // _FL_PLASTIC_DOWN_FRAME
-  {n_up_box,           2,2,4,4,0}, // _FL_PLASTIC_THIN_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_PLASTIC_THIN_DOWN_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_PLASTIC_ROUND_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_PLASTIC_ROUND_DOWN_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_GTK_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_GTK_DOWN_BOX
-  {n_up_frame,         2,2,4,4,0}, // _FL_GTK_UP_FRAME
-  {n_down_frame,       2,2,4,4,0}, // _FL_GTK_DOWN_FRAME
-  {n_up_frame,         1,1,2,2,0}, // _FL_GTK_THIN_UP_FRAME
-  {n_down_frame,       1,1,2,2,0}, // _FL_GTK_THIN_DOWN_FRAME
-  {n_up_box,           1,1,2,2,0}, // _FL_GTK_THIN_ROUND_UP_BOX
-  {n_down_box,         1,1,2,2,0}, // _FL_GTK_THIN_ROUND_DOWN_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_GTK_ROUND_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_GTK_ROUND_DOWN_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_GLEAM_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_GLEAM_DOWN_BOX
-  {n_up_frame,         2,2,4,4,0}, // _FL_GLEAM_UP_FRAME
-  {n_down_frame,       2,2,4,4,0}, // _FL_GLEAM_DOWN_FRAME
-  {n_up_box,           2,2,4,4,0}, // _FL_GLEAM_THIN_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_GLEAM_THIN_DOWN_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_GLEAM_ROUND_UP_BOX
-  {n_down_box,         2,2,4,4,0}, // _FL_GLEAM_ROUND_DOWN_BOX
-  {n_up_box,           2,2,4,4,0}, // _FL_OXY_UP_BOX,
-  {n_down_box,         2,2,4,4,0}, // _FL_OXY_DOWN_BOX,
-  {n_up_frame,         2,2,4,4,0}, // _FL_OXY_UP_FRAME,
-  {n_down_frame,       2,2,4,4,0}, // _FL_OXY_DOWN_FRAME,
-  {n_thin_up_box,      1,1,2,2,0}, // _FL_OXY_THIN_UP_BOX,
-  {n_thin_down_box,    1,1,2,2,0}, // _FL_OXY_THIN_DOWN_BOX,
-  {n_thin_up_frame,    1,1,2,2,0}, // _FL_OXY_THIN_UP_FRAME,
-  {n_thin_down_frame,  1,1,2,2,0}, // _FL_OXY_THIN_DOWN_FRAME,
-  {n_up_box,           2,2,4,4,0}, // _FL_OXY_ROUND_UP_BOX,
-  {n_down_box,         2,2,4,4,0}, // _FL_OXY_ROUND_DOWN_BOX,
-  {n_up_box,           2,2,4,4,0}, // _FL_OXY_BUTTON_UP_BOX,
-  {n_down_box,         2,2,4,4,0}, // _FL_OXY_BUTTON_DOWN_BOX,
   {n_up_box,           3,3,6,6,0}, // NTK_FREE_BOX+0
   {n_down_box,         3,3,6,6,0}, // NTK_FREE_BOX+1
   {n_up_box,           3,3,6,6,0}, // NTK_FREE_BOX+2

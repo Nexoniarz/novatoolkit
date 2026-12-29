@@ -125,8 +125,16 @@ static bool notice(const str &line) {
   return false;
 }
 
-static str renamed(const str &line) {
-  if (notice(line)) return line;
+// NTK has themes in place of FLTK's schemes: the boxes of a scheme become plain ones, which the theme draws
+static str without_schemes(const str &line) {
+  static const std::regex box("\\b(FL_|NTK_)?(?:PLASTIC|GTK|GLEAM|OXY)_(?:BUTTON_)?((?:THIN_|ROUND_)?(?:UP|DOWN)_(?:BOX|FRAME))\\b"),
+    menu("\\bFl_Scheme_Choice\\b");
+  return std::regex_replace(std::regex_replace(line, box, "$1$2"), menu, "Fl_Theme_Choice");
+}
+
+static str renamed(const str &was) {
+  if (notice(was)) return was;
+  const str line = without_schemes(was);
   str s;
   std::vector<str> links;
   size_t i = 0, b = 0, e = 0;
@@ -158,6 +166,9 @@ static bool wanted(const fs::path &p) {
 static const struct { const char *what; std::regex pattern; } look[] = {
   { "a CMake function of FLTK: see docs/building-apps.md",
     std::regex("\\bfltk_add_executable\\b|\\bfltk_wrap_ui\\b", std::regex::icase) },
+  { "a scheme of FLTK's: NTK has themes, see docs/themes.md", std::regex("\\bscheme\\s*\\(\\s*\"(?:gtk\\+|plastic|gleam|oxy)", std::regex::icase) },
+  { "XForms isn't in NTK: use its own widgets", std::regex("\\bFL/forms\\.H\\b|#\\s*include\\s*[<\"]forms\\.h\\b|\\bfltk::forms\\b") },
+  { "GLUT isn't in NTK: use N_Gl_Window", std::regex("\\bFL/glut\\.H\\b|\\bGL/glut\\.h\\b") },
   { "a cast of a function pointer: check the type", std::regex("\\bFl_(?:Widget|Window|Group)_?\\s*\\*?\\s*\\(\\s*\\*") },
   { "compares a name of FLTK's: the lengths are different now", std::regex("strn?cmp\\([^;]*\"(?:Fl_|FL_|fl_)") },
   { "a version of FLTK: NTK counts its own", std::regex("\\bFL_(?:MAJOR_|MINOR_|PATCH_|API_|ABI_)?VERSION\\b") }

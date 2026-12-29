@@ -194,8 +194,6 @@ uchar *Overlay_Window::read_image(int &ww, int &hh) {
   // Redraw the window into the offscreen buffer...
   n_begin_offscreen(offscreen);
 
-  if (!shown()) image(Ntk::scheme_bg_);
-
   redraw();
   draw();
 
@@ -308,7 +306,6 @@ void N_Window_Type::open_() {
   Overlay_Window *w = (Overlay_Window *)o;
   if (w->visible()) N_Widget_Type::open();
   else workspace_show(this);
-  w->image(Ntk::scheme_bg_);
 }
 
 /**

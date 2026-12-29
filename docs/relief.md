@@ -193,7 +193,7 @@ may differ a little.
 ## Turning it off
 
 ```cpp
-Ntk::scheme("none");     // classic look; also "gtk+", "gleam", "oxy", "plastic"
+Ntk::scheme("none");     // the classic drawing, without themes
 ```
 
 or `NTK_SCHEME=none`, or `-scheme none` on the command line.

@@ -48,15 +48,13 @@
   \code
     schemechoice = new N_Choice(X+125,Y,140,25,"NTK Scheme");
     schemechoice->add("none");
-    schemechoice->add("plastic");
-    schemechoice->add("gtk+");
-    schemechoice->add("gleam");
+    schemechoice->add("relief");
     printf("schemechoice->menu()->size() = %d\n", schemechoice->menu()->size());
   \endcode
 
   Output:
 
-  schemechoice->menu()->%size() = 5
+  schemechoice->menu()->%size() = 3
 */
 int N_Menu_Item::size() const {
   const N_Menu_Item* m = this;
@@ -336,8 +334,6 @@ void N_Menu_Item::draw(int x, int y, int w, int h, const N_Menu_* m,
     int W = h - 2 * d;
 
     N_Color check_color = labelcolor_;
-    if (Ntk::is_scheme("gtk+"))
-      check_color = NTK_SELECTION_COLOR;
     check_color = n_contrast(check_color, NTK_BACKGROUND2_COLOR);
 
     if (flags & NTK_MENU_RADIO) {
@@ -623,12 +619,6 @@ void menutitle::draw() {
 
 void menuwindow::draw() {
   if (damage() != NTK_DAMAGE_CHILD) {    // complete redraw
-    if ( box() != NTK_FLAT_BOX && ( Ntk::is_scheme( "gtk+" ) ||
-        Ntk::is_scheme( "plastic") || Ntk::is_scheme( "gleam" ) )) {
-      // Draw a NTK_FLAT_BOX to avoid on macOS the white corners of the menus
-      n_draw_box( NTK_FLAT_BOX, 0, 0, w(), h(),
-                  button ? button->color() : color());
-    }
     if (N_Relief::active()) {          // flat container with a rim
       n_relief_popup_box(this, color());
     } else

@@ -22,7 +22,7 @@
 #include <NTK/N_Check_Button.H>
 #include <NTK/N_Light_Button.H>
 #include <NTK/N_Round_Button.H>
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 
 int main(int argc, char **argv) {
   N_Window *window = new N_Window(420, 170);
@@ -60,8 +60,8 @@ int main(int argc, char **argv) {
 
   // Add a scheme choice widget for easier testing. Position the widget at
   // the right window border so the menu popup doesn't cover the check boxes etc.
-  N_Scheme_Choice *scheme_choice = new N_Scheme_Choice(180, 130, 130, 30, "Active NTK Scheme:");
-  scheme_choice->tooltip("N_Scheme_Choice");
+  N_Theme_Choice *theme_choice = new N_Theme_Choice(180, 130, 130, 30, "Theme:");
+  theme_choice->tooltip("N_Theme_Choice");
 
   window->end();
   window->resizable(window);

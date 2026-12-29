@@ -18,7 +18,7 @@
 
 #include "unittests.h"
 
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 
 // needed by Edmanuel's test layout
 #include <NTK/N_Button.H>
@@ -44,8 +44,8 @@
 #include <NTK/N_Check_Button.H>
 #include <NTK/N_Radio_Round_Button.H>
 
-class Ut_Schemes_Test : public N_Group {
-  N_Scheme_Choice *scheme_choice_;
+class Ut_Themes_Test : public N_Group {
+  N_Theme_Choice *theme_choice_;
 
   static void activate_subwin(N_Widget *w, void *data) {
     N_Window *win = (N_Window *)data;
@@ -69,13 +69,13 @@ class Ut_Schemes_Test : public N_Group {
 
 public:
   static N_Widget *create() {
-    return new Ut_Schemes_Test(UT_TESTAREA_X, UT_TESTAREA_Y, UT_TESTAREA_W, UT_TESTAREA_H);
+    return new Ut_Themes_Test(UT_TESTAREA_X, UT_TESTAREA_Y, UT_TESTAREA_W, UT_TESTAREA_H);
   }
-  Ut_Schemes_Test(int X,int Y,int W,int H)
+  Ut_Themes_Test(int X,int Y,int W,int H)
     : N_Group(X,Y,W,H) {
 
-    scheme_choice_ = new N_Scheme_Choice(X+125,Y,140,25,"NTK Scheme");
-    scheme_choice_->labelfont(NTK_HELVETICA_BOLD);
+    theme_choice_ = new N_Theme_Choice(X+125,Y,140,25,"Theme");
+    theme_choice_->labelfont(NTK_HELVETICA_BOLD);
 
     N_Light_Button *active = new N_Light_Button(X + 300, Y, 100, 25, "active");
     active->value(1);
@@ -336,4 +336,4 @@ public:
   }
 };
 
-UnitTest schemestest(UT_TEST_SCHEMES, "Schemes Test", Ut_Schemes_Test::create);
+UnitTest themestest(UT_TEST_THEMES, "Themes Test", Ut_Themes_Test::create);

@@ -28,9 +28,8 @@
 ## About the manual
 
 `docs/manual/` is FLTK's API manual with all names converted to NTK names.
-The API is the same, so it's accurate for what exists today. Its prose
-still describes FLTK in places and some pictures show old names; it's being
-rewritten as NTK changes. Build it with `-DNTK_BUILD_HTML_DOCS=ON` (needs Doxygen).
+Its prose still describes FLTK in places, some pictures show old names, and it doesn't
+know what NTK has changed or removed since; it's being rewritten. Build it with `-DNTK_BUILD_HTML_DOCS=ON` (needs Doxygen).
 
 The header files in `include/NTK/` carry the same documentation as comments
 and are always current.

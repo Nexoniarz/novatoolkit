@@ -74,7 +74,7 @@
 #include <NTK/N_Box.H>
 #include <NTK/N_Button.H>
 #include <NTK/N_Menu_Button.H>      // right click popup menu
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 #include <NTK/N_Terminal.H>         // tty
 #include <NTK/filename.H>
 #include <NTK/platform.H>
@@ -103,7 +103,7 @@ void dobut(N_Widget *, long);
 N_Double_Window *form = 0;
 N_Group *demogrp = 0;
 N_Terminal *tty = 0;
-N_Scheme_Choice *scheme_choice = 0;
+N_Theme_Choice *theme_choice = 0;
 N_Button *but[9];
 N_Button *exit_button;
 
@@ -188,8 +188,8 @@ void create_the_forms() {
   obj = new N_Box(NTK_FRAME_BOX, 10, 65, 330, 330, 0);
   obj->color(NTK_GRAY-8);
 
-  scheme_choice = new N_Scheme_Choice(90, 405, 100, 25, "Scheme:");
-  scheme_choice->labelfont(NTK_HELVETICA_BOLD);
+  theme_choice = new N_Theme_Choice(90, 405, 100, 25, "Theme:");
+  theme_choice->labelfont(NTK_HELVETICA_BOLD);
 
   exit_button = new N_Button(280, 405, 60, 25, "Exit");
   exit_button->callback(doexit);
@@ -642,17 +642,6 @@ int main(int argc, char **argv) {
 
   // set size_range() after show() so the window can be resizable (Win + macOS)
   form->size_range(FORM_W, FORM_H, FORM_W, FORM_H);
-
-#if (0) // DEBUG (remove after testing)
-  {
-    const char *const *scheme_names = N_Scheme_Choice::scheme_names();
-    int ni = 0;
-    while (scheme_names[ni]) {
-      printf("scheme[%2d] = '%s'\n", ni, scheme_names[ni]);
-      ni++;
-    }
-  }
-#endif // End of debug and test statements
 
   Ntk::run();
   return 0;

@@ -29,7 +29,6 @@
 #include <NTK/platform.H>        // n_open_display()
 
 #include "flstring.h"
-#include "n_oxy.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -784,15 +783,6 @@ void n_draw_radio(int x, int y, int d, N_Color color) {
   n_rectf(x, y, d, d);
 #endif
 
-  if (Ntk::is_scheme("gtk+")) {
-    n_color(color);
-    n_pie(x, y, d, d, 0.0, 360.0);
-    N_Color icol = n_color_average(NTK_WHITE, color, 0.2f);
-    n_draw_circle(x + 2, y + 2, d - 4, icol);
-    n_color(n_color_average(NTK_WHITE, color, 0.5));
-    n_arc(x + 1, y + 1, d - 1, d - 1, 60.0, 180.0);
-  } else {
-    n_draw_circle(x + 1, y + 1, d - 2, color);
-  }
+  n_draw_circle(x + 1, y + 1, d - 2, color);
   n_color(current);
 }

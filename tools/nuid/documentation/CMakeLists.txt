@@ -106,7 +106,7 @@ if(NTK_BUILD_NUID_DOCS)
 
   add_custom_target(nuid_docs
     COMMAND mkdir -p ${CMAKE_CURRENT_BINARY_DIR}/src/
-    COMMAND ntk::nuid -scheme gtk+ --autodoc ${CMAKE_CURRENT_BINARY_DIR}/src/
+    COMMAND ntk::nuid --autodoc ${CMAKE_CURRENT_BINARY_DIR}/src/
     COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYFILE}
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${DOXYFILE}
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}

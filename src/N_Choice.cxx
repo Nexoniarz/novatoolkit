@@ -28,7 +28,7 @@
 // The exact layout and the type of arrow can vary by NTK scheme.
 
 // FIXME: all such variations should be implemented in the "scheme code",
-// hopefully in a future class derived from a base class N_Scheme or similar.
+// hopefully in a future class derived from a base class.
 // Albrecht
 
 // ReliefUI: a key that shows what is chosen, with a chevron at its end. Down while its menu is open.
@@ -103,31 +103,7 @@ void N_Choice::draw() {
 
   draw_box(btype, box_color);
 
-  // Arrow box or horizontal divider line, depending on the current scheme
-
-  // Scheme:            Box or divider line
-  // ----------------------------------------
-  // Default (None):    Arrow box (NTK_UP_BOX)
-  // gtk+, gleam, oxy:  Divider line
-  // else:              Nothing (!)
-
-  if (Ntk::scheme()) {
-    if (Ntk::is_scheme("gtk+") ||
-        Ntk::is_scheme("gleam") ||
-        Ntk::is_scheme("oxy")) {
-      // draw the divider
-      int x1 = n_rtl ? x() + W + 2 * dx : x() + w() - W - 2 * dx;
-      int y1 = y() + dy;
-      int y2 = y() + h() - dy;
-
-      n_color(n_darker(color()));
-      n_yxline(x1, y1, y2);
-
-      n_color(n_lighter(color()));
-      n_yxline(x1 + 1, y1, y2);
-    }
-  } else { // Default scheme ("None")
-    // Draw arrow box
+  if (!Ntk::scheme()) {            // the arrow is in a box of its own
     draw_box(NTK_UP_BOX, X, Y, W, H, color());
     ab.inset(NTK_UP_BOX);
   }

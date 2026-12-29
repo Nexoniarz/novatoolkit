@@ -158,7 +158,7 @@ SET (UNITTEST_SRCS
   unittest_images.cxx
   unittest_viewport.cxx
   unittest_scrollbarsize.cxx
-  unittest_schemes.cxx
+  unittest_themes.cxx
   unittest_terminal.cxx
 )
 n_create_example(unittests "${UNITTEST_SRCS}" "${GLDEMO_LIBS}")

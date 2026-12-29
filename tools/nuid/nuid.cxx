@@ -1883,88 +1883,24 @@ N_Menu_Item Main_Menu[] = {
 {0}};
 
 /**
- Change the app's and hence preview the design's scheme.
-
- The scheme setting is stored in the app preferences
- - in key \p 'scheme_name' since 1.4.0
- - in key \p 'scheme' (index: 0 - 4) in 1.3.x
-
- This callback is triggered by changing the scheme in the
- N_Scheme_Choice widget (\p Edit/GUI Settings).
-
- \param[in] choice the calling widget
-
- \see init_scheme() for choice values and backwards compatibility
+ Remembers the theme chosen in the settings. The menu itself already uses it, so the design is
+ shown with it as well.
  */
-void scheme_cb(N_Scheme_Choice *choice, void *) {
+void theme_cb(N_Theme_Choice *choice, void *) {
   if (batch_mode)
     return;
-
-  // set the new scheme only if the scheme was changed
-  const char *new_scheme = choice->text(choice->value());
-
-  if (Ntk::is_scheme(new_scheme))
-    return;
-
-  Ntk::scheme(new_scheme);
-  nuid_prefs.set("scheme_name", new_scheme);
-
-  // Backwards compatibility: store 1.3 scheme index (1-4).
-  // We assume that index 0-3 (base, plastic, gtk+, gleam) are in the
-  // same order as in 1.3.x (index 1-4), higher values are ignored
-
-  int scheme_index = scheme_choice->value();
-  if (scheme_index <= 3)                          // max. index for 1.3.x (Gleam)
-    nuid_prefs.set("scheme", scheme_index + 1);  // compensate for different indexing
+  nuid_prefs.set("theme", choice->theme().c_str());
 }
 
 /**
-  Read NUID's scheme preferences and set the app's scheme.
-
-  Since NTK 1.4.0 the scheme \b name is stored as a character string
-  with key "scheme_name" in the preference database.
-
-  In NTK 1.3.x the scheme preference was stored as an integer index
-  with key "scheme" in the database. The known schemes were hardcoded in
-  NUID's sources (here for reference):
-
-    | Index | 1.3 Scheme Name | Choice | 1.4 Scheme Name |
-    |-------|-----------------|-------|-----------------|
-    | 0 | Default (same as None) | n/a | n/a |
-    | 1 | None (same as Default) | 0 | base |
-    | 2 | Plastic | 1 | plastic |
-    | 3 | GTK+ | 2 | gtk+ |
-    | 4 | Gleam | 3 | gleam |
-    | n/a | n/a | 4 | oxy |
-
-  The new NUID tries to keep backwards compatibility and reads both
-  keys (\p scheme and \p scheme_name). If the latter is defined, it is used.
-  If not the old \p scheme (index) is used - but we need to subtract one to
-  get the new N_Scheme_Choice index (column "Choice" above).
-*/
-void init_scheme() {
-  int scheme_index = 0;                     // scheme index for backwards compatibility (1.3.x)
-  char *scheme_name = 0;                    // scheme name since 1.4.0
-  nuid_prefs.get("scheme_name", scheme_name, "XXX"); // XXX means: not set => fallback 1.3.x
-  if (!strcmp(scheme_name, "XXX")) {
-    nuid_prefs.get("scheme", scheme_index, 0);
-    if (scheme_index > 0) {
-      scheme_index--;
-      scheme_choice->value(scheme_index);   // set the choice value
-    }
-    if (scheme_index < 0)
-      scheme_index = 0;
-    else if (scheme_index > scheme_choice->size() - 1)
-      scheme_index = 0;
-    scheme_name = const_cast<char *>(scheme_choice->text(scheme_index));
-    nuid_prefs.set("scheme_name", scheme_name);
-  }
-  // Set the new scheme only if it was not overridden by the -scheme
-  // command line option
-  if (Ntk::scheme() == NULL) {
-    Ntk::scheme(scheme_name);
-  }
-  free(scheme_name);
+ Uses the theme from the preferences, unless NTK_THEME asks for another one.
+ */
+void init_theme() {
+  char *id = 0;
+  nuid_prefs.get("theme", id, "");
+  if (id && *id && !n_getenv("NTK_THEME"))
+    theme_choice->theme(id);
+  free(id);
 }
 
 /**

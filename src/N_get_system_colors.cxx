@@ -32,9 +32,6 @@
 #include <NTK/N_Relief.H>
 #include <stdio.h>
 #include <stdlib.h>
-#include <NTK/N_Pixmap.H>
-#include <NTK/N_Tiled_Image.H>
-#include "tile.xpm"
 
 /**
     Changes n_color(NTK_BACKGROUND_COLOR) to the given color,
@@ -156,39 +153,23 @@ extern void     n_thin_down_frame(int, int, int, int, N_Color);
 
 #ifndef NTK_DOXYGEN
 const char      *Ntk::scheme_ = (const char *)0;     // current scheme
-N_Image        *Ntk::scheme_bg_ = (N_Image *)0;    // current background image for the scheme
 #endif
-
-static N_Pixmap        tile(tile_xpm);
 
 
 /**
-  Sets the current widget scheme. NULL will use the scheme defined
-  in the NTK_SCHEME environment variable or the scheme resource
-  under X11. Otherwise, any of the following schemes can be used:
+  Chooses how widgets are drawn. NULL uses the NTK_SCHEME environment variable, or the scheme
+  resource under X11, and otherwise "relief".
 
-    - "none" - This is the default look-n-feel which resembles old
-               Windows (95/98/Me/NT/2000) and old GTK/KDE
+    - "relief" - NTK's own look, the default. N_Theme changes it, down to looking like another toolkit.
+    - "none", "base" - the classic drawing without themes, with no smooth edges
 
-    - "base" - This is an alias for "none"
-
-    - "plastic" - This scheme is inspired by the Aqua user interface
-                  on macOS
-
-    - "gtk+" - This scheme is inspired by the Red Hat Bluecurve theme
-
-    - "gleam" - This scheme is inspired by the Clearlooks Glossy scheme.
-                (Colin Jones and Edmanuel Torres).
-
-    - "oxy" - This is a subset of Dmitrij K's oxy scheme (STR 2675, 3477)
-
-  If the given scheme name is unknown, the default scheme will be used.
+  Any other name is "relief".
 
   Setting the scheme (name) is case insensitive, but the stored scheme name will
   always be lowercase and Ntk::scheme() will return this lowercase name or
   \p NULL if no scheme or the default scheme ("none" or "base") was set.
 
-  \param[in]  s   Scheme name of NULL
+  \param[in]  s   scheme name or NULL
 
   \retval     0 if the scheme has not been set or is the default scheme
   \retval     1 if a scheme other than "none"/"base" was set
@@ -200,35 +181,28 @@ static N_Pixmap        tile(tile_xpm);
 // default (relief) when the first window is shown.
 bool n_scheme_chosen = false;
 
+// The classic drawing goes by two names, and by "", which NTK_SCHEME is in the programs that
+// one with the classic drawing starts.
+bool n_scheme_is_classic(const char *name) {
+  return !*name || !n_ascii_strcasecmp(name, "none") || !n_ascii_strcasecmp(name, "base");
+}
+
 int Ntk::scheme(const char *s) {
   n_scheme_chosen = true;
   if (!s) {
     s = screen_driver()->get_system_scheme();
   }
-  if (!s) s = "relief";                 // NTK's own look is the default
-
-  if (s) {
-    if (!n_ascii_strcasecmp(s, "none") || !n_ascii_strcasecmp(s, "base") || !*s) s = NULL;
-    else if (!n_ascii_strcasecmp(s, "relief")) s = n_strdup("relief");
-    else if (!n_ascii_strcasecmp(s, "gtk+")) s = n_strdup("gtk+");
-    else if (!n_ascii_strcasecmp(s, "plastic")) s = n_strdup("plastic");
-    else if (!n_ascii_strcasecmp(s, "gleam")) s = n_strdup("gleam");
-    else if (!n_ascii_strcasecmp(s, "oxy")) s = n_strdup("oxy");
-    else s = NULL;
-  }
-  if (scheme_) free((void*)scheme_);
-  scheme_ = s;
+  scheme_ = s && n_scheme_is_classic(s) ? NULL : "relief";
 
   // Save the new scheme in the NTK_SCHEME env var so that child processes
   // inherit it...
-  static char e[1024];
-  strcpy(e, "NTK_SCHEME=");
-  if (s) strlcat(e, s, sizeof(e));
+  static char e[32];                    // putenv() keeps it
+  snprintf(e, sizeof(e), "NTK_SCHEME=%s", scheme_ ? scheme_ : "");
   Ntk::system_driver()->putenv(e);
 
   // Load the scheme...
   reload_scheme();
-  return (s != NULL);
+  return (scheme_ != NULL);
 }
 
 /**
@@ -245,7 +219,7 @@ int Ntk::scheme(const char *s) {
 int Ntk::reload_scheme() {
   N_Window *win;
 
-  bool relief = scheme_ && !n_ascii_strcasecmp(scheme_, "relief");
+  bool relief = scheme_ != NULL;
   static bool was_relief = false;
   if (!relief && was_relief) {       // leaving relief: put back colours, font, spacing
     N_Relief::restore();
@@ -257,10 +231,6 @@ int Ntk::reload_scheme() {
 
   if (relief) {
     // ReliefUI: flat surfaces from one accent colour, pills and soft corners.
-    if (scheme_bg_) {
-      delete scheme_bg_;
-      scheme_bg_ = (N_Image *)0;
-    }
     n_relief_portal_start();        // the desktop's dark mode and accent, if it says
     N_Relief::apply();
     n_relief_load_font();
@@ -268,122 +238,8 @@ int Ntk::reload_scheme() {
     Ntk::scrollbar_size(14);
     Ntk::menu_linespacing(12);     // roomier menu rows
     if (N_Tooltip::margin_width() == 3) { N_Tooltip::margin_width(9); N_Tooltip::margin_height(6); }
-  } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "plastic")) {
-    // Update the tile image to match the background color...
-    uchar r, g, b;
-    int nr, ng, nb;
-    int i;
-    // static uchar levels[3] = { 0xff, 0xef, 0xe8 };
-    // OSX 10.3 and higher use a background with less contrast...
-    static uchar levels[3] = { 0xff, 0xf8, 0xf4 };
-
-    get_color(NTK_GRAY, r, g, b);
-
-    // printf("NTK_GRAY = 0x%02x 0x%02x 0x%02x\n", r, g, b);
-
-    for (i = 0; i < 3; i ++) {
-      nr = levels[i] * r / 0xe8;
-      if (nr > 255) nr = 255;
-
-      ng = levels[i] * g / 0xe8;
-      if (ng > 255) ng = 255;
-
-      nb = levels[i] * b / 0xe8;
-      if (nb > 255) nb = 255;
-
-      snprintf(tile_cmap[i], sizeof(tile_cmap[0]), "%c c #%02x%02x%02x", "Oo."[i], nr, ng, nb);
-      // puts(tile_cmap[i]);
-    }
-
-    tile.uncache();
-
-    if (!scheme_bg_) scheme_bg_ = new N_Tiled_Image(&tile, 0, 0);
-
-    // Load plastic buttons, etc...
-    set_boxtype(NTK_UP_FRAME,        NTK_PLASTIC_UP_FRAME);
-    set_boxtype(NTK_DOWN_FRAME,      NTK_PLASTIC_DOWN_FRAME);
-    set_boxtype(NTK_THIN_UP_FRAME,   NTK_PLASTIC_UP_FRAME);
-    set_boxtype(NTK_THIN_DOWN_FRAME, NTK_PLASTIC_DOWN_FRAME);
-
-    set_boxtype(NTK_UP_BOX,          NTK_PLASTIC_UP_BOX);
-    set_boxtype(NTK_DOWN_BOX,        NTK_PLASTIC_DOWN_BOX);
-    set_boxtype(NTK_THIN_UP_BOX,     NTK_PLASTIC_THIN_UP_BOX);
-    set_boxtype(NTK_THIN_DOWN_BOX,   NTK_PLASTIC_THIN_DOWN_BOX);
-    set_boxtype(_FL_ROUND_UP_BOX,   NTK_PLASTIC_ROUND_UP_BOX);
-    set_boxtype(_FL_ROUND_DOWN_BOX, NTK_PLASTIC_ROUND_DOWN_BOX);
-
-    // Use standard size scrollbars...
-    Ntk::scrollbar_size(16);
-  } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "gtk+")) {
-    // Use a GTK+ inspired look-n-feel...
-    if (scheme_bg_) {
-      delete scheme_bg_;
-      scheme_bg_ = (N_Image *)0;
-    }
-
-    set_boxtype(NTK_UP_FRAME,        NTK_GTK_UP_FRAME);
-    set_boxtype(NTK_DOWN_FRAME,      NTK_GTK_DOWN_FRAME);
-    set_boxtype(NTK_THIN_UP_FRAME,   NTK_GTK_THIN_UP_FRAME);
-    set_boxtype(NTK_THIN_DOWN_FRAME, NTK_GTK_THIN_DOWN_FRAME);
-
-    set_boxtype(NTK_UP_BOX,          NTK_GTK_UP_BOX);
-    set_boxtype(NTK_DOWN_BOX,        NTK_GTK_DOWN_BOX);
-    set_boxtype(NTK_THIN_UP_BOX,     NTK_GTK_THIN_UP_BOX);
-    set_boxtype(NTK_THIN_DOWN_BOX,   NTK_GTK_THIN_DOWN_BOX);
-    set_boxtype(_FL_ROUND_UP_BOX,   NTK_GTK_ROUND_UP_BOX);
-    set_boxtype(_FL_ROUND_DOWN_BOX, NTK_GTK_ROUND_DOWN_BOX);
-
-    // Use slightly thinner scrollbars...
-    Ntk::scrollbar_size(15);
-  } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "gleam")) {
-    // Use a GTK+ inspired look-n-feel...
-    if (scheme_bg_) {
-      delete scheme_bg_;
-      scheme_bg_ = (N_Image *)0;
-    }
-
-    set_boxtype(NTK_UP_FRAME,        NTK_GLEAM_UP_FRAME);
-    set_boxtype(NTK_DOWN_FRAME,      NTK_GLEAM_DOWN_FRAME);
-    set_boxtype(NTK_THIN_UP_FRAME,   NTK_GLEAM_UP_FRAME);
-    set_boxtype(NTK_THIN_DOWN_FRAME, NTK_GLEAM_DOWN_FRAME);
-
-    set_boxtype(NTK_UP_BOX,          NTK_GLEAM_UP_BOX);
-    set_boxtype(NTK_DOWN_BOX,        NTK_GLEAM_DOWN_BOX);
-    set_boxtype(NTK_THIN_UP_BOX,     NTK_GLEAM_THIN_UP_BOX);
-    set_boxtype(NTK_THIN_DOWN_BOX,   NTK_GLEAM_THIN_DOWN_BOX);
-    set_boxtype(_FL_ROUND_UP_BOX,   NTK_GLEAM_ROUND_UP_BOX);
-    set_boxtype(_FL_ROUND_DOWN_BOX, NTK_GLEAM_ROUND_DOWN_BOX);
-
-    // Use slightly thinner scrollbars...
-    Ntk::scrollbar_size(15);
-  } else if (scheme_ && !n_ascii_strcasecmp(scheme_, "oxy")) {
-    // Oxy scheme
-    if (scheme_bg_) {
-      delete scheme_bg_;
-      scheme_bg_ = (N_Image *)0;
-    }
-
-    set_boxtype(NTK_UP_FRAME,        NTK_OXY_UP_FRAME);
-    set_boxtype(NTK_DOWN_FRAME,      NTK_OXY_DOWN_FRAME);
-    set_boxtype(NTK_THIN_UP_FRAME,   NTK_OXY_THIN_UP_FRAME);
-    set_boxtype(NTK_THIN_DOWN_FRAME, NTK_OXY_THIN_DOWN_FRAME);
-
-    set_boxtype(NTK_UP_BOX,          NTK_OXY_UP_BOX);
-    set_boxtype(NTK_DOWN_BOX,        NTK_OXY_DOWN_BOX);
-    set_boxtype(NTK_THIN_UP_BOX,     NTK_OXY_THIN_UP_BOX);
-    set_boxtype(NTK_THIN_DOWN_BOX,   NTK_OXY_THIN_DOWN_BOX);
-    set_boxtype(_FL_ROUND_UP_BOX,   NTK_OXY_ROUND_UP_BOX);
-    set_boxtype(_FL_ROUND_DOWN_BOX, NTK_OXY_ROUND_DOWN_BOX);
-
-    // Use slightly thinner scrollbars...
-    Ntk::scrollbar_size(15);
   } else {
     // Use the standard NTK look-n-feel...
-    if (scheme_bg_) {
-      delete scheme_bg_;
-      scheme_bg_ = (N_Image *)0;
-    }
-
     set_boxtype(NTK_UP_FRAME,        n_up_frame, D1, D1, D2, D2);
     set_boxtype(NTK_DOWN_FRAME,      n_down_frame, D1, D1, D2, D2);
     set_boxtype(NTK_THIN_UP_FRAME,   n_thin_up_frame, 1, 1, 2, 2);
@@ -400,23 +256,7 @@ int Ntk::reload_scheme() {
     Ntk::scrollbar_size(16);
   }
 
-  // Set (or clear) the background tile for all windows...
-
-  // FIXME: This makes it impossible to assign a background image
-  // and/or a label to a window. IMHO we should be able to assign a
-  // background image to a window. Currently (as of NTK 1.3.3) there
-  // is the workaround to use a group inside the window to achieve this.
-  // See also STR #3075.
-  // AlbrechtS, 01 Mar 2015
-  //
-  // If there is already an image assigned that is not the scheme_bg_,
-  // then don't change the labeltype or assign another image. Will that
-  // fix it?
-
   for (win = first_window(); win; win = next_window(win)) {
-    win->labeltype(scheme_bg_ ? NTK_NORMAL_LABEL : NTK_NO_LABEL);
-    win->align(NTK_ALIGN_CENTER | NTK_ALIGN_INSIDE | NTK_ALIGN_CLIP);
-    win->image(scheme_bg_);
     win->redraw();
   }
 

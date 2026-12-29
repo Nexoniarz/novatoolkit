@@ -23,7 +23,7 @@
 #include <NTK/n_ask.H>
 #include <string.h>
 #include "../../src/flstring.h"
-void scheme_cb(N_Scheme_Choice *, void *);
+void theme_cb(N_Theme_Choice *, void *);
 int w_settings_shell_list_selected;
 
 N_Double_Window *script_panel=(N_Double_Window *)0;
@@ -202,7 +202,7 @@ static void cb_(N_Group* o, void* v) {
   propagate_load(o, v);
 }
 
-N_Scheme_Choice *scheme_choice=(N_Scheme_Choice *)0;
+N_Theme_Choice *theme_choice=(N_Theme_Choice *)0;
 
 N_Check_Button *tooltips_button=(N_Check_Button *)0;
 
@@ -2218,20 +2218,20 @@ N_Double_Window* make_settings_window() {
         w_settings_general_tab->labelsize(13);
         { N_Group* o = new N_Group(156, 105, 169, 34);
           o->callback((N_Callback*)cb_);
-          { scheme_choice = new N_Scheme_Choice(156, 105, 156, 34, "Scheme: ");
-            scheme_choice->box(NTK_UP_BOX);
-            scheme_choice->down_box(NTK_BORDER_BOX);
-            scheme_choice->color(NTK_BACKGROUND_COLOR);
-            scheme_choice->selection_color(NTK_SELECTION_COLOR);
-            scheme_choice->labeltype(NTK_NORMAL_LABEL);
-            scheme_choice->labelfont(1);
-            scheme_choice->labelsize(13);
-            scheme_choice->labelcolor(NTK_FOREGROUND_COLOR);
-            scheme_choice->callback((N_Callback*)scheme_cb);
-            scheme_choice->align(N_Align(NTK_ALIGN_LEFT));
-            scheme_choice->when(NTK_WHEN_RELEASE);
-            init_scheme();
-          } // N_Scheme_Choice* scheme_choice
+          { theme_choice = new N_Theme_Choice(156, 105, 156, 34, "Theme: ");
+            theme_choice->box(NTK_UP_BOX);
+            theme_choice->down_box(NTK_BORDER_BOX);
+            theme_choice->color(NTK_BACKGROUND_COLOR);
+            theme_choice->selection_color(NTK_SELECTION_COLOR);
+            theme_choice->labeltype(NTK_NORMAL_LABEL);
+            theme_choice->labelfont(1);
+            theme_choice->labelsize(13);
+            theme_choice->labelcolor(NTK_FOREGROUND_COLOR);
+            theme_choice->callback((N_Callback*)theme_cb);
+            theme_choice->align(N_Align(NTK_ALIGN_LEFT));
+            theme_choice->when(NTK_WHEN_RELEASE);
+            init_theme();
+          } // N_Theme_Choice* theme_choice
           { N_Box* o = new N_Box(312, 105, 13, 34);
             o->hide();
             N_Group::current()->resizable(o);

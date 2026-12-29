@@ -50,7 +50,6 @@ static void MyMenuCallback(N_Widget *w, void *) {
 }
 
 int main() {
-  Ntk::scheme("gtk+");
   N_Window *win = new N_Window(400,200, "menubar-simple");    // Create window
   N_Menu_Bar *menu = new N_Menu_Bar(0,0,400,25);              // Create menubar, items..
   menu->add("&File/&Open",  "^o", MyMenuCallback);

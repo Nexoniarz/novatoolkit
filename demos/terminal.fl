@@ -52,7 +52,7 @@ decl {\#include <NTK/N_Window.H>} {public global
 decl {\#include <NTK/N_Terminal.H>} {public global
 }
 
-decl {\#include <NTK/N_Scheme_Choice.H>} {public global
+decl {\#include <NTK/N_Theme_Choice.H>} {public global
 }
 
 decl {\#include <NTK/n_ask.H>} {public global
@@ -1585,10 +1585,10 @@ G_tty->redraw_rate(rate);}
         tooltip {Minimum time between redraws
 Default is 0.10 secs.} xywh {109 94 115 20} type Float labelsize 10 minimum 0.05 maximum 5 step 0.1 textsize 10
       }
-      N_Choice scheme_widget {
-        label scheme open
-        tooltip Scheme xywh {109 120 115 20} down_box BORDER_BOX labelsize 10 textsize 10
-        class N_Scheme_Choice
+      N_Choice theme_widget {
+        label theme open
+        tooltip Theme xywh {109 120 115 20} down_box BORDER_BOX labelsize 10 textsize 10
+        class N_Theme_Choice
       } {}
       N_Choice box_choice {
         label {box()} open

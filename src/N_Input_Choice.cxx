@@ -387,33 +387,8 @@ void N_Input_Choice::draw() {
   // Draw menu button
   draw_child(*menu_);
 
-  // Draw vertical divider lines for: gtk+, gleam, oxy
-  //
-  // Scheme:            Box or divider line
-  // ----------------------------------------
-  // Default (None):    Arrow box (NTK_UP_BOX)
-  // gtk+, gleam, oxy:  Divider line
-  // else:              Nothing - N_Group::box() shows through
-  //
-  int woff = 0;
-  if (Ntk::is_scheme("gtk+") ||
-      Ntk::is_scheme("gleam") ||
-      Ntk::is_scheme("oxy")) {
-    // draw the vertical divider line
-    int x1 = menu_x() - dx;
-    int y1 = y() + dy;
-    int y2 = y() + h() - dy;
-
-    n_color(n_darker(color()));
-    n_yxline(x1+0, y1, y2);
-
-    n_color(n_lighter(color()));
-    n_yxline(x1+1, y1, y2);
-    woff = 2;           // prevent N_Input from overdrawing divider
-  }
-
   // Draw the input field
-  n_push_clip(inp_x(), inp_y(), inp_w() - woff, inp_h());
+  n_push_clip(inp_x(), inp_y(), inp_w(), inp_h());
     draw_child(*inp_);
   n_pop_clip();
 

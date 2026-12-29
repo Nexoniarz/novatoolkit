@@ -19,7 +19,7 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Button.H>
-#include <NTK/N_Scheme_Choice.H>
+#include <NTK/N_Theme_Choice.H>
 #include <NTK/n_draw.H>
 
 int N = 0;
@@ -154,31 +154,9 @@ int main(int argc, char ** argv) {
   bt("NTK_ROUND_DOWN_BOX",NTK_ROUND_DOWN_BOX);
   bt("NTK_DIAMOND_UP_BOX",NTK_DIAMOND_UP_BOX);
   bt("NTK_DIAMOND_DOWN_BOX",NTK_DIAMOND_DOWN_BOX);
-
-  bt("NTK_PLASTIC_UP_BOX",NTK_PLASTIC_UP_BOX);
-  bt("NTK_PLASTIC_DOWN_BOX",NTK_PLASTIC_DOWN_BOX);
-  bt("NTK_PLASTIC_UP_FRAME",NTK_PLASTIC_UP_FRAME);
-  bt("NTK_PLASTIC_DOWN_FRAME",NTK_PLASTIC_DOWN_FRAME);
-  bt("NTK_PLASTIC_THIN_UP_BOX",NTK_PLASTIC_THIN_UP_BOX);
-  bt("NTK_PLASTIC_THIN_DOWN_BOX",NTK_PLASTIC_THIN_DOWN_BOX);
-  N += 2;
-  bt("NTK_PLASTIC_ROUND_UP_BOX",NTK_PLASTIC_ROUND_UP_BOX);
-  bt("NTK_PLASTIC_ROUND_DOWN_BOX",NTK_PLASTIC_ROUND_DOWN_BOX);
-  N += 2;
-
-  bt("NTK_GTK_UP_BOX",NTK_GTK_UP_BOX);
-  bt("NTK_GTK_DOWN_BOX",NTK_GTK_DOWN_BOX);
-  bt("NTK_GTK_UP_FRAME",NTK_GTK_UP_FRAME);
-  bt("NTK_GTK_DOWN_FRAME",NTK_GTK_DOWN_FRAME);
-  bt("NTK_GTK_THIN_UP_BOX",NTK_GTK_THIN_UP_BOX);
-  bt("NTK_GTK_THIN_DOWN_BOX",NTK_GTK_THIN_DOWN_BOX);
-  bt("NTK_GTK_THIN_UP_FRAME",NTK_GTK_THIN_UP_FRAME);
-  bt("NTK_GTK_THIN_DOWN_FRAME",NTK_GTK_THIN_DOWN_FRAME);
-  bt("NTK_GTK_ROUND_UP_BOX",NTK_GTK_ROUND_UP_BOX);
-  bt("NTK_GTK_ROUND_DOWN_BOX",NTK_GTK_ROUND_DOWN_BOX);
   bg->end();
   window->resizable(window);
-  N_Scheme_Choice scheme_choice(610, 10, 150, 30, "Scheme:");
+  N_Theme_Choice theme_choice(610, 10, 150, 30, "Theme:");
   window->end();
   window->show();
   return Ntk::run();

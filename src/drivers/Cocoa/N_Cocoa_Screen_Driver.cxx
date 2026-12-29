@@ -140,9 +140,7 @@ static void set_selection_color(uchar r, uchar g, uchar b)
 
 // MacOS X currently supports two color schemes - Blue and Graphite.
 // Since we aren't emulating the Aqua interface (even if Apple would
-// let us), we use some defaults that are similar to both.  The
-// Ntk::scheme("plastic") color/box scheme provides a usable Aqua-like
-// look-n-feel...
+// let us), we use some defaults that are similar to both.
 void N_Cocoa_Screen_Driver::get_system_colors()
 {
   open_display();

@@ -130,8 +130,8 @@ flat look has to say with colour. So colour is free to mean state.
 
 - **ReliefUI is the source of truth.** Its tokens are read by
   `cmake/relief-sync.cmake` into generated files; they are never edited by hand.
-- **Icyus is gone**, names and all, without a second scheme to keep alive. The classic
-  schemes stay: `none`, `gtk+`, `gleam`, `oxy`, `plastic`.
+- **Icyus is gone**, names and all, without a second scheme to keep alive. Of the classic
+  schemes only `none` is left (see "No compatibility with FLTK").
 - **The desktop's accent isn't taken by default.** ReliefUI's own is no colour.
 - **Text isn't hinted.** Hinting moved letters to whole pixels, so the gaps
   between them were uneven. This is for every scheme.
@@ -251,3 +251,16 @@ didn't work: sizes were numbers in every app, `N_Flex` and `N_Grid` each had the
 them, and a longer translation or another theme broke windows. So `N_Widget` itself answers how large it
 wants to be and how small it can get, and a changed label makes the layouts around it run again. Containers, windows
 and popovers are built on that. Places and sizes given by hand still work, for what is drawn or placed freely.
+
+## No compatibility with FLTK
+
+*2026-12-29*
+
+NTK began as FLTK with other names, and programs for FLTK were meant to go on working after the names were changed. That
+promise held new things back: the layout, themes and lists each had to leave the old behaviour in place, and four old
+schemes, XForms and GLUT had to be kept working for programs nobody had. It is given up:
+
+- NTK changes a class where that makes it better. The changelog says what changed, under **Changed** and **Removed**.
+- `ntk-port` is the way from FLTK to NTK, once and in one direction. It names what it can't change.
+- What is good stays, wherever it is from. Being FLTK's is neither a reason to keep something nor to remove it.
+- FLTK's copyright notices and licence stay in every file they apply to. That isn't compatibility, it is owed.

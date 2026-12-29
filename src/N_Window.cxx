@@ -49,13 +49,7 @@ void N_Window::_Fl_Window() {
   cursor_default = NTK_CURSOR_DEFAULT;
   type(NTK_WINDOW);
   box(NTK_FLAT_BOX);
-  if (Ntk::scheme_bg_) {
-    labeltype(NTK_NORMAL_LABEL);
-    align(NTK_ALIGN_CENTER | NTK_ALIGN_INSIDE | NTK_ALIGN_CLIP);
-    image(Ntk::scheme_bg_);
-  } else {
-    labeltype(NTK_NO_LABEL);
-  }
+  labeltype(NTK_NO_LABEL);
   flx_ = 0;
   xclass_ = 0;
   iconlabel_ = 0;
@@ -583,13 +577,7 @@ void N_Window::show() {
   // program, NTK_SCHEME or -scheme already chose one.
   if (!n_scheme_chosen) Ntk::scheme(NULL);
   n_a11y_bridge_start();    // screen readers: once, if assistive technology runs
-  image(Ntk::scheme_bg_);
-  if (Ntk::scheme_bg_) {
-    labeltype(NTK_NORMAL_LABEL);
-    align(NTK_ALIGN_CENTER | NTK_ALIGN_INSIDE | NTK_ALIGN_CLIP);
-  } else {
-    labeltype(NTK_NO_LABEL);
-  }
+  labeltype(NTK_NO_LABEL);
   N_Tooltip::exit(this);
   if (!shown()) {
     n_layout_window(this);

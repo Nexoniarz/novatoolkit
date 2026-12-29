@@ -5,6 +5,8 @@ default theme is ReliefUI. An app can have its own look without touching NTK.
 Its theme only lists what is different from ReliefUI: a theme with nothing
 in it *is* ReliefUI.
 
+`N_Theme_Choice` is a menu of all themes that uses the chosen one.
+
 ## Themes that come with NTK
 
 | Id | Look |

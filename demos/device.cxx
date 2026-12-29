@@ -673,7 +673,6 @@ void operation_cb(N_Widget* wid, void *data)
 
 int main(int argc, char ** argv) {
 
-  //Ntk::scheme("plastic");
 
   N_Window * w2 = new N_Window(500,568,"Graphics test");
 
@@ -715,7 +714,7 @@ int main(int argc, char ** argv) {
   but5.box(NTK_ROUND_UP_BOX);
 
   N_Button but6(360, 460+16, 120, 30, "Plastic");
-  but6.box(NTK_PLASTIC_UP_BOX);
+  but6.box(NTK_UP_BOX);
 
   N_Group *group;
   { N_Group* o = new N_Group(360, 495+16, 120, 40); group=o;

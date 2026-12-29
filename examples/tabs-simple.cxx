@@ -33,7 +33,6 @@
 //  |______________________________________|
 //
 int main(int argc, char *argv[]) {
-  Ntk::scheme("gtk+");
   N_Window *win = new N_Window(500,200,"Tabs Example");
   {
     // Create the tab widget

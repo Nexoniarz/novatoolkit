@@ -8,6 +8,11 @@ means that it only repairs that release: 26.12.01.01.
 - **Removed:** what kept programs for FLTK 1.x and older toolkits compiling: the XForms library (`ntk::forms`,
   `NTK/forms.H`), GLUT (`NTK/glut.H`, `GL/glut.h`) and the options `NTK_BUILD_FORMS` and `NTK_INSTALL_LINKS`.
   `N_Gl_Window` does what GLUT did.
+- **Removed:** the schemes `gtk+`, `gleam`, `plastic` and `oxy` with their box types (`NTK_GTK_UP_BOX` and so on), `N_Scheme`
+  and `N_Scheme_Choice`. Themes do what they did, and `N_Theme_Choice` is a menu of them. `Ntk::scheme()` knows `relief`
+  and `none`; any other name is `relief`.
+- **NTK no longer promises to stay compatible with FLTK.** `ntk-port` still turns a program for FLTK into one for NTK,
+  gives it plain boxes in place of those of a scheme, and names the lines that use what NTK doesn't have.
 - **Layout is a part of every widget:** each one says how large it wants to be, how high at a given
   width, and how small it can get (`natural_size()`, `height_for()`, `least_width()`, `least_height()`). A label,
   font or picture that changes, or a child that is shown or hidden, makes the layouts around it place their children
