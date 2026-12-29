@@ -31,6 +31,7 @@
 class NTK_EXPORT N_Popover : public N_Menu_Window {
   std::unique_ptr<N_Widget_Tracker> anchor_, focus_;
   static N_Popover *open_;
+  int full_h_ = 0, fitted_h_ = 0;              // its height before and after popup() made it fit
 protected:
   void draw() NTK_OVERRIDE;
 public:
@@ -41,7 +42,10 @@ public:
   void hide() NTK_OVERRIDE;
 
   /** Opens below \p anchor, or above it if there is more room. The keyboard
-    goes to the first child that takes it. Another open popover closes. */
+    goes to the first child that takes it. Another open popover closes.
+    It stays on the screen, over the anchor if it has to. One that is taller
+    than the screen gets shorter while it is open if its resizable() is a child,
+    such as an N_Scroll; without one its end can't be seen. */
   void popup(N_Widget *anchor);
   /** Closes it; the keyboard goes back to where it was. */
   void close() { hide(); }

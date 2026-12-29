@@ -42,8 +42,16 @@ void N_Popover::popup(N_Widget *anchor) {
   N_Window *top = anchor->top_window_offset(ax, ay);
   ax += top->x_root(); ay += top->y_root();
   Ntk::screen_work_area(X, Y, W, H, top->screen_num());
+  full_h_ = 0;
+  if (h() > H && resizable() && resizable() != this) {     // something in it can be shorter: a list, an N_Scroll
+    full_h_ = h();
+    size(w(), H);
+    fitted_h_ = h();
+  }
   int px = n_rtl ? ax + anchor->w() - w() : ax, py = ay + anchor->h() + GAP;
   if (py + h() > Y + H && ay - GAP - h() >= Y) py = ay - GAP - h();
+  if (py + h() > Y + H) py = Y + H - h();      // no room on either side: over the anchor, but on the screen
+  if (py < Y) py = Y;                          // its top is what has to be seen
   if (px + w() > X + W) px = X + W - w();
   if (px < X) px = X;
   N_Tooltip::enter((N_Widget *)0);
@@ -65,6 +73,8 @@ void N_Popover::hide() {
   open_ = 0;
   if (Ntk::grab() == this) Ntk::grab(0);
   N_Menu_Window::hide();
+  if (full_h_ && h() == fitted_h_) size(w(), full_h_);     // the next screen may have room
+  full_h_ = 0;
   if (focus_ && !focus_->deleted() && focus_->widget()->visible_r()) focus_->widget()->take_focus();
   focus_.reset();
   closed.emit();                                // last: a listener may delete us

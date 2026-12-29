@@ -4,6 +4,7 @@
 #include <NTK/N_Calendar.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Popover.H>
+#include <NTK/N_Scroll.H>
 #include <NTK/N_Relief.H>
 #include <NTK/platform.H>
 #ifdef NTK_USE_X11
@@ -99,6 +100,48 @@ TEST(popover_opens_and_closes) {
   click_at(&pop, 280, 190);                        // outside it
   CHECK(!pop.visible());
   CHECK_EQ(closed, 2);
+}
+
+// Without room below and above it is over its anchor, never outside of the screen.
+TEST(popover_stays_on_the_screen) {
+  if (!n_x11_display()) return;                // Wayland's compositor places it
+  int X, Y, W, H;
+  Ntk::screen_work_area(X, Y, W, H, 0);
+  N_Double_Window win(X + 100, Y + H / 2 - 50, 200, 100);
+  N_Button b(10, 10, 80, 30, "Open");
+  win.end();
+  show(&win);
+
+  N_Popover high(120, H - 40);                 // fits the screen, but neither half of it
+  high.end();
+  high.popup(&b);
+  CHECK(high.y_root() >= Y);
+  CHECK(high.y_root() + high.h() <= Y + H);
+  CHECK_EQ(high.h(), H - 40);
+  high.close();
+
+  N_Popover list(120, H + 300);                // what scrolls in it gets shorter
+  N_Scroll *scroll = new N_Scroll(0, 0, 120, H + 260);
+  scroll->end();
+  N_Button *foot = new N_Button(0, H + 260, 120, 40, "Foot");
+  list.resizable(scroll);
+  list.end();
+  for (int again = 0; again < 2; again++) {
+    list.popup(&b);
+    CHECK_EQ(list.y_root(), Y);
+    CHECK_EQ(list.h(), H);
+    CHECK_EQ(scroll->h(), H - 40);
+    CHECK_EQ(foot->y() + foot->h(), H);
+    list.close();
+    CHECK_EQ(list.h(), H + 300);               // as before, for a larger screen
+  }
+
+  N_Popover fixed(120, H + 300);               // nothing in it can: at least its top is seen
+  fixed.end();
+  fixed.popup(&b);
+  CHECK_EQ(fixed.y_root(), Y);
+  CHECK_EQ(fixed.h(), H + 300);
+  fixed.close();
 }
 
 TEST(date_input) {
