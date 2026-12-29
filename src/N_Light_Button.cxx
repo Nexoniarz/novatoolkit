@@ -44,7 +44,7 @@ void N_Light_Button::draw() {
       n_relief_led_moving(n_rtl ? x() + w() - in : x() + in, ty + (h() - lip) / 2.0, N_Motion::value(this, 3, on), act, lit, N_Relief::rgb(RELIEF_KEY));
       draw_label(n_rtl ? x() + 4 : x() + in + 5, ty, w() - in - 9, h() - lip);
       if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
-        n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
+        n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_button_radius(w(), h()));
       return;
     }
     // a check box, a radio button, or - for a light button - a switch

@@ -60,7 +60,7 @@ static void draw_relief(N_Choice *c, const N_Menu_Item *item) {
     n_pop_clip();
   }
   if (Ntk::focus() == c && N_Relief::focus_visible() && c->visible_focus())
-    n_relief_focus_ring(x, y, w, h - lip, n_relief_key_radius(w, h));
+    n_relief_focus_ring(x, y, w, h - lip, n_relief_button_radius(w, h));
 }
 
 void N_Choice::draw() {

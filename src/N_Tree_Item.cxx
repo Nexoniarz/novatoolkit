@@ -1130,7 +1130,7 @@ void N_Tree_Item::draw(int X, int &Y, int W, N_Tree_Item *itemfocus,
         if (!N_Relief::active())
           n_draw_box_focus(NTK_NO_BOX, label_x()+1, label_y()+1, label_w()-1, label_h()-1, fg, bg);
         else if (N_Relief::focus_visible())      // ReliefUI: ring after keyboard use only
-          n_relief_rrect_line(label_x()+1, label_y()+1, label_w()-2, label_h()-2, 5,
+          n_relief_rrect_line(label_x()+1, label_y()+1, label_w()-2, label_h()-2, n_relief_corner(5),
                              N_Relief::color(RELIEF_ACCENT), 2);
       }
     }                   // end drawthis

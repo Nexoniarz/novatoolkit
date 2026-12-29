@@ -50,5 +50,5 @@ void N_Chip::draw() {
   align(a);
   labelcolor(lc);
   if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
-    n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
+    n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_button_radius(w(), h()));
 }

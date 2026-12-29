@@ -42,7 +42,7 @@ void N_Color_Button::draw() {
     int in = fh < 28 ? 5 : 7, s = fh - 2 * in;
     int sx = n_rtl ? x() + w() - in - s : x() + in;
     N_Color edge = N_Relief::mix(own, N_Relief::rgb(RELIEF_TEXT), 0.3f);      // seen on any colour
-    n_relief_edged(sx, ty + in, s, s, 4, act ? edge : n_inactive(edge), act ? own : n_inactive(own));
+    n_relief_edged(sx, ty + in, s, s, n_relief_corner(4), act ? edge : n_inactive(edge), act ? own : n_inactive(own));
     char buf[16];
     snprintf(buf, sizeof(buf), "#%06X", rgb_);
     N_Color text = N_Relief::rgb(RELIEF_TEXT);

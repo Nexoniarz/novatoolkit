@@ -1,0 +1,6 @@
+{
+  // ReliefUI without its heights. Also the shortest theme there is.
+  "name": "Flat",
+  "description": "ReliefUI's colours, without lips and shades.",
+  "style": "flat"
+}

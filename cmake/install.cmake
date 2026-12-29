@@ -87,6 +87,9 @@ install(FILES
 file(GLOB PLEX_FONTS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex/*.ttf)
 install(FILES ${PLEX_FONTS} ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/ibm-plex/OFL-IBMPlex.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/fonts)
+# The themes that are also inside the library: to look at, and to start one's own from
+install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/themes/ DESTINATION ${CMAKE_INSTALL_DATADIR}/ntk/themes
+  FILES_MATCHING PATTERN "*.theme.json")
 if(ANDROID)
   install(DIRECTORY src/drivers/Android/java DESTINATION ${NTK_CONFIG_PATH})
 endif()

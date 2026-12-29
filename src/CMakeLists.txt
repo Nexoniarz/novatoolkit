@@ -170,6 +170,8 @@ set(CPPFILES
   n_relief_windows.cxx
   N_Relief.cxx
   N_Theme.cxx
+  n_theme_file.cxx
+  n_theme_parts.cxx
   N_Color_Button.cxx
   N_Dock.cxx
   N_Segmented.cxx
@@ -750,6 +752,15 @@ endif()
 
 # prepare source files for shared and static NTK libraries
 
+file(GLOB THEME_FILES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/themes/*.theme.json)
+set(THEMES_CXX ${CMAKE_CURRENT_BINARY_DIR}/n_themes_embedded.cxx)
+add_custom_command(OUTPUT ${THEMES_CXX}
+  COMMAND ${CMAKE_COMMAND} -DFROM=${PROJECT_SOURCE_DIR}/themes -DTO=${THEMES_CXX} -P ${PROJECT_SOURCE_DIR}/cmake/embed-themes.cmake
+  DEPENDS ${THEME_FILES} ${PROJECT_SOURCE_DIR}/cmake/embed-themes.cmake
+  COMMENT "Embedding the themes" VERBATIM)
+set_property(SOURCE ${THEMES_CXX} APPEND PROPERTY INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR})
+list(APPEND CPPFILES ${THEMES_CXX})
+
 set(SHARED_FILES ${CPPFILES} ${MMFILES} ${CFILES} ${PSFILES})
 list(APPEND SHARED_FILES ${HEADER_FILES} ${DRIVER_HEADER_FILES})
 
@@ -855,6 +866,10 @@ endif(HAVE_XINPUT)
 if(HAVE_XRENDER)
   list(APPEND OPTIONAL_LIBS ${X11_Xrender_LIB})
 endif(HAVE_XRENDER)
+
+# Themes: the ones in themes/ are part of the library, others are found in folders
+set_property(SOURCE n_theme_file.cxx APPEND PROPERTY COMPILE_DEFINITIONS
+  "NTK_THEMES_INSTALLED=\"${CMAKE_INSTALL_FULL_DATADIR}/ntk/themes\"")
 
 # ReliefUI scheme: where to find its fonts (IBM Plex), installed or in the source tree
 set_source_files_properties(N_Relief.cxx PROPERTIES COMPILE_DEFINITIONS

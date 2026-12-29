@@ -41,7 +41,7 @@ void N_Menu_Button::draw() {
     n_draw_arrow(N_Rect(n_rtl ? x() + in : x() + w() - in - aw, ty, aw, h() - lip), NTK_ARROW_SINGLE, NTK_ORIENT_DOWN,
                  act ? N_Relief::color(RELIEF_TEXT_MUTED) : n_inactive(N_Relief::color(RELIEF_TEXT_MUTED)));
     if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
-      n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
+      n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_button_radius(w(), h()));
     return;
   }
 

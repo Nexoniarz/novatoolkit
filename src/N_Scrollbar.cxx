@@ -296,8 +296,8 @@ static void relief_scrollbar(N_Scrollbar *sb, int horiz, int X, int Y, int W, in
   if (S < T) S = T;
   int pos = int(val * (len - S) + .5);
   int in = thick >= 12 ? 3 : 2;           // thumb inset from the track edges
-  if (horiz) n_relief_rrect_fill(X + pos, Y + in, S, H - 2 * in, 3, thumb);
-  else       n_relief_rrect_fill(X + in, Y + pos, W - 2 * in, S, 3, thumb);
+  if (horiz) n_relief_rrect_fill(X + pos, Y + in, S, H - 2 * in, n_relief_corner(3), thumb);
+  else       n_relief_rrect_fill(X + in, Y + pos, W - 2 * in, S, n_relief_corner(3), thumb);
 }
 
 void N_Scrollbar::draw() {

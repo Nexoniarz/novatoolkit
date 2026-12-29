@@ -21,6 +21,16 @@
   N_Theme itself is ReliefUI: every token and part is ReliefUI's unless a theme
   changes it. So a theme only says what is different.
 
+  Parts have **styles** (N_Part_Style): ReliefUI's, flat or bevelled, with their own edges,
+  corners and colours for each state. A theme file sets them as well, so a look as different as
+  Material's or that of Windows needs no code.
+
+  NTK comes with some themes, and finds those that are installed (list(), named()):
+
+  \code
+  N_Theme::use(N_Theme::named("material"));
+  \endcode
+
   Three ways to make one, from the least code to the most:
 
   \code
@@ -50,7 +60,7 @@
   (through N_Relief::color()) and every part they draw, so a new theme changes
   all windows at once.
 
-  \c NTK_THEME=file.json tries a theme file on any NTK app, without code.
+  \c NTK_THEME=material or \c NTK_THEME=./file.json tries a theme on any NTK app, without code.
 */
 
 #ifndef N_Theme_H
@@ -60,8 +70,71 @@
 #include "N_Motion.H"
 #include "N_Rect.H"
 #include <string>
+#include <vector>
 
 class N_Window;
+
+/** A colour of a part: one of the theme's roles, which it follows, or one of its own. With less
+  than 100 percent it is laid over what is under it, as "text 8%" is in a theme file. */
+class NTK_EXPORT N_Paint {
+public:
+  /** Not set: what is under it stays. */
+  N_Paint() : role_(-1), percent_(-1) { in_[0] = in_[1] = in_[2] = 0; }
+  static N_Paint role(Relief_Role r, int percent = 100);
+  /** 0xRRGGBB in the light theme, in the dark one (-1: as light) and in the OLED one (-1: as dark). */
+  static N_Paint rgb(unsigned light, int dark = -1, int oled = -1, int percent = 100);
+  bool set() const { return percent_ >= 0; }
+  /** The colour it makes over \p under, in the base in use. */
+  N_Color over(N_Color under) const;
+private:
+  int role_, percent_;
+  unsigned in_[RELIEF_THEME_COUNT];
+};
+
+/** The parts of a theme that have a style. */
+enum N_Part {
+  N_PART_KEY,          ///< what can be pressed
+  N_PART_ACCENT_KEY,   ///< a key with a colour: the main action, a dangerous one
+  N_PART_WELL,         ///< fields and lists
+  N_PART_PLANE,        ///< groups and cards
+  N_PART_POPUP,        ///< menus, popovers and tooltips
+  N_PART_CHECK,        ///< a check box's square
+  N_PART_RADIO,        ///< a radio button's circle
+  N_PART_SWITCH,       ///< a switch
+  N_PART_SLIDER,       ///< a slider's track and handle
+  N_PART_FOCUS,        ///< the keyboard focus ring
+  N_PARTS
+};
+
+/** How a part looks in one state. What isn't set (-1, or an N_Paint that isn't) is as in the
+  part's normal state, and there it is the usual one of its drawing. */
+struct N_Look {
+  N_Paint fill;           ///< its face, over the colour the widget has
+  N_Paint edge_color;     ///< the line around it, over the face
+  N_Paint bottom_color;   ///< a line along its bottom
+  N_Paint mark;           ///< the tick, the dot, the knob
+  int edge, bottom;       ///< how wide these lines are, in pixels
+  int mark_size;          ///< the dot, the knob: percent of the part's height
+  N_Look() : edge(-1), bottom(-1), mark_size(-1) {}
+};
+
+/** How a part is drawn. While a widget goes from one state to another, everything in between
+  is made from both. */
+struct N_Part_Style {
+  enum Drawing {
+    RELIEF,               ///< ReliefUI's keys and wells; nothing else here counts
+    FLAT,                 ///< a face with an edge
+    BEVEL                 ///< light and shade on the edges, as in the 1990s
+  };
+  enum { PILL = 10000 };  ///< a radius: as round as the part can be
+  Drawing drawing;
+  int radius;             ///< corners in pixels, or PILL; -1: the theme's
+  int width;              ///< a switch: percent of its height; -1: the usual
+  int track;              ///< a slider: how thick its track is, in pixels; -1: the usual
+  N_Look normal, hover, press;
+  N_Look on;              ///< checked, chosen; a field that has the focus; a slider's filled part
+  N_Part_Style(Drawing d = RELIEF) : drawing(d), radius(-1), width(-1), track(-1) {}
+};
 
 class NTK_EXPORT N_Theme {
 public:
@@ -88,12 +161,35 @@ public:
   /** The same from text. */
   static N_Theme *parse(const char *json, std::string *error = 0);
 
+  // ------------------------------------------------------------ finding themes
+
+  /** A theme that can be used by its name. */
+  struct Info {
+    std::string id;            ///< for named(): "material"
+    std::string name;          ///< for people: "Material"
+    std::string description;
+    std::string path;          ///< its file; empty for those inside NTK
+    std::string error;         ///< why it can't be used; empty: it can
+  };
+  /** Every theme there is, sorted by id: ReliefUI, those that come with NTK, and the files called
+    ID.theme.json in the folders for themes (see docs/themes.md). */
+  static std::vector<Info> list();
+  /** The theme with this id, or 0; \p error then says why. NTK owns it and keeps it, so asking
+    again gives the same one. */
+  static N_Theme *named(const char *id, std::string *error = 0);
+  /** Looks for themes in this folder, too, before the system's: an app brings its own this way. */
+  static void add_folder(const char *path);
+
   // ------------------------------------------------------------ tokens
 
   /** The accent colour, 0xRRGGBB. -1 (default): the desktop's if it is asked for, or
     ReliefUI's. N_Relief::accent() set by the app wins. */
-  void accent(int rgb) { accent_ = rgb; }
-  int accent() const { return accent_; }
+  void accent(int rgb) { accent(rgb, rgb, rgb); }
+  /** One for the light theme, for the dark one and for the OLED one (-1: as dark). */
+  void accent(int light, int dark, int oled = -1);
+  /** The accent in the base in use, or -1. */
+  int accent() const { return accent_in(N_Relief::theme()); }
+  int accent_in(Relief_Theme base) const;
 
   /** What the theme starts from: RELIEF_OLED, RELIEF_DARK or RELIEF_LIGHT.
     -1 (default): follow the desktop. N_Relief::theme() set by the app wins. */
@@ -116,10 +212,13 @@ public:
     plane's corners follow the key's. */
   void radius(Relief_Radius which, int px);
   /** Gives a control height, the lip, or a gap its own size, in pixels. */
-  void size(Relief_Size which, int px);
+  void size(Relief_Size which, int px) { size(which, px, px); }
+  /** One for the comfortable density and one for the compact. */
+  void size(Relief_Size which, int comfortable, int compact);
 
   /** The interface font's family ("Inter", "Segoe UI", ...): one that the system has
-    or the app loaded. 0 or "": ReliefUI's (IBM Plex Sans). */
+    or the app loaded. Of several, with commas between them, the first that is there.
+    0 or "", or if none is there: ReliefUI's (IBM Plex Sans). */
   void font(const char *family) { font_ = family ? family : ""; }
   const char *font() const { return font_.empty() ? 0 : font_.c_str(); }
   /** The family for code and numbers. 0 or "": ReliefUI's (IBM Plex Mono). */
@@ -142,6 +241,11 @@ public:
     ReliefUI's is 0.2, 0.7, 0.3, 1. */
   void ease(double x1, double y1, double x2, double y2);
 
+  /** How a part is drawn. What the style leaves out gets the usual value of its drawing.
+    Without a style of its own a part is ReliefUI's. */
+  void style(N_Part part, const N_Part_Style &s);
+  const N_Part_Style &style(N_Part part) const;
+
   /** A role's final colour in \p base. \p made is ReliefUI's. Override to compute colours your own way. */
   virtual unsigned role(Relief_Role r, Relief_Theme base, bool contrast, unsigned made);
   /** A token's final size. \p made is ReliefUI's in the density in use. */
@@ -153,7 +257,7 @@ public:
   virtual double eased(double t);
 
   // ------------------------------------------------------------ parts
-  // Each one draws ReliefUI's by default. Coordinates are the widget's, in NTK's units.
+  // Each one draws the part's style, ReliefUI's by default. Coordinates are the widget's, in NTK's units.
 
   /** Height +1: what can be pressed. It fills its rectangle, the lip included. \p down: 0 up
     .. 1 pressed. \p r < 0: the usual corners. \p lip < 0: the usual lip. \p hover: 0..1. */
@@ -200,7 +304,7 @@ public:
 
 private:
   std::string name_, font_, mono_;
-  int accent_, base_, density_, font_size_;
+  int accent_[RELIEF_THEME_COUNT], base_, density_, font_size_;
   bool own_shadow_;
   Shadow shadow_;
   struct N_Theme_Data *data_;

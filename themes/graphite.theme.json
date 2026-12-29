@@ -2,6 +2,7 @@
   // Graphite: neutral greys and one strong accent. For tools and editors,
   // where the work should be the most colourful thing on the screen.
   "name": "Graphite",
+  "description": "Neutral greys and one red, for tools and editors.",
   "accent": "#c8102e",
   "density": "compact",
   "colors": {

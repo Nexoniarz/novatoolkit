@@ -1311,7 +1311,7 @@ void N_Tabs::draw_relief() {
       o->labelfont(of);
 
       if (is_sel && Ntk::focus() == this && N_Relief::focus_visible())
-        n_relief_focus_ring(kx, ky, kw, kh - lip, n_relief_key_radius(kw, kh));
+        n_relief_focus_ring(kx, ky, kw, kh - lip, n_relief_button_radius(kw, kh));
     }
     n_pop_clip();
     if (overflow_type == OVERFLOW_PULLDOWN) check_overflow_menu();

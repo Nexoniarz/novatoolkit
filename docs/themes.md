@@ -5,13 +5,53 @@ default theme is ReliefUI. An app can have its own look without touching NTK.
 Its theme only lists what is different from ReliefUI: a theme with nothing
 in it *is* ReliefUI.
 
-A theme changes two kinds of thing:
+## Themes that come with NTK
+
+| Id | Look |
+|---|---|
+| `reliefui` | NTK's own: keys that sink into a lip |
+| `flat` | ReliefUI's colours, without its heights |
+| `graphite` | Neutral greys and one red, for tools and editors |
+| `nord` | ReliefUI's keys in the Nord palette |
+| `material` | After Material 3, the look of Android and Flutter |
+| `cupertino` | After iOS and macOS |
+| `fluent` | After Windows 11 |
+| `windows-classic` | After Windows 95 |
+| `adwaita` | After GNOME |
+| `breeze` | After KDE Plasma |
+
+The last six are drawn by NTK from colours and measures alone: they contain no code, pictures
+or fonts of those systems, and aren't made or endorsed by their owners. A font such as Roboto or Segoe UI is
+used where it is installed.
+
+```sh
+NTK_THEME=material ./relief-gallery       # any NTK app
+```
+
+```cpp
+N_Theme::use(N_Theme::named("material"));
+for (const N_Theme::Info &i : N_Theme::list()) printf("%s: %s\n", i.id.c_str(), i.name.c_str());
+```
+
+### Where themes are
+
+A theme is a file called `ID.theme.json`. The source of NTK's own is [`themes/`](../themes); they are also
+inside the library, so every program has them. Other themes are found in these folders. The first one
+with an id wins, so a file of your own can replace any theme:
+
+1. those in `NTK_THEMES`, with `:` between them (`;` on Windows)
+2. the user's: `~/.local/share/ntk/themes` (or `$XDG_DATA_HOME/ntk/themes`), on macOS first
+   `~/Library/Application Support/ntk/themes`, on Windows `%APPDATA%\ntk\themes`
+3. the app's own, from `N_Theme::add_folder()`
+4. the system's: `ntk/themes` in `$XDG_DATA_DIRS`, and where NTK is installed
+
+## What a theme changes
 
 - **Tokens**: the colour of each role (ground, key, well, text, ...), corners,
   control heights, the lip, the fonts, the accent, the density, the shadow and how
   things move.
 - **Parts**: how keys, wells, planes, check boxes, radio buttons, switches,
-  sliders, lights, focus rings, arrows and popups are drawn.
+  sliders, focus rings and popups are drawn, each with its own style.
 
 A new theme takes effect at once in every window that is open. An `N_Flex`
 lays its `fit()` children out again at their new natural size.
@@ -44,11 +84,32 @@ else   printf("%s\n", error.c_str());   // quasar.theme.json, line 7, column 13:
 You can also try a theme on **any** NTK app without changing its code:
 
 ```sh
-NTK_THEME=examples/themes/graphite.theme.json ./relief-widgets
+NTK_THEME=./quasar.theme.json ./relief-widgets
 ```
 
-[graphite.theme.json](../examples/themes/graphite.theme.json) is a full example:
-neutral greys and one red accent.
+[nord.theme.json](../themes/nord.theme.json) is a full example of a colour scheme,
+[material.theme.json](../themes/material.theme.json) one of another design.
+
+#### Starting from another theme
+
+`extends` names the theme that this one changes. Everything it says is laid over the
+other one: a colour of the palette, one property of one part. What the other theme makes of a
+colour follows it.
+
+```json
+{
+  "name": "Material Teal",
+  "extends": "material",
+  "palette": { "primary": { "light": "#006a6a", "dark": "#4cdada" } },
+  "parts": { "key": { "radius": 8 } }
+}
+```
+
+#### Bringing over a design
+
+1. Put its colours into `palette`, with the names they have there.
+2. Give the [roles](#colour-roles) their colours by these names.
+3. Say `"style": "flat"`, and describe the [parts](#parts) that differ from the usual flat ones.
 
 ### 2. Tokens from code
 
@@ -65,7 +126,8 @@ N_Theme::use(t);
 
 ### 3. Your own parts
 
-Override only the parts you want to change. Everything else stays ReliefUI.
+For shapes that styles can't describe. Override only the parts you want to change; the
+others stay as their styles say.
 
 ```cpp
 class Flat_Theme : public N_Theme {
@@ -99,7 +161,8 @@ NTK goes back to ReliefUI. `N_Theme::use(0)` does that, too.
 
 What the app sets itself with `N_Relief::theme()` or `N_Relief::accent()` (or the
 user with `NTK_RELIEF_THEME` and `NTK_RELIEF_ACCENT`) wins over the theme, and the
-theme over the desktop. With high contrast on, ReliefUI's own colours stay, so
+theme over the desktop. An accent that the app chose also replaces what the theme made
+from its own (`on-accent`, `accent-lip`, `chosen`). With high contrast on, ReliefUI's own colours stay, so
 that text can be read; `"contrast": true` in a colour changes that.
 
 ## Every key of a theme file
@@ -112,14 +175,59 @@ being silently ignored.
 | `name` | Text. Without it, the file's path. |
 | `description`, `$schema` | Text. NTK ignores them. |
 | `base` | `"system"` (default: follow the desktop), `"oled"`, `"dark"` or `"light"`: where the theme starts from. |
-| `accent` | `"#rrggbb"`, `"#rgb"`, or one of ReliefUI's: `"mono"`, `"blue"`, `"signal"`, `"green"`, `"violet"`, `"rose"`. |
+| `extends` | The id of the theme that this one changes. |
+| `author`, `license` | Text. NTK ignores them. |
+| `palette` | `{ name: colour }`: colours to use by name in the rest of the file. A name can't be that of a role. |
+| `accent` | A [colour](#colours), or one of ReliefUI's: `"mono"`, `"blue"`, `"signal"`, `"green"`, `"violet"`, `"rose"`. |
+| `style` | How parts are drawn: `"relief"` (default), `"flat"` or `"bevel"`. |
+| `parts` | `{ part: style }`, see [Parts](#parts). |
 | `density` | `"comfortable"` or `"compact"`. |
-| `font` | A family name (`"Inter"`), or `{ "family": "Inter", "mono": "Fira Code", "size": 13 }`. The family must be installed or loaded by the app. |
-| `colors` (or `colours`) | `{ role: colour }`. The colour is `"#rrggbb"`, or `{ "light": ..., "dark": ..., "oled": ..., "contrast": true }`. What isn't given is taken from the nearest one that is. |
+| `font` | A family name (`"Inter"`), or `{ "family": "Inter, Roboto", "mono": "Fira Code", "size": 13 }`. Of several families the first that is installed, or loaded by the app, is used, and ReliefUI's if none is. (On macOS, iOS and Android NTK can't tell: put the likeliest first.) |
+| `colors` (or `colours`) | `{ role: colour }`. The colour of a [role](#colour-roles), see [Colours](#colours). |
 | `radii` | Corners in pixels: `key`, `small`, `plane`. Without their own, `small` and `plane` follow `key`. |
-| `sizes` | Pixels: `control`, `control-small`, `control-large`, `cell`, `lip` (0 to 8), `pad`, `gap`. |
+| `sizes` | Pixels: `control`, `control-small`, `control-large`, `cell`, `lip` (0 to 8), `pad`, `gap`. One number, or `{ "comfortable": 40, "compact": 32 }`. |
 | `motion` | How long things move, in milliseconds (0: at once): `press` (keys and switches, 70), `state` (colours, things that appear, 140), `value` (gauges, 900), `scroll` (the wheel, 150). `ease` is the curve, as in CSS: `"linear"`, `"ease"`, `"ease-in"`, `"ease-out"`, `"ease-in-out"` or `"cubic-bezier(0.2, 0.7, 0.3, 1)"` (ReliefUI's). With reduced motion everything is at once. |
 | `shadow` | `{ "color": "#000", "opacity": 0.4, "x": 0, "y": 8, "blur": 24, "spread": 0 }`, under floating planes. |
+
+### Colours
+
+| Written | Means |
+|---|---|
+| `"#c8102e"`, `"#fff"` | This colour. |
+| `"primary"` | The colour of this name in the palette. |
+| `"text"` | What the role has in this theme. |
+| `"text 12% on key"` | The first, mixed 12% into the second. |
+| `{ "light": ..., "dark": ..., "oled": ... }` | One for each base. What isn't given is taken from the nearest one that is. In `colors`, `"contrast": true` keeps it with high contrast. |
+
+### Parts
+
+A part that is listed is `"flat"`, unless its `"style"` or the theme's says otherwise. What
+it doesn't mention is as usual for that style, so `{ "style": "flat" }` is already a whole theme.
+In a part, a colour with a percentage lies over what the part has there: `"text 8%"` darkens a
+light key and lightens a dark one. `"none"` is nothing. Roles follow the accent that the user chose.
+
+| Part | What it can say | States |
+|---|---|---|
+| `key` | `radius`, `fill`, `edge`, `edge-color`, `bottom`, `bottom-color` | `hover`, `press` |
+| `accent-key`: a key with a colour (primary, danger) | the same | `hover`, `press` |
+| `well`: fields and lists | `radius`, `edge`, `edge-color`, `bottom`, `bottom-color` | `hover`, `focus` |
+| `plane` | `fill`, `edge`, `edge-color`, `bottom`, `bottom-color` | |
+| `popup`: menus, tooltips | `radius`, `edge`, `edge-color` | |
+| `check` | `radius`, `fill`, `edge`, `edge-color`, `mark` (the tick) | `on` |
+| `radio` | `fill`, `edge`, `edge-color`, `mark` (the dot), `mark-size` | `on` |
+| `switch` | `radius`, `width`, `fill`, `edge`, `edge-color`, `mark` (the knob), `mark-size` | `on`, `press` |
+| `slider` | `track`, `fill` (the track), `mark` (the handle), `mark-size`, `edge` and `edge-color` (a ring around the handle) | `on` (the filled part), `press` |
+| `focus-ring` | `edge`, `edge-color` | |
+
+- `radius` is in pixels, or `"pill"`; `edge`, `bottom` (a line along the bottom, following the corners)
+  and `track` are in pixels.
+- `width` is in percent of the switch's height, `mark-size` in percent of the part's.
+- A state is an object with what is different in it: `"hover": { "fill": "text 8%" }`. NTK
+  moves from one to the other.
+- `"bevel"` parts have the lines of the 1990s, in the roles `key-highlight`, `key-lip` and
+  `key-edge`, and turn them around when pressed.
+
+With high contrast a theme keeps its shapes, but its parts get the usual colours, and an edge.
 
 ### Colour roles
 

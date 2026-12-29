@@ -20,6 +20,7 @@
 #include <NTK/N_Motion.H>
 #include <NTK/N_Theme.H>
 #include "n_relief.h"
+#include "n_theme.h"
 #include "relief_themes.h"
 #include "N_Window_Driver.H"
 
@@ -185,7 +186,19 @@ double n_relief_key_radius(int w, int h) {
   int s = w < h ? w : h;
   double r = N_Relief::radius(RELIEF_RADIUS_KEY);
   if (s < N_Relief::size(RELIEF_CONTROL_SMALL)) r = r * s / N_Relief::size(RELIEF_CONTROL_SMALL);
-  return r < 2 ? 2 : r;
+  return r <= 0 ? 0 : r < 2 ? 2 : r;             // (a square theme stays square)
+}
+
+double n_relief_corner(double r) {
+  double most = N_Relief::radius(RELIEF_RADIUS_KEY);
+  return r > most ? most : r;
+}
+
+double n_relief_button_radius(int w, int h) {
+  const N_Part_Style &s = N_Theme::current().style(N_PART_KEY);
+  if (s.drawing == N_Part_Style::RELIEF || s.radius < 0) return n_relief_key_radius(w, h);
+  double most = (w < h ? w : h) / 2.0;
+  return s.radius < most ? s.radius : most;
 }
 
 // What a widget has by itself is the window's colour: a key's face is another one.
@@ -217,6 +230,8 @@ void n_relief_quiet_key(double x, double y, double w, double h, double r, N_Colo
 }
 
 void N_Theme::key(double x, double y, double w, double h, double r, N_Color fill, double down, bool active, int lip, double hover) {
+  const N_Part_Style &own = style(plain(fill) ? N_PART_KEY : N_PART_ACCENT_KEY);
+  if (own.drawing != N_Part_Style::RELIEF) { n_theme_key(own, x, y, w, h, r, fill, down, active, hover); return; }
   if (w <= 0 || h <= 0) return;
   if (lip < 0) lip = n_relief_lip((int)h);
   if (r < 0) r = n_relief_key_radius((int)w, (int)h);
@@ -245,6 +260,8 @@ void N_Theme::key(double x, double y, double w, double h, double r, N_Color fill
 }
 
 void N_Theme::well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip) {
+  const N_Part_Style &own_style = style(N_PART_WELL);
+  if (own_style.drawing != N_Part_Style::RELIEF) { n_theme_well(own_style, x, y, w, h, r, fill, active); return; }
   if (w <= 0 || h <= 0) return;
   if (lip < 0) lip = n_relief_lip((int)h);
   if (r < 0) r = n_relief_key_radius((int)w, (int)h);
@@ -273,18 +290,22 @@ static double plane_radius(int w, int h) {
 void n_relief_popup_box(N_Window *w, N_Color fill, bool edge) { theme().popup(w, fill, edge); }
 
 void N_Theme::popup(N_Window *w, N_Color fill, bool edge) {
-  N_Color line = N_Relief::rgb(RELIEF_KEY_EDGE);
-  double r = N_Relief::radius(RELIEF_RADIUS_KEY);
+  const N_Part_Style &own = style(N_PART_POPUP);
+  const bool relief = own.drawing == N_Part_Style::RELIEF;
+  N_Color line = relief ? N_Relief::rgb(RELIEF_KEY_EDGE) : own.normal.edge_color.over(fill);
+  int thick = relief ? 1 : own.normal.edge;
+  if (thick <= 0) edge = false;
+  double r = !relief && own.radius >= 0 ? own.radius : N_Relief::radius(RELIEF_RADIUS_KEY);
   if (w->tooltip_window() && r > 6) r = 6;
   if (!w->translucent()) {
     n_rectf(0, 0, w->w(), w->h(), fill);
     if (!N_Window_Driver::driver(w)->popup_corners(r)) r = 0;
-    if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, 1);
+    if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, thick);
     return;
   }
   N_Window_Driver::driver(w)->clear_to_transparent();
   n_relief_rrect_fill(0, 0, w->w(), w->h(), r, fill);
-  if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, 1);
+  if (edge) n_relief_rrect_line(0, 0, w->w(), w->h(), r, line, thick);
   if (!w->tooltip_window()) N_Window_Driver::driver(w)->popup_shadow(r, 1);
 }
 
@@ -313,6 +334,8 @@ static bool cell_box(int x, int y, int w, int h, N_Color c) {
 }
 
 void N_Theme::plane(double x, double y, double w, double h, double r, N_Color fill, bool active) {
+  const N_Part_Style &own = style(N_PART_PLANE);
+  if (own.drawing != N_Part_Style::RELIEF) { n_theme_plane(own, x, y, w, h, r, fill, active); return; }
   if (w < 3 || h < 3) n_relief_rrect_fill(x, y, w, h, r, shown(fill, active));
   else n_relief_edged(x, y, w, h, r, ::role(RELIEF_LINE, active), shown(fill, active));
 }
@@ -385,7 +408,9 @@ void n_relief_focus_ring(double x, double y, double w, double h, double r) { the
 
 void N_Theme::focus_ring(double x, double y, double w, double h, double r) {
   N_Color save = n_color();
-  n_relief_rrect_line(x, y, w, h, r, N_Relief::rgb(RELIEF_ACCENT), 2);
+  const N_Part_Style &own = style(N_PART_FOCUS);
+  if (own.drawing == N_Part_Style::RELIEF) n_relief_rrect_line(x, y, w, h, r, N_Relief::rgb(RELIEF_ACCENT), 2);
+  else if (own.normal.edge > 0) n_relief_rrect_line(x, y, w, h, r, own.normal.edge_color.over(N_Relief::rgb(RELIEF_GROUND)), own.normal.edge);
   n_color(save);
 }
 
@@ -396,7 +421,7 @@ static void focus_ring(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Colo
   else if (bt != NTK_UP_BOX && bt != NTK_UP_FRAME) r = n_relief_key_radius(w, h);
   if (n_relief_key_down >= 0) {
     int lip = n_relief_lip(h);
-    if (bt == NTK_UP_BOX) r = n_relief_key_radius(w, h);
+    if (bt == NTK_UP_BOX) r = n_relief_button_radius(w, h);
     n_relief_focus_ring(x, y + n_relief_key_down * lip, w, h - lip, r);
   } else n_relief_focus_ring(x, y, w, h, r);
 }
@@ -412,6 +437,8 @@ void n_relief_field_edge(N_Widget *f, bool focused, bool others) {
 }
 
 void N_Theme::well_edge(double x, double y, double w, double h, double r, bool act, double hover, double focus) {
+  const N_Part_Style &own = style(N_PART_WELL);
+  if (own.drawing != N_Part_Style::RELIEF) { n_theme_well_edge(own, x, y, w, h, r, act, hover, focus); return; }
   if (focus >= 1) { focus_ring(x, y, w, h, r); return; }
   if (focus > 0) {
     Fade f(N_Relief::rgb(RELIEF_WELL), focus);
@@ -478,8 +505,20 @@ void N_Theme::led(double cx, double cy, bool lit, bool active, N_Color c, N_Colo
   n_relief_circle_fill(cx, cy, r, shown(lit ? c : N_Relief::rgb(RELIEF_LED_OFF), active));
 }
 
+void n_relief_tick(int x, int y, int s, N_Color c) {
+  // the tick, in CSS: a box of 11 x 6 with a 2px edge at its left and bottom, turned by -45 degrees
+  static const double L[6][2] = { { -5.5, -3 }, { -3.5, -3 }, { -3.5, 1 }, { 5.5, 1 }, { 5.5, 3 }, { -5.5, 3 } };
+  double k = s / 22.0, cx = x + s / 2.0, cy = y + s / 2.0 - HALF - k, q = 0.70710678118654752 * k;
+  n_color(faded(c));
+  n_begin_complex_polygon();
+  for (int i = 0; i < 6; i++) n_vertex(cx + q * (L[i][0] + L[i][1]), cy + q * (L[i][1] - L[i][0]));
+  n_end_complex_polygon();
+}
+
 // The check box: a small well that fills with the accent. t: 0 off .. 1 on.
 void N_Theme::check(int x, int y, int s, double t, bool act) {
+  const N_Part_Style &own = style(N_PART_CHECK);
+  if (own.drawing != N_Part_Style::RELIEF) { n_theme_check(own, x, y, s, t, act); return; }
   t = clamp01(t);
   double r = s * 6.0 / 22;
   N_Color acc = N_Relief::rgb(RELIEF_ACCENT), lip = N_Relief::rgb(RELIEF_ACCENT_LIP);
@@ -489,17 +528,13 @@ void N_Theme::check(int x, int y, int s, double t, bool act) {
   int in = s < 16 ? 1 : 2;                       // the lip at its bottom
   n_relief_rrect_fill(x, y, s, s, r, shown(N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), lip, (float)t), act));
   n_relief_rrect_fill(x + 1, y + 1, s - 2, s - 2 - in, r - 1, shown(N_Relief::mix(well, acc, (float)t), act));
-  // the tick, in CSS: a box of 11 x 6 with a 2px edge at its left and bottom, turned by -45 degrees
-  static const double L[6][2] = { { -5.5, -3 }, { -3.5, -3 }, { -3.5, 1 }, { 5.5, 1 }, { 5.5, 3 }, { -5.5, 3 } };
-  double k = s / 22.0, cx = x + s / 2.0, cy = y + s / 2.0 - HALF - k, q = 0.70710678118654752 * k;
-  n_color(shown(N_Relief::mix(acc, N_Relief::rgb(RELIEF_ON_ACCENT), (float)t), act));
-  n_begin_complex_polygon();
-  for (int i = 0; i < 6; i++) n_vertex(cx + q * (L[i][0] + L[i][1]), cy + q * (L[i][1] - L[i][0]));
-  n_end_complex_polygon();
+  n_relief_tick(x, y, s, shown(N_Relief::mix(acc, N_Relief::rgb(RELIEF_ON_ACCENT), (float)t), act));
 }
 
 // The radio button: a round well with a dot of the accent.
 void N_Theme::radio(int x, int y, int s, double t, bool act) {
+  const N_Part_Style &own = style(N_PART_RADIO);
+  if (own.drawing != N_Part_Style::RELIEF) { n_theme_radio(own, x, y, s, t, act); return; }
   t = clamp01(t);
   int in = s < 16 ? 1 : 2;
   N_Color edge = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_ACCENT), (float)t);
@@ -511,6 +546,8 @@ void N_Theme::radio(int x, int y, int s, double t, bool act) {
 // The switch: a well, filled with the accent when on, with a key in it. place: where that is, from the left.
 void N_Theme::toggle(int x, int y, int h, double place, bool act, double press, double t) {
   int w = n_relief_switch_width(h), lip = n_relief_lip(h);
+  const N_Part_Style &own = style(N_PART_SWITCH);
+  if (own.drawing != N_Part_Style::RELIEF) { n_theme_switch(own, x, y, w, h, place, act, press, t); return; }
   t = clamp01(t);
   double r = N_Relief::radius(RELIEF_RADIUS_KEY) * h / (N_Relief::size(RELIEF_CONTROL) - 10.0);
   if (r > N_Relief::radius(RELIEF_RADIUS_KEY)) r = N_Relief::radius(RELIEF_RADIUS_KEY);
@@ -524,11 +561,20 @@ void N_Theme::toggle(int x, int y, int h, double place, bool act, double press, 
   n_relief_key(x + 3 + (w - 6 - kw) * clamp01(place), y + 3, kw, h - 4, r > 4 ? r - 2 : 2, N_Relief::rgb(RELIEF_KEY), clamp01(press), act, lip);
 }
 
-int N_Theme::toggle_width(int h) { return h + 24 * h / (N_Relief::size(RELIEF_CONTROL) - 10); }
+int N_Theme::toggle_width(int h) {
+  const N_Part_Style &own = style(N_PART_SWITCH);
+  if (own.drawing != N_Part_Style::RELIEF) return h * own.width / 100;
+  return h + 24 * h / (N_Relief::size(RELIEF_CONTROL) - 10);
+}
 
 // The slider: a thin well that fills with the accent, and a key to drag. Without one it is a meter.
 void N_Theme::slider(int x, int y, int w, int h, double pos, int thumb, bool horizontal, bool act,
                      bool from_end, double down) {
+  const N_Part_Style &own = style(N_PART_SLIDER);
+  if (own.drawing != N_Part_Style::RELIEF) {
+    n_theme_slider(own, x, y, w, h, pos, thumb, horizontal, act, from_end, down);
+    return;
+  }
   int len = horizontal ? w : h, thick = horizontal ? h : w;
   int t = thumb ? (thick < 20 ? 6 : 8) : (thick > 16 ? 16 : thick);
   double r = thumb ? t / 2.0 : t * 0.35;

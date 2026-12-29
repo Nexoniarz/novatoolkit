@@ -228,3 +228,16 @@ properties or widget names in the same format.
 `N_Shell_Window` takes its layers, edges and reserved space from wlr-layer-shell, the most
 exact of the systems, and translates them for X11 and Windows. It is an ordinary
 `N_Double_Window` otherwise, so every widget works in it.
+
+## Themes say how parts look in files, not in code
+
+*2026-12-29*
+
+A theme file could only change ReliefUI's colours and sizes; the shape of a check box or the
+line below a field needed a C++ class, so a look such as Material's couldn't be shared as a file. Now
+one renderer (`src/n_theme_parts.cxx`) draws every part from a style: a drawing (flat, bevelled), corners,
+edges, and what each state changes. ReliefUI's own drawing stays as it is, since its three
+heights are more than edges and colours. `N_Theme`'s functions can still be overridden for what
+styles can't describe.
+
+Themes after other systems contain only colours and measures, no code, pictures or fonts of theirs.

@@ -237,7 +237,7 @@ void N_Calendar::draw() {
     n_draw(n, X, ky, W, kh - lip, NTK_ALIGN_CENTER, 0, 0);
     if (marked_ && marked_(d)) n_relief_circle_fill(X + W / 2.0, ky + kh - lip - 4, 2, picked ? fg : N_Relief::color(RELIEF_ACCENT));
     if (d == at_ && Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
-      n_relief_focus_ring(kx, ky, kw, kh - lip, n_relief_key_radius(kw, kh));
+      n_relief_focus_ring(kx, ky, kw, kh - lip, n_relief_button_radius(kw, kh));
   }
 }
 
@@ -325,7 +325,7 @@ public:
     if (Ntk::belowmouse() == this) c = NTK_FOREGROUND_COLOR;
     if (!active_r()) c = n_inactive(c);
     int X = x() + (w() - 16) / 2, Y = y() + (h() - 16) / 2;
-    n_relief_rrect_line(X, Y + 1, 16, 15, 3, c, 2);
+    n_relief_rrect_line(X, Y + 1, 16, 15, n_relief_corner(3), c, 2);
     n_rectf(X + 1, Y + 5, 14, 2, c);
     n_rectf(X + 4, Y - 1, 2, 4, c);
     n_rectf(X + 10, Y - 1, 2, 4, c);

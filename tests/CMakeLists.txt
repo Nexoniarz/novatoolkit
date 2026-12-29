@@ -67,7 +67,9 @@ add_custom_command(                               # ReliefUI's CSS, photographed
 )
 target_sources(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/relief_pictures.h)
 target_include_directories(ntk-tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_compile_definitions(ntk-tests PRIVATE NTK_THEMES_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/../examples/themes")
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/themes)     # for the ones that the tests write
+target_compile_definitions(ntk-tests PRIVATE NTK_THEMES_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/../themes"
+  NTK_TEST_FOLDER="${CMAKE_CURRENT_BINARY_DIR}/themes")
 if(NTK_USE_GL)
   target_sources(ntk-tests PRIVATE test_gl.cxx)
   target_link_libraries(ntk-tests PRIVATE ntk::gl)

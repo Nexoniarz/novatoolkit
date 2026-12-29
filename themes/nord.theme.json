@@ -1,0 +1,37 @@
+{
+  // The sixteen colours of Nord on ReliefUI's keys. This is how to bring over a
+  // colour scheme: name its colours, and say what each role takes.
+  "name": "Nord",
+  "description": "ReliefUI in the cold blues of the Nord palette.",
+  "palette": {
+    "night-0": "#2e3440", "night-1": "#3b4252", "night-2": "#434c5e", "night-3": "#4c566a",
+    "snow-0": "#d8dee9", "snow-1": "#e5e9f0", "snow-2": "#eceff4",
+    "frost": "#88c0d0", "deep-frost": "#5e81ac",
+    "red": "#bf616a", "yellow": "#ebcb8b", "green": "#a3be8c"
+  },
+  "accent": { "light": "deep-frost", "dark": "frost" },
+  "colors": {
+    "ground":         { "light": "snow-2", "dark": "night-0" },
+    "hover":          { "light": "snow-1", "dark": "night-1" },
+    "plane":          { "light": "#f8f9fb", "dark": "night-1 50% on night-0" },
+    "line":           { "light": "snow-0", "dark": "night-2" },
+    "key":            { "light": "#ffffff", "dark": "night-1" },
+    "key-edge":       { "light": "#c2cad8", "dark": "night-3" },
+    "key-lip":        { "light": "#c2cad8", "dark": "#20242d" },
+    "key-highlight":  { "light": "#ffffff", "dark": "night-2" },
+    "key-hover":      { "light": "#f8f9fb", "dark": "night-2" },
+    "well":           { "light": "snow-1", "dark": "#262b35" },
+    "well-edge":      { "light": "#c2cad8", "dark": "night-2" },
+    "well-inset":     { "light": "snow-0", "dark": "#1d2129" },
+    "text":           { "light": "night-0", "dark": "snow-2" },
+    "text-secondary": { "light": "night-2", "dark": "snow-0" },
+    "text-muted":     { "light": "#59647a", "dark": "#a7b1c4" },
+    "text-danger":    { "light": "#a03f4a", "dark": "#e39aa1" },
+    "danger":         "#b04f59",
+    "danger-lip":     "#7c363e",
+    "warning":        "yellow",
+    "success":        "green",
+    "tooltip":        { "light": "night-0", "dark": "snow-2" },
+    "tooltip-text":   { "light": "snow-2", "dark": "night-0" }
+  }
+}

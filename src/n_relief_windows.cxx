@@ -75,6 +75,25 @@ void n_relief_windows_changed() {
   if (started && !Ntk::has_timeout(later)) Ntk::add_timeout(0.05, later);
 }
 
+static int CALLBACK one_family(const LOGFONTW *, const TEXTMETRICW *, DWORD, LPARAM found) {
+  *(bool *)found = true;
+  return 0;                                      // enough
+}
+
+// Does Windows have a font of this family?
+bool n_relief_has_family(const char *family) {
+  LOGFONTW f;
+  memset(&f, 0, sizeof(f));
+  f.lfCharSet = DEFAULT_CHARSET;
+  unsigned n = n_utf8towc(family, (unsigned)strlen(family), f.lfFaceName, LF_FACESIZE);
+  if (n >= LF_FACESIZE) return false;            // (their names are shorter)
+  bool found = false;
+  HDC dc = GetDC(0);
+  EnumFontFamiliesExW(dc, &f, one_family, (LPARAM)&found, 0);
+  ReleaseDC(0, dc);
+  return found;
+}
+
 // ------------------------------------------------------------------ windows
 
 static void attribute(HWND h, DWORD what, DWORD value) {      // older systems don't know them all

@@ -1,0 +1,50 @@
+{
+  // KDE Plasma's Breeze.
+  "name": "Breeze",
+  "description": "Thin grey edges that turn blue, after KDE Plasma.",
+  "density": "compact",
+  "font": { "family": "Noto Sans", "mono": "Hack, Noto Sans Mono" },
+  "palette": {
+    "window": { "light": "#eff0f1", "dark": "#202326", "oled": "#000000" },
+    "button": { "light": "#fcfcfc", "dark": "#292c30", "oled": "#15171a" },
+    "view":   { "light": "#ffffff", "dark": "#141618", "oled": "#08090a" },
+    "ink":    { "light": "#232629", "dark": "#fcfcfc" }
+  },
+  "accent": "#3daee9",
+  "colors": {
+    "ground":         "window",
+    "hover":          "accent 15% on window",
+    "plane":          "button",
+    "line":           "ink 18% on window",
+    "key":            "button",
+    "key-edge":       "ink 30% on button",
+    "key-lip":        "ink 30% on button",
+    "key-highlight":  "button",
+    "key-hover":      "accent 8% on button",
+    "well":           "view",
+    "well-edge":      "ink 30% on view",
+    "well-inset":     "view",
+    "text":           "ink",
+    "text-secondary": "ink 85% on window",
+    "text-muted":     { "light": "#5f6a73", "dark": "#a1a9b1" },
+    "text-danger":    { "light": "#b52332", "dark": "#f77783" },
+    "on-accent":      "#0b1c26",
+    "danger":         "#c8303e",
+    "success":        "#27ae60",
+    "tooltip":        "button",
+    "tooltip-text":   "ink"
+  },
+  "radii": { "key": 5, "small": 3, "plane": 6 },
+  "style": "flat",
+  "parts": {
+    "key":        { "hover": { "edge-color": "accent" }, "press": { "fill": "accent 30%", "edge-color": "accent" } },
+    "accent-key": { "edge": 1, "edge-color": "#000000 25%" },
+    "well":       { "hover": { "edge-color": "accent" }, "focus": { "edge": 1, "edge-color": "accent" } },
+    "check":      { "radius": 3, "on": { "fill": "accent 35%", "edge-color": "accent", "mark": "text" } },
+    "radio":      { "on": { "fill": "accent 35%", "mark": "text", "mark-size": 40 } },
+    "switch":     { "mark": "key", "mark-size": 100, "fill": "text 15%", "on": { "fill": "accent", "mark": "key" } },
+    "slider":     { "track": 6, "mark": "key", "edge": 1, "edge-color": "text 45%", "mark-size": 80,
+                    "press": { "edge-color": "accent" } }
+  },
+  "motion": { "press": 80, "state": 120, "ease": "ease-out" }
+}

@@ -9,6 +9,8 @@
 #include <NTK/N_Relief.H>
 #include <NTK/N_Theme.H>
 #include <NTK/Ntk.H>
+#include <NTK/n_draw.H>
+#include <NTK/n_utf8.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -108,10 +110,15 @@ TEST(theme_fonts) {
   if (!N_Relief::active()) return;
   std::string sans = Ntk::get_font(NTK_HELVETICA), mono = Ntk::get_font(NTK_COURIER);
   N_Theme t;
-  t.font("Some Family");
+  t.font("No Such Family, IBM Plex Mono, IBM Plex Sans");      // the first that is there
   N_Theme::use(&t);
-  CHECK(strstr(Ntk::get_font(NTK_HELVETICA_BOLD), "Some Family") != 0);
+  CHECK(strstr(Ntk::get_font(NTK_HELVETICA_BOLD), "IBM Plex Mono") != 0);
   CHECK(mono == Ntk::get_font(NTK_COURIER));
+#if !defined(__APPLE__) && !defined(__ANDROID__)   // (there NTK can't tell)
+  t.font("No Such Family");
+  N_Theme::use(&t);
+  CHECK(sans == Ntk::get_font(NTK_HELVETICA));
+#endif
   N_Theme::use(0);
   CHECK(sans == Ntk::get_font(NTK_HELVETICA));
 }
@@ -204,7 +211,143 @@ TEST(theme_examples_are_right) {
   CHECK(t);
   delete t;
 }
+
+static std::string write_theme(const char *name, const char *text) {
+  std::string path = std::string(NTK_TEST_FOLDER) + "/" + name;
+  FILE *f = n_fopen(path.c_str(), "wb");
+  CHECK(f);
+  if (f) { fputs(text, f); fclose(f); }
+  return path;
+}
+
+TEST(theme_folders) {
+  Plain p;
+  std::string error;
+  write_theme("mine.theme.json", "{\"name\":\"Mine\",\"extends\":\"material\",\"palette\":{\"primary\":\"#006a6a\"}}");
+  write_theme("flat.theme.json", "{\"extends\":\"flat\",\"radii\":{\"key\":1}}");       // the user's own takes NTK's
+  write_theme("broken.theme.json", "{\n\"extends\":\"nowhere\"}");
+  write_theme("circle.theme.json", "{\"extends\":\"circle\"}");
+  N_Theme::add_folder(NTK_TEST_FOLDER);
+  N_Theme *mine = N_Theme::named("mine", &error);
+  CHECK(mine);
+  if (!mine) { printf("    %s\n", error.c_str()); return; }
+  CHECK_EQ(mine->accent_in(RELIEF_DARK), 0x006a6a);
+  CHECK_EQ(mine->style(N_PART_KEY).radius, (int)N_Part_Style::PILL);
+  CHECK(mine == N_Theme::named("mine"));
+  N_Theme *flat = N_Theme::named("flat", &error);
+  CHECK(flat && flat->radius_px(RELIEF_RADIUS_KEY, 9) == 1 && flat->style(N_PART_KEY).drawing == N_Part_Style::FLAT);
+  CHECK(!N_Theme::named("broken", &error) && error.find("line 2") != std::string::npos && error.find("nowhere") != std::string::npos);
+  CHECK(!N_Theme::named("circle", &error));
+  int found = 0;
+  for (const N_Theme::Info &i : N_Theme::list()) {
+    if (i.id == "mine") { found++; CHECK(i.name == "Mine" && !i.path.empty() && i.error.empty()); }
+    if (i.id == "broken") { found++; CHECK(!i.error.empty()); }
+    if (i.id == "material") { found++; CHECK(i.path.empty()); }
+  }
+  CHECK_EQ(found, 3);
+}
 #endif
+
+TEST(theme_names) {
+  std::string error;
+  for (const char *bad : { "", "../material", "a/b", "a\\b", ".hidden", "no-such-theme" }) CHECK(!N_Theme::named(bad, &error) && !error.empty());
+  CHECK(!N_Theme::named(0));
+  N_Theme *relief = N_Theme::named("reliefui");
+  CHECK(relief && !strcmp(relief->name(), "ReliefUI"));
+}
+
+static double light(unsigned c) {                    // WCAG's luminance
+  double v[3] = { (c >> 16 & 255) / 255.0, (c >> 8 & 255) / 255.0, (c & 255) / 255.0 };
+  for (double &x : v) x = x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+static double contrast(Relief_Role a, Relief_Role b) {
+  double x = light(rgb_of(a)), y = light(rgb_of(b));
+  return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+}
+
+// Text can be read in every theme that comes with NTK, in every base.
+TEST(theme_text_can_be_read) {
+  Plain p;
+  static const struct { Relief_Role text, on; double least; } pairs[] = {
+    { RELIEF_TEXT, RELIEF_GROUND, 7 }, { RELIEF_TEXT, RELIEF_KEY, 7 }, { RELIEF_TEXT, RELIEF_WELL, 7 }, { RELIEF_TEXT, RELIEF_PLANE, 7 },
+    { RELIEF_TEXT, RELIEF_CHOSEN, 4.5 }, { RELIEF_TEXT_SECONDARY, RELIEF_GROUND, 4.5 }, { RELIEF_TEXT_MUTED, RELIEF_GROUND, 4.5 },
+    { RELIEF_TEXT_MUTED, RELIEF_WELL, 4.5 }, { RELIEF_TEXT_DANGER, RELIEF_GROUND, 4.5 }, { RELIEF_TOOLTIP_TEXT, RELIEF_TOOLTIP, 7 },
+    { RELIEF_ON_ACCENT, RELIEF_ACCENT, 3 }, { RELIEF_ON_DANGER, RELIEF_DANGER, 3 }, { RELIEF_ON_SUCCESS, RELIEF_SUCCESS, 3 } };
+  const char *const names[] = RELIEF_ROLE_NAMES, *const bases[] = RELIEF_THEME_NAMES;
+  int themes = 0;
+  for (const N_Theme::Info &i : N_Theme::list()) {
+    if (!i.path.empty()) continue;                   // (somebody else's)
+    themes++;
+    if (!i.error.empty()) printf("    %s\n", i.error.c_str());
+    CHECK(i.error.empty() && !i.description.empty());
+    for (int b = 0; b < RELIEF_THEME_COUNT; b++) {
+      N_Relief::theme((Relief_Theme)b);
+      N_Theme::use(N_Theme::named(i.id.c_str()));
+      for (const auto &c : pairs) {
+        double has = contrast(c.text, c.on);
+        if (has < c.least) printf("    %s, %s: %s on %s has %.2f, not %.1f\n", i.id.c_str(), bases[b], names[c.text], names[c.on], has, c.least);
+        CHECK(has >= c.least);
+      }
+    }
+  }
+  CHECK(themes >= 9);                                // NTK's own, and ReliefUI
+}
+
+static N_Theme *must(const char *json) {
+  std::string error;
+  N_Theme *t = N_Theme::parse(json, &error);
+  if (!t) printf("    %s\n", error.c_str());
+  CHECK(t);
+  return t ? t : new N_Theme;
+}
+
+TEST(theme_palette) {
+  N_Theme *t = must("{\"palette\":{\"ink\":{\"light\":\"#000\",\"dark\":\"#fff\"},\"soft\":\"ink 50% on #ff0000\"},"
+                    "\"accent\":\"ink\",\"colors\":{\"key\":\"soft\",\"line\":\"key\",\"well\":\"accent\"},"
+                    "\"sizes\":{\"control\":{\"comfortable\":44,\"compact\":22}}}");
+  CHECK_EQ(t->role(RELIEF_KEY, RELIEF_LIGHT, false, 0), 0x7f0000u);
+  CHECK_EQ(t->role(RELIEF_LINE, RELIEF_DARK, false, 0), 0xff8080u);
+  CHECK_EQ(t->role(RELIEF_WELL, RELIEF_LIGHT, false, 7), 0u);
+  CHECK_EQ(t->accent_in(RELIEF_OLED), 0xffffff);
+  Relief_Density was = N_Relief::density();
+  N_Relief::density(RELIEF_COMPACT);
+  CHECK_EQ(t->size_px(RELIEF_CONTROL, 0), 22);
+  N_Relief::density(RELIEF_COMFORTABLE);
+  CHECK_EQ(t->size_px(RELIEF_CONTROL, 0), 44);
+  N_Relief::density(was);
+  delete t;
+  std::string error;
+  for (const char *bad : { "{\"palette\":{\"a\":\"b\",\"b\":\"a\"}}", "{\"palette\":{\"key\":\"#fff\"}}", "{\"colors\":{\"key\":\"text 12%\"}}",
+                           "{\"colors\":{\"key\":\"text 101% on key\"}}", "{\"colors\":{\"key\":\"nobody\"}}", "{\"colors\":{\"key\":\"key\"}}",
+                           "{\"colors\":{\"key\":\"\"}}", "{\"colors\":{\"key\":\"#fff on\"}}", "{\"sizes\":{\"control\":{\"compact\":3}}}" })
+    CHECK(!N_Theme::parse(bad, &error) && !error.empty());
+}
+
+TEST(theme_parts_in_files) {
+  N_Theme *t = must("{\"parts\":{\"key\":{\"radius\":\"pill\",\"edge\":2,\"hover\":{\"fill\":\"text 8%\"}},\"switch\":{\"width\":200,\"on\":{\"mark-size\":70}},"
+                    "\"check\":{\"style\":\"bevel\"},\"well\":{\"focus\":{\"bottom\":2}}}}");
+  CHECK_EQ(t->style(N_PART_KEY).drawing, N_Part_Style::FLAT);
+  CHECK_EQ(t->style(N_PART_KEY).radius, (int)N_Part_Style::PILL);
+  CHECK_EQ(t->style(N_PART_KEY).normal.edge, 2);
+  CHECK(t->style(N_PART_KEY).hover.fill.set() && t->style(N_PART_KEY).press.fill.set());      // the usual one
+  CHECK_EQ(t->toggle_width(20), 40);
+  CHECK_EQ(t->style(N_PART_SWITCH).on.mark_size, 70);
+  CHECK_EQ(t->style(N_PART_CHECK).drawing, N_Part_Style::BEVEL);
+  CHECK_EQ(t->style(N_PART_WELL).on.bottom, 2);
+  CHECK_EQ(t->style(N_PART_PLANE).drawing, N_Part_Style::RELIEF);
+  CHECK_EQ(t->size_px(RELIEF_LIP, 3), 0);            // only ReliefUI's keys have one
+  delete t;
+  std::string error;
+  for (const char *bad : { "{\"parts\":{\"kee\":{}}}", "{\"parts\":{\"key\":{\"mark\":\"text\"}}}", "{\"parts\":{\"key\":{\"radius\":\"round\"}}}",
+                           "{\"parts\":{\"key\":{\"on\":{}}}}", "{\"parts\":{\"key\":{\"hover\":{\"radius\":1}}}}", "{\"parts\":{\"slider\":{\"track\":0}}}",
+                           "{\"parts\":{\"key\":{\"edge\":-1}}}", "{\"parts\":3}", "{\"parts\":{\"key\":3}}", "{\"style\":\"round\"}",
+                           "{\"extends\":\"../x\"}", "{\"extends\":\"nobody\"}", "{\"name\":\"\\q\"}", "{\"name\":\"\\ud800\"}" })
+    CHECK(!N_Theme::parse(bad, &error) && !error.empty());
+  std::string deep;
+  for (int i = 0; i < 100000; i++) deep += "{\"a\":";
+  CHECK(!N_Theme::parse(deep.c_str(), &error));      // an answer, not a full stack
+}
 
 // A theme that draws its own keys, and leaves the rest to ReliefUI
 class Flat_Theme : public N_Theme {
@@ -235,6 +378,39 @@ TEST(theme_draws_parts) {
   CHECK(wait_until([&] { return t.keys > 0 && t.checks > 0; }));
   N_Theme::use(0);
   win.hide();
+}
+
+static N_Color pixel(int x, int y) {
+  uchar *p = n_read_image(0, x, y, 1, 1), c[3] = { 0, 0, 0 };
+  CHECK(p);
+  if (p) memcpy(c, p, 3);
+  delete[] p;
+  return n_rgb_color(c[0], c[1], c[2]);
+}
+
+// A part's style changes what is on the screen, and high contrast brings readable colours back.
+TEST(theme_styles_are_drawn) {
+  Plain p;
+  if (!Ntk::is_scheme("relief")) return;
+  N_Theme *t = must("{\"base\":\"light\",\"parts\":{\"key\":{\"radius\":0,\"fill\":\"#00ff00\",\"edge\":3,\"edge-color\":\"#ff0000\"}}}");
+  N_Theme::use(t);
+  N_Double_Window win(160, 80);
+  N_Button b(20, 20, 120, 40, "");
+  win.end();
+  show(&win);
+  win.make_current();
+  CHECK_EQ(pixel(21, 40) >> 8, 0xff0000u);
+  CHECK_EQ(pixel(30, 40) >> 8, 0x00ff00u);
+  N_Relief::high_contrast(true);
+  win.redraw();
+  Ntk::flush();
+  win.make_current();
+  CHECK(pixel(21, 40) >> 8 != 0xff0000u);
+  CHECK_EQ(pixel(30, 40) >> 8, rgb_of(RELIEF_KEY));
+  N_Relief::high_contrast(false);
+  win.hide();
+  N_Theme::use(0);
+  delete t;
 }
 
 TEST(theme_deleted_while_in_use_gives_reliefui_back) {

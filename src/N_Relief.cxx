@@ -21,6 +21,7 @@
 #include "n_relief.h"
 
 #include <math.h>
+#include <set>
 #include <stdlib.h>
 #include <string.h>
 
@@ -68,7 +69,12 @@ static unsigned text_on(unsigned rgb) {
 
 static unsigned lip_of(unsigned rgb) { return blend(0, rgb, 0.62); }
 
-// own: the theme that changes some of them, or 0
+static bool made_from_accent(int role) {
+  return role == RELIEF_ACCENT || role == RELIEF_ON_ACCENT || role == RELIEF_ACCENT_LIP || role == RELIEF_CHOSEN;
+}
+
+// own: the theme that changes some of them, or 0. With an accent that the app chose, the theme's
+// colours for its own accent don't fit.
 static void compute(Relief_Theme t, unsigned accent, unsigned on_accent, bool contrast, N_Theme *own, unsigned out[]) {
   if (t < 0 || t >= RELIEF_THEME_COUNT) t = RELIEF_OLED;
   const unsigned *c = relief_themes[t];
@@ -94,7 +100,8 @@ static void compute(Relief_Theme t, unsigned accent, unsigned on_accent, bool co
   out[RELIEF_DANGER] = relief_status[3] & 0xffffff;
   out[RELIEF_ON_DANGER] = 0xffffff;
   out[RELIEF_DANGER_LIP] = relief_status[4] & 0xffffff;
-  if (own) for (int r = RELIEF_THEME_ROLES; r < RELIEF_ROLE_COUNT; r++) out[r] = own->role((Relief_Role)r, t, contrast, out[r]) & 0xffffff;
+  if (own) for (int r = RELIEF_THEME_ROLES; r < RELIEF_ROLE_COUNT; r++)
+    if (!accent_pinned || !made_from_accent(r)) out[r] = own->role((Relief_Role)r, t, contrast, out[r]) & 0xffffff;
 }
 
 static void make_roles(Relief_Theme t, unsigned accent_rgb, bool contrast, N_Theme *own, unsigned out[]) {
@@ -135,7 +142,7 @@ void n_relief_theme_changed() {
   if (!on) n_relief_notify();
 }
 
-unsigned n_relief_named_accent(int a) { return relief_accents[a][RELIEF_OLED][0] & 0xffffff; }
+unsigned n_relief_named_accent(int a, Relief_Theme base) { return relief_accents[a][base][0] & 0xffffff; }
 
 void N_Relief::theme(Relief_Theme t) {
   ensure_state();
@@ -171,7 +178,8 @@ void N_Relief::accent(unsigned rgb) {
 
 unsigned N_Relief::accent() {
   ensure_state();
-  if (!accent_pinned && N_Theme::current().accent() >= 0) return (unsigned)N_Theme::current().accent() & 0xffffff;
+  int own = N_Theme::current().accent_in(theme());
+  if (!accent_pinned && own >= 0) return (unsigned)own & 0xffffff;
   if (!accent_pinned && want_sys_accent && sys_accent >= 0) return (unsigned)sys_accent;
   return named_accent < 0 ? app_accent : relief_accents[named_accent][theme()][0] & 0xffffff;
 }
@@ -504,13 +512,52 @@ static bool n_relief_open_fonts(const char *const *folders, int n) {
 }
 #endif
 
+// Is a family there? Where NTK can't tell, it is.
+#if NTK_RELIEF_FONTCONFIG
+static bool has_family(const char *family) {
+  PangoFontMap *fm = pango_cairo_font_map_get_default();
+  FcConfig *cfg = PANGO_IS_FC_FONT_MAP(fm) ? pango_fc_font_map_get_config(PANGO_FC_FONT_MAP(fm)) : NULL;
+  FcPattern *p = FcPatternCreate();
+  FcObjectSet *what = FcObjectSetBuild(FC_FAMILY, (char *)0);
+  FcFontSet *found = NULL;
+  if (p && what && FcPatternAddString(p, FC_FAMILY, (const FcChar8 *)family)) found = FcFontList(cfg, p, what);
+  bool yes = found && found->nfont > 0;
+  if (found) FcFontSetDestroy(found);
+  if (what) FcObjectSetDestroy(what);
+  if (p) FcPatternDestroy(p);
+  return yes;
+}
+#elif defined(_WIN32)
+bool n_relief_has_family(const char *family);    // n_relief_windows.cxx
+static bool has_family(const char *family) { return n_relief_has_family(family); }
+#else
+static bool has_family(const char *) { return true; }
+#endif
+
+// The first of "Segoe UI, Inter" that is there, or "".
+static std::string first_family(const char *families) {
+  std::string all = families ? families : "";
+  for (size_t at = 0; at < all.size();) {
+    size_t end = all.find(',', at);
+    if (end == std::string::npos) end = all.size();
+    size_t from = all.find_first_not_of(' ', at), to = all.find_last_not_of(' ', end - 1);
+    if (from < end && to != std::string::npos && to >= from) {
+      std::string one = all.substr(from, to - from + 1);
+      if (has_family(one.c_str())) return one;
+    }
+    at = end + 1;
+  }
+  return "";
+}
+
 static const char *saved_fonts[8];
 static bool font_on = false;
 
 void n_relief_load_font() {
   if (font_on) return;
   static int loaded = -1;                        // ReliefUI's: -1 not tried, 0 not found, 1 loaded
-  const char *own[2] = { N_Theme::current().font(), N_Theme::current().mono_font() };
+  const std::string wanted[2] = { first_family(N_Theme::current().font()), first_family(N_Theme::current().mono_font()) };
+  const char *own[2] = { wanted[0].empty() ? 0 : wanted[0].c_str(), wanted[1].empty() ? 0 : wanted[1].c_str() };
 #if HAVE_FONTS
   if (loaded < 0 && !(own[0] && own[1])) {
     const char *folders[] = { n_getenv("NTK_RELIEF_FONTS"), NTK_RELIEF_FONTS_INSTALLED, NTK_RELIEF_FONTS_SOURCE };
@@ -533,9 +580,8 @@ void n_relief_load_font() {
     static const char *styles[4] = { "", " Bold", " Italic", " Bold Italic" };
     snprintf(name, sizeof(name), "%s%s", family, styles[i % 4]);
 #endif
-    static char *kept[8];                        // NTK keeps the pointer
-    if (!kept[i] || strcmp(kept[i], name)) kept[i] = n_strdup(name);  // (the old one may be in use)
-    Ntk::set_font((N_Font)(NTK_HELVETICA + i), kept[i]);
+    static std::set<std::string> *kept = new std::set<std::string>;      // NTK keeps the pointers, at exit, too
+    Ntk::set_font((N_Font)(NTK_HELVETICA + i), kept->insert(name).first->c_str());
   }
   font_on = true;
 }

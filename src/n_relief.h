@@ -12,6 +12,7 @@
 
 #include <NTK/Enumerations.H>
 #include <NTK/N_Rect.H>
+#include <NTK/N_Relief.H>
 #include <vector>
 
 class N_Widget;
@@ -29,7 +30,7 @@ extern int n_layout_generation;         // counts those
 bool n_relief_coming();                 // the scheme is relief, or will be when the first window is shown
 double n_relief_bezier(const double c[4], double x);      // y for x on a CSS cubic-bezier
 void n_relief_theme_changed();          // N_Theme::use(): colours, sizes, fonts
-unsigned n_relief_named_accent(int a);  // 0xRRGGBB
+unsigned n_relief_named_accent(int a, Relief_Theme base);  // 0xRRGGBB
 
 enum { N_RELIEF_FONTS = 6 };
 extern const char *const n_relief_font_files[N_RELIEF_FONTS];   // sans: plain, bold, italic, both; mono: plain, bold
@@ -65,6 +66,8 @@ void n_relief_quiet_key(double x, double y, double w, double h, double r, N_Colo
                         bool active, int lip, double hover, N_Color under);
 N_Color n_relief_key_hover(N_Color fill);        // that key under the pointer
 double n_relief_key_radius(int w, int h);        // smaller keys have smaller corners
+double n_relief_corner(double r);                // corners of small things: r, or less if the theme is squarer
+double n_relief_button_radius(int w, int h);     // a key's corners, which the theme can make rounder
 
 // A box of NTK_UP_BOX is a key while this is set to how far it is down (0..1), else a plane (< 0).
 extern double n_relief_key_down;
@@ -88,6 +91,7 @@ void n_relief_led_moving(double cx, double cy, double lit, bool active, N_Color 
 void n_relief_stripes(int x, int y, int w, int h, double phase, N_Color c);   // moving values: phase 0..1
 N_Color n_relief_parent_bg(const N_Widget *w);   // the colour showing behind a widget
 
+void n_relief_tick(int x, int y, int size, N_Color c);     // a check box's
 void n_relief_draw_check(int x, int y, int size, double on, int active, N_Color bg);
 void n_relief_draw_radio(int x, int y, int size, double on, int active, N_Color bg);
 void n_relief_draw_switch(int x, int y, int h, double place, int active, double press, double on);

@@ -1,0 +1,56 @@
+{
+  // Apple's systems: soft greys, one blue, and switches that are green.
+  "name": "Cupertino",
+  "description": "Soft greys and one blue, after iOS and macOS.",
+  "font": { "family": "SF Pro Text, .AppleSystemUIFont, Inter", "mono": "SF Mono, Menlo" },
+  "palette": {
+    "page":     { "light": "#f2f2f7", "dark": "#1c1c1e", "oled": "#000000" },
+    "sheet":    { "light": "#ffffff", "dark": "#2c2c2e", "oled": "#1c1c1e" },
+    "gray":     { "light": "#e5e5ea", "dark": "#3a3a3c", "oled": "#2c2c2e" },
+    "gray-deep":{ "light": "#c7c7cc", "dark": "#545458" },
+    "ink":      { "light": "#000000", "dark": "#ffffff" },
+    "green":    { "light": "#34c759", "dark": "#30d158" }
+  },
+  "accent": { "light": "#007aff", "dark": "#0a84ff" },
+  "colors": {
+    "ground":         "page",
+    "hover":          "ink 5% on page",
+    "plane":          "sheet",
+    "line":           { "light": "#d8d8dc", "dark": "#48484a" },
+    "key":            "sheet",
+    "key-edge":       "gray-deep",
+    "key-lip":        "gray-deep",
+    "key-highlight":  "sheet",
+    "key-hover":      "ink 4% on sheet",
+    "well":           "sheet",
+    "well-edge":      "gray-deep",
+    "well-inset":     "sheet",
+    "text":           "ink",
+    "text-secondary": { "light": "#55555a", "dark": "#c4c4c9" },
+    "text-muted":     { "light": "#67676c", "dark": "#a1a1a8" },
+    "text-danger":    { "light": "#d70015", "dark": "#ff6961" },
+    "on-accent":      "#ffffff",
+    "danger":         { "light": "#e0291f", "dark": "#e5352b" },
+    "success":        "green",
+    "tooltip":        "sheet",
+    "tooltip-text":   "ink"
+  },
+  "radii": { "key": 8, "small": 6, "plane": 12 },
+  "sizes": { "control": { "comfortable": 36, "compact": 28 } },
+  "style": "flat",
+  "parts": {
+    "key":        { "edge": 0, "fill": "text 7%", "hover": { "fill": "text 4%" }, "press": { "fill": "text 12%" } },
+    "accent-key": { "press": { "fill": "#000000 18%" }, "hover": { "fill": "#ffffff 8%" } },
+    "well":       { "edge": 1, "edge-color": "well-edge", "focus": { "edge": 2, "edge-color": "accent" } },
+    "plane":      { "edge": 0 },
+    "popup":      { "radius": 10, "edge": 1, "edge-color": "line" },
+    "check":      { "radius": 5, "edge-color": "gray-deep" },
+    "radio":      { "edge-color": "gray-deep", "on": { "fill": "accent", "mark": "on-accent", "mark-size": 40 } },
+    "switch":     { "width": 164, "fill": "gray", "edge": 0, "mark": "#ffffff", "mark-size": 88,
+                    "on": { "fill": "green", "mark": "#ffffff" } },
+    "slider":     { "track": 4, "fill": "gray-deep", "mark": "#ffffff", "edge": 1, "edge-color": "gray-deep", "mark-size": 92 },
+    "focus-ring": { "edge": 3, "edge-color": "accent 60%" }
+  },
+  "motion": { "press": 120, "state": 220, "ease": "ease-in-out" },
+  "shadow": { "color": "#000000", "opacity": 0.28, "y": 10, "blur": 30 }
+}

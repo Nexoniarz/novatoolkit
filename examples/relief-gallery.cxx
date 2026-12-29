@@ -26,6 +26,7 @@
 #include <NTK/N_Hold_Browser.H>
 #include <NTK/N_Group.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Theme.H>
 
 static N_Window *win;
 
@@ -40,6 +41,9 @@ static N_Box *heading(int x, int y, const char *text) {
 // Keeps the theme menu right when the theme comes from the desktop.
 static void sync_theme(void *choice) { ((N_Choice *)choice)->value(N_Relief::theme()); }
 static void theme_cb(N_Widget *w, void *) { N_Relief::theme((Relief_Theme)((N_Choice *)w)->value()); }
+// Every theme that NTK finds. Not all have been read without mistakes: those can't be chosen.
+static std::vector<N_Theme::Info> looks;
+static void look_cb(N_Widget *w, void *) { N_Theme::use(N_Theme::named(looks[(size_t)((N_Choice *)w)->value()].id.c_str())); }
 static void accent_cb(N_Widget *, void *a) { N_Relief::accent((Relief_Accent)(n_uintptr_t)a); }
 
 static void slider_cb(N_Widget *w, void *progress) {
@@ -49,12 +53,20 @@ static void slider_cb(N_Widget *w, void *progress) {
 int main(int argc, char **argv) {
   win = new N_Double_Window(640, 500, "ReliefUI gallery");
 
-  N_Box *title = new N_Box(24, 16, 400, 40, "ReliefUI on NTK");
+  N_Box *title = new N_Box(24, 16, 280, 40, "ReliefUI on NTK");
   title->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE);
   title->labelfont(NTK_HELVETICA_BOLD);
   title->labelsize(N_Relief::type(RELIEF_TYPE_2XL).size);
 
   // Look
+  looks = N_Theme::list();
+  N_Choice *look = new N_Choice(310, 22, 150, 36);
+  for (const N_Theme::Info &i : looks) {
+    int n = look->add("theme", 0, 0, 0, i.error.empty() ? 0 : NTK_MENU_INACTIVE);
+    look->replace(n, i.name.c_str());            // (add() reads / and & as its own)
+    if (i.name == N_Theme::current().name()) look->value(n);
+  }
+  look->callback(look_cb);
   N_Choice *theme = new N_Choice(470, 22, 146, 36);
   theme->add("OLED|Dark|Light");
   theme->callback(theme_cb);

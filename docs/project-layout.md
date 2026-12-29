@@ -29,6 +29,8 @@ novatoolkit/
 ├── demos/                ~100 programs, one per feature; start with build/bin/demos/demo
 ├── examples/             ~50 short "how to" programs
 │
+├── themes/               the themes that come with NTK, one file each; also inside the library
+│
 ├── tests/                automated tests (one program, ntk-tests); ctest starts it on every desktop
 │
 ├── third_party/          bundled libraries, used when the system has none

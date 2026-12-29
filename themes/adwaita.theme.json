@@ -1,0 +1,52 @@
+{
+  // GNOME's libadwaita: flat grey buttons without an edge.
+  "name": "Adwaita",
+  "description": "Flat grey buttons and white cards, after GNOME.",
+  "font": { "family": "Adwaita Sans, Cantarell, Inter", "mono": "Adwaita Mono, Source Code Pro" },
+  "palette": {
+    "window": { "light": "#fafafb", "dark": "#222226", "oled": "#000000" },
+    "view":   { "light": "#ffffff", "dark": "#1d1d20", "oled": "#0c0c0e" },
+    "card":   { "light": "#ffffff", "dark": "#343437", "oled": "#1c1c1f" },
+    "ink":    { "light": "#2f2f34", "dark": "#ffffff" }
+  },
+  "accent": "#3584e4",
+  "colors": {
+    "ground":         "window",
+    "hover":          "ink 7% on window",
+    "plane":          "card",
+    "line":           "ink 15% on window",
+    "key":            "ink 10% on window",
+    "key-edge":       "ink 15% on window",
+    "key-lip":        "ink 20% on window",
+    "key-highlight":  "ink 10% on window",
+    "key-hover":      "ink 15% on window",
+    "well":           "ink 6% on view",
+    "well-edge":      "ink 20% on view",
+    "well-inset":     "ink 8% on view",
+    "text":           "ink",
+    "text-secondary": "ink 85% on window",
+    "text-muted":     { "light": "ink 72% on window", "dark": "ink 62% on window" },
+    "text-danger":    { "light": "#c30000", "dark": "#ff938c" },
+    "on-accent":      "#ffffff",
+    "danger":         "#e01b24",
+    "success":        "#2ec27e",
+    "tooltip":        "#333337",
+    "tooltip-text":   "#ffffff"
+  },
+  "radii": { "key": 9, "small": 6, "plane": 12 },
+  "sizes": { "control": { "comfortable": 34, "compact": 28 } },
+  "style": "flat",
+  "parts": {
+    "key":        { "edge": 0, "press": { "fill": "text 18%" } },
+    "accent-key": { "hover": { "fill": "#ffffff 10%" }, "press": { "fill": "#000000 20%" } },
+    "well":       { "edge": 0, "hover": { "edge": 1 }, "focus": { "edge": 2, "edge-color": "accent" } },
+    "popup":      { "radius": 12, "edge": 1, "edge-color": "line" },
+    "check":      { "radius": 6, "fill": "none", "edge": 2, "edge-color": "text 25%" },
+    "radio":      { "fill": "none", "edge": 2, "edge-color": "text 25%", "on": { "fill": "accent", "mark": "on-accent", "mark-size": 38 } },
+    "switch":     { "width": 178, "fill": "text 18%", "edge": 0, "mark": "#ffffff", "mark-size": 78 },
+    "slider":     { "track": 8, "fill": "text 15%", "mark": "#ffffff", "edge": 1, "edge-color": "text 20%", "mark-size": 84 },
+    "focus-ring": { "edge": 2, "edge-color": "accent 60%" }
+  },
+  "motion": { "press": 100, "state": 200, "ease": "ease-out" },
+  "shadow": { "color": "#000000", "opacity": 0.25, "y": 3, "blur": 14 }
+}

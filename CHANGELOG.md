@@ -5,6 +5,18 @@ means that it only repairs that release: 26.12.01.01.
 
 ## Unreleased
 
+- **Themes that look like other systems:** NTK comes with `material`, `cupertino`, `fluent`,
+  `windows-classic`, `adwaita`, `breeze`, `nord`, `graphite` and `flat`. `NTK_THEME=material` tries one
+  on any app, `N_Theme::named("material")` uses it. They are files in `themes/`, and inside the library.
+- **Themes are found by name:** `N_Theme::list()` and `named()` look for `ID.theme.json` in the user's
+  and the system's `ntk/themes` folders, in those of `NTK_THEMES`, and in `N_Theme::add_folder()`.
+- **Theme files say how parts are drawn:** `"style"` and `"parts"` give keys, fields, check boxes,
+  switches, sliders, popups and focus rings a flat or bevelled drawing with their own corners, edges,
+  colours and states (`N_Part_Style` in code). `"extends"` starts from another theme, `"palette"` names
+  colours, and `"text 12% on key"` mixes them. Sizes can differ between the densities, accents between
+  light and dark. See [Themes](docs/themes.md).
+- **Changed:** a theme's font can be several families, of which the first one that is installed is used; if none is,
+  ReliefUI's stays. An accent that the app chose replaces all that the theme made of its own.
 - **Motion is a part of the theme:** `N_Theme::motion()` and `ease()`, or `"motion"` in a theme
   file, say how long keys, colours, gauges and the wheel take and on which curve. A new part,
   `N_Theme::well_edge()`, draws the edge of a field that is pointed at or has the focus.

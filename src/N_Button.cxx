@@ -99,7 +99,7 @@ static bool draw_key(N_Button *b, N_Color fill, N_Color text) {
   ((N_Widget *)b)->draw_label(x + 1, ty, w - 2, h - lip, b->align());
   b->labelcolor(lc);
   if (Ntk::focus() == b && N_Relief::focus_visible() && b->visible_focus())
-    n_relief_focus_ring(x, y + down * lip, w, h - lip, round ? (h - lip) / 2.0 : n_relief_key_radius(w, h));
+    n_relief_focus_ring(x, y + down * lip, w, h - lip, round ? (h - lip) / 2.0 : n_relief_button_radius(w, h));
   return true;
 }
 

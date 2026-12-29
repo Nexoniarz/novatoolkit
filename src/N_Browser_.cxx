@@ -412,7 +412,7 @@ J1:
         n_push_clip(sx, yy+Y, sw, hh);
         draw_box(box() ? box() : NTK_DOWN_BOX, x(), y(), w(), h(), color());
         n_pop_clip();
-        n_relief_rrect_fill(sx, yy + Y, sw, hh, hh < 16 ? hh / 2.0 : N_Relief::radius(RELIEF_RADIUS_KEY),
+        n_relief_rrect_fill(sx, yy + Y, sw, hh, n_relief_corner(hh / 2.0),
                            active_r() ? selection_color() : n_inactive(selection_color()));
         n_pop_clip();
         n_push_clip(X, Y, W, H);

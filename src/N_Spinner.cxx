@@ -149,7 +149,7 @@ void N_Spinner::draw() {
       n_push_clip(r.x(), r.y(), r.w() - 2, r.h());
       n_rectf(r.x(), r.y(), r.w(), r.h(), fc);
       if (b[i]->value())
-        n_relief_rrect_fill(r.x() + 1, r.y() + 1, r.w() - 4, r.h() - 2, 3, N_Relief::rgb(RELIEF_KEY_HOVER));
+        n_relief_rrect_fill(r.x() + 1, r.y() + 1, r.w() - 4, r.h() - 2, n_relief_corner(3), N_Relief::rgb(RELIEF_KEY_HOVER));
       N_Rect a(r.x() + 2, r.y() + 2, r.w() - 6, r.h() - 4);
       n_draw_arrow(a, NTK_ARROW_SINGLE, i == 0 ? NTK_ORIENT_UP : NTK_ORIENT_DOWN, ac);
       n_pop_clip();

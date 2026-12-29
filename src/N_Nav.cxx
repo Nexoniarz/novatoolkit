@@ -90,7 +90,7 @@ void N_Nav::draw() {
     n_draw(items_[i], n_rtl ? X + in + 12 : X + in, Y, W - 2 * in - 12, H - lip, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
     if (lit > 0) n_relief_led_moving(n_rtl ? X + in + 2 : X + W - in - 2, Y + (H - lip) / 2.0, lit, act, N_Relief::rgb(RELIEF_ACCENT), N_Relief::rgb(RELIEF_KEY));
     if (cur && Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
-      n_relief_focus_ring(X, Y, W, H - lip, n_relief_key_radius(W, H));
+      n_relief_focus_ring(X, Y, W, H - lip, n_relief_button_radius(W, H));
   }
   n_pop_clip();
 }
