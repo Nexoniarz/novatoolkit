@@ -3,6 +3,7 @@
 **Using NTK**
 - [Getting started](getting-started.md): build NTK and write the first app
 - [Building apps](building-apps.md): lambdas, data views, trees, rich text, dates, languages, actions, background work, touch and pens, 3D
+- [Layout](layout.md): rows, columns, forms, and windows that fit their content
 - [NUID](nuid.md): the studio for apps, phone layouts and parts of a desktop
 - [ReliefUI](relief.md): NTK's look; themes, accents, colour roles, motion, modern widgets
 - [Themes](themes.md): a look of your own, from a file or from code

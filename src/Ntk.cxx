@@ -837,6 +837,7 @@ void (*n_glass_prepare)(N_Window *) = 0;  // set by N_Glass: redraws what is und
 void (*n_toast_prepare)(N_Window *) = 0;  // set by N_Toast: looks at what is under it
 
 void Ntk::flush() {
+  n_layout_flush();
   if (damage()) {
     damage_ = 0;
     for (N_X* i = N_X::first; i; i = i->next) {

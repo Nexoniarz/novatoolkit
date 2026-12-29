@@ -43,6 +43,7 @@ void N_Popover::popup(N_Widget *anchor) {
   ax += top->x_root(); ay += top->y_root();
   Ntk::screen_work_area(X, Y, W, H, top->screen_num());
   full_h_ = 0;
+  if (content()) { fit(); n_layout_window(this); }
   if (h() > H && resizable() && resizable() != this) {     // something in it can be shorter: a list, an N_Scroll
     full_h_ = h();
     size(w(), H);

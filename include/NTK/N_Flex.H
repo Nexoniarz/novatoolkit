@@ -19,6 +19,7 @@
 #define N_Flex_H
 
 #include <NTK/N_Group.H>
+#include <NTK/N_Box.H>
 #include <vector>
 
 /**
@@ -119,16 +120,34 @@ class NTK_EXPORT N_Flex : public N_Group {
   int margin_right_;          // right margin
   int margin_bottom_;         // bottom margin
   int gap_;                   // gap between widgets
-  int fixed_size_size_;       // number of fixed size widgets in array
-  int fixed_size_alloc_;      // allocated size of fixed size array
-  N_Widget **fixed_size_;    // array of fixed size widgets
-  bool need_layout_;          // true if layout needs to be calculated
-  std::vector<N_Widget *> fit_; // children that take their natural size
-  int layout_gen_;            // n_layout_generation when last laid out
   bool fit_all_;              // fit_all(): every child takes its natural size
+  bool wrap_;                 // a row goes on in the next line
+  struct Item {               // what is known about a child; without one it is as usual
+    N_Widget *widget;
+    bool fixed, fit;
+    int grow;                 // its share of what is left; -1: 1 if it is neither fixed nor fits, else 0
+    int across;               // an Across, or -1: that of all
+  };
+  std::vector<Item> items_;
+  int across_;
+
+  Item *item(const N_Widget *w);
+  const Item *item(const N_Widget *w) const { return const_cast<N_Flex *>(this)->item(w); }
+  Item &own_item(N_Widget *w);
+  struct Place;               // where a child goes
+  struct Line;                // children beside each other
+  void measure(int room, std::vector<Line> &lines) const;
+  static void share(std::vector<Place> &places, size_t from, size_t to, int room);
+  std::vector<int> heights(int room, bool least) const;
+  int inside_w() const;
+  int inside_h() const;
+  void place(bool always);
 
 public:
   void natural_size(int &w, int &h) NTK_OVERRIDE;
+  int height_for(int w) NTK_OVERRIDE;
+  int least_width() NTK_OVERRIDE;
+  int least_height(int w) NTK_OVERRIDE;
 
   enum { // values for type(int)
     VERTICAL   = 0,     ///< vertical layout (one column)
@@ -169,26 +188,50 @@ public:
 
   /**
     Gives a child its natural size (N_Widget::natural_size()) along the
-    row or column, like CSS's flex: none. It follows the label, the font
-    and the theme: a longer text or a larger density makes it larger, and
-    nothing is cut off. The other children share what is left.
+    row or column. It follows the label, the font and the theme: a longer
+    text or a larger density makes it larger, and nothing is cut off. The
+    other children share what is left. If there is too little room, children
+    that can (N_Widget::least_width(), least_height()) get smaller.
     \p on false makes it flexible again.
   */
   void fit(N_Widget *w, bool on = true);
   void fit(N_Widget &w, bool on = true) { fit(&w, on); }
   /** True if \p w takes its natural size (fit() or fit_all()). */
   bool fits(N_Widget *w) const;
-  /** Every child, now and later, takes its natural size (a toolbar, a row of buttons). */
+  /** Every child, now and later, takes its natural size: a toolbar, a row of buttons. That
+    is how an N_Row and an N_Column are. */
   void fit_all();
+
+  /** Lets a child take what is left along the row or column, beyond its natural size. Several share it
+    by their \p weight. 0: it doesn't grow. */
+  void grow(N_Widget *w, int weight = 1);
+  void grow(N_Widget &w, int weight = 1) { grow(&w, weight); }
+  /** An empty place that grows: what comes after it goes to the end. */
+  void space(int weight = 1);
+
+  /** Where a child is across the row or column, if it needs less than there is. */
+  enum Across {
+    FILL,               ///< it takes all (default)
+    START,              ///< at the top, or on the side where lines of text start
+    CENTER,
+    END
+  };
+  /** For all children that have none of their own. */
+  void across(Across a);
+  /** For one child. */
+  void across(N_Widget *w, Across a);
+
+  /** A row whose children don't fit beside each other goes on in a next line, as text does. */
+  void wrap(bool on);
+  bool wrap() const { return wrap_; }
 
 protected:
 
   void init(int t = VERTICAL);
 
-  virtual int alloc_size(int size) const;
-
   void on_remove(int) NTK_OVERRIDE;
   void draw() NTK_OVERRIDE;
+  void lay_out() NTK_OVERRIDE;
 
 public:
 
@@ -206,8 +249,8 @@ public:
       purpose to recalculate the layout before the widget is drawn.
   */
   void need_layout(int set) {
-    if (set) need_layout_ = true;
-    else need_layout_ = false;
+    if (set) set_flag(NEEDS_LAYOUT);
+    else clear_flag(NEEDS_LAYOUT);
   }
 
   /**
@@ -216,7 +259,7 @@ public:
     This should rarely be needed by user code. Used internally in draw().
   */
   bool need_layout() const {
-    return need_layout_;
+    return (flags() & NEEDS_LAYOUT) != 0;
   }
 
   /** Returns the left margin size of the widget.
@@ -368,6 +411,35 @@ public:
     need_layout(1);
   }
 
+};
+
+/** Children beside each other, each with its natural size: the usual row. grow() lets one take
+  the rest, across() says where the lower ones are.
+  \code
+  N_Row *keys = new N_Row;
+    keys->space();                                 // the keys go to the end
+    new N_Button(0, 0, 0, 0, _("Cancel"));
+    new N_Return_Button(0, 0, 0, 0, _("Rename"));
+  keys->end();
+  \endcode
+  Places and sizes of the children don't matter: layouts set them. */
+class NTK_EXPORT N_Row : public N_Flex {
+public:
+  /** \p gap is between the children, in pixels; -1: the usual 8, less when compact. */
+  explicit N_Row(int gap = -1);
+};
+
+/** Children below each other, each as wide as the column and with its natural height for that width. */
+class NTK_EXPORT N_Column : public N_Flex {
+public:
+  /** \p gap is between the children, in pixels; -1: the usual 8, less when compact. */
+  explicit N_Column(int gap = -1);
+};
+
+/** Text in a layout: a sentence or a paragraph that wraps and is as high as it needs to be. */
+class NTK_EXPORT N_Text : public N_Box {
+public:
+  explicit N_Text(const char *text = 0);
 };
 
 #endif // N_Flex_H

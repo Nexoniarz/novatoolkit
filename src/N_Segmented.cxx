@@ -44,7 +44,7 @@ N_Segmented::N_Segmented(int X, int Y, int W, int H, const char *L)
 int N_Segmented::add(const char *t, const char *tip) {
   items_.push_back({t ? t : "", tip ? tip : ""});
   if (value_ < 0) value_ = 0;
-  n_layout_changed();
+  size_changed();
   redraw();
   return size() - 1;
 }
@@ -52,14 +52,14 @@ int N_Segmented::add(const char *t, const char *tip) {
 void N_Segmented::clear() {
   items_.clear();
   value_ = hover_ = pressed_ = -1;
-  n_layout_changed();
+  size_changed();
   redraw();
 }
 
 void N_Segmented::text(int i, const char *t) {
   if (i < 0 || i >= size()) return;
   items_[i].text = t ? t : "";
-  n_layout_changed();
+  size_changed();
   redraw();
 }
 

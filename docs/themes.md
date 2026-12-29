@@ -246,23 +246,6 @@ and `well-edge` and `well-inset` with `well`: they are its shades.
 
 ## Sizes and layouts
 
-Each widget reports the size it needs through `N_Widget::natural_size()`.
-That size comes from the theme's control heights and padding, and from the
-label's font. Give a child of an `N_Flex` that size with `fit()`:
-
-```cpp
-N_Flex bar(0, 0, 600, 32, N_Flex::ROW);
-auto *open = new N_Button(0, 0, 0, 0, "Open");
-auto *path = new N_Input(0, 0, 0, 0);
-auto *go   = new N_Button(0, 0, 0, 0, "Export everything");
-bar.end();
-bar.gap(N_Relief::space(8));
-bar.fit(open);   // as wide as "Open" needs
-bar.fit(go);     // as wide as its label needs, in any language
-                 // the field takes the rest
-```
-
-When the theme, density or text size changes, fitted children are sized
-again. A label is never cut off, and nothing overlaps: if there is not
-enough room, the flexible children get none. `fit_all()` fits every child,
-which suits toolbars.
+Each widget says how large it needs to be, from the theme's control heights and padding and the
+label's font. [Layouts](layout.md) ask for that and are done again when the theme, the density or
+the text size changes. Rows of lists have the theme's spacing around their text.

@@ -90,6 +90,12 @@ private:
   float opacity_, background_opacity_;
   bool blur_behind_;
 
+  // fit(): the size that it was made with, which is the least, and how it follows its content
+  int fit_w_, fit_h_;
+  uchar fit_;
+  int layout_generation_;       // the n_layout_changed() that it knows
+  friend void n_layout_window(N_Window *w);
+
   void _Fl_Window(); // constructor innards
 
   // unimplemented copy ctor and assignment operator
@@ -103,6 +109,7 @@ protected:
   /** Stores the last window that was made current. See current() const */
   static N_Window *current_;
   void draw() NTK_OVERRIDE;
+  void lay_out() NTK_OVERRIDE;
 
 public:
 
@@ -247,6 +254,24 @@ public:
     parameters after the resize request.
   */
   void resize(int X,int Y,int W,int H) NTK_OVERRIDE;
+
+  /** How a window follows what its content() needs, see fit(). */
+  enum Fit {
+    FIT_NEVER,          ///< it doesn't: the size is the program's
+    FIT_FIRST,          ///< it is made to fit now; then people can resize it, but not below the least size
+    FIT_ALWAYS          ///< it fits whenever its content changes, and can't be resized: dialogs, popovers
+  };
+  /** Makes the window as large as its content() needs, before it is shown or later: at least as
+    large as it was made, and never larger than the screen has room for. If the content doesn't fit there,
+    layouts make what can be shorter shorter, such as an N_Scroll.
+    \code
+    N_Double_Window w(420, 0, "Rename");         // 420 wide, or more if the texts need it
+    w.content(column);
+    w.fit();
+    w.show();
+    \endcode
+  */
+  void fit(Fit how = FIT_ALWAYS);
   /** Sets whether or not the window manager border is around the window.
   The default value is true. The macOS platform ignores requests to change the
   border state of a fullscreen or maximized window.

@@ -177,6 +177,7 @@ set(CPPFILES
   N_Segmented.cxx
   N_Slider_Field.cxx
   n_natural_size.cxx
+  n_layout.cxx
   N_Motion.cxx
   N_Accessible.cxx
   N_Notify.cxx

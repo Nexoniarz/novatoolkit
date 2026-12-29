@@ -7,6 +7,8 @@
 #include <NTK/N_Choice.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Flex.H>
+#include <NTK/N_Grid.H>
+#include <NTK/N_Scroll.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Relief.H>
 #include <NTK/N_Theme.H>
@@ -191,4 +193,202 @@ TEST(unfocused_field_shows_its_start) {
   wait_until([&] { return a.scroll() > 0; });
   CHECK(a.scroll() > 0);
   win.hide();
+}
+
+// ------------------------------------------------------------------ layouts in the core
+
+static const char *LONG_TEXT = "This text is much longer than the others, so that it takes more than one line "
+                               "in anything that isn't as wide as a whole screen, whatever the font is.";
+
+static N_Box *text(const char *t) {
+  N_Box *b = new N_Box(0, 0, 0, 0, t);
+  b->align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE | NTK_ALIGN_WRAP);
+  return b;
+}
+
+TEST(wrapped_text_gets_higher_when_narrower) {
+  N_Box *b = text(LONG_TEXT);
+  int w, h;
+  b->natural_size(w, h);
+  CHECK(b->height_for(w / 2) > h);
+  CHECK(b->least_width() < w / 3);
+  CHECK(b->height_for(w) == h);
+  delete b;
+}
+
+TEST(column_gives_wrapped_text_its_height) {
+  N_Group *was = N_Group::current();
+  N_Column c(8);
+  N_Box *t = text(LONG_TEXT);
+  N_Button *b = new N_Button(0, 0, 0, 0, "Done");
+  c.end();
+  N_Group::current(was);
+  c.resize(0, 0, 200, c.height_for(200));
+  c.layout();
+  CHECK_EQ(t->w(), 200);
+  CHECK_EQ(t->h(), t->height_for(200));
+  CHECK_EQ(b->y(), t->h() + 8);
+  CHECK_EQ(b->y() + b->h(), c.h());
+}
+
+TEST(row_space_and_grow_and_across) {
+  N_Row r(8);
+  r.space();
+  N_Button *a = new N_Button(0, 0, 0, 0, "Cancel");
+  N_Button *b = new N_Button(0, 0, 0, 0, "OK");
+  r.end();
+  r.across(b, N_Flex::CENTER);
+  r.resize(0, 0, 500, 100);
+  r.layout();
+  int bw, bh;
+  b->natural_size(bw, bh);
+  CHECK_EQ(b->x() + b->w(), 500);                     // the keys are at the end
+  CHECK_EQ(a->x() + a->w() + 8, b->x());
+  CHECK_EQ(a->h(), 100);
+  CHECK_EQ(b->h(), bh);
+  CHECK_EQ(b->y(), (100 - bh) / 2);
+}
+
+TEST(row_wraps_into_lines) {
+  N_Row r(8);
+  N_Button *b[4];
+  for (int i = 0; i < 4; i++) b[i] = new N_Button(0, 0, 0, 0, "Some words");
+  r.end();
+  r.wrap(true);
+  int w, h;
+  b[0]->natural_size(w, h);
+  const int width = 2 * w + 8;
+  CHECK_EQ(r.height_for(width), 2 * h + 8);
+  r.resize(0, 0, width, r.height_for(width));
+  r.layout();
+  CHECK_EQ(b[1]->y(), 0);
+  CHECK_EQ(b[2]->x(), 0);
+  CHECK_EQ(b[2]->y(), h + 8);
+}
+
+TEST(row_squeezes_fields_before_keys) {
+  N_Row r(8);
+  N_Input *in = new N_Input(0, 0, 0, 0);
+  N_Button *b = new N_Button(0, 0, 0, 0, "Browse");
+  r.end();
+  int w, h;
+  b->natural_size(w, h);
+  r.resize(0, 0, r.least_width(), 40);
+  r.layout();
+  CHECK_EQ(b->w(), w);                                // its text is never cut off
+  CHECK_EQ(in->w(), in->least_width());
+}
+
+TEST(removed_child_is_forgotten) {
+  N_Row r(8);
+  N_Button *a = new N_Button(0, 0, 0, 0, "One");
+  N_Button *b = new N_Button(0, 0, 0, 0, "Two");
+  r.end();
+  r.fixed(a, 90);
+  r.grow(b);
+  delete a;
+  r.resize(0, 0, 300, 40);
+  r.layout();
+  CHECK_EQ(b->x(), 0);
+  CHECK_EQ(b->w(), 300);
+}
+
+TEST(grid_fits_what_is_in_it) {
+  N_Grid g(0, 0, 400, 200);
+  g.layout(2, 2, 0, 8);
+  g.fit_all();
+  g.col_weight(0, 0);
+  N_Box *name = new N_Box(0, 0, 0, 0, "A longer name");
+  N_Input *in = new N_Input(0, 0, 0, 0);
+  N_Box *t = text(LONG_TEXT);
+  g.widget(name, 0, 0);
+  g.widget(in, 0, 1);
+  g.widget(t, 1, 0, 1, 2);
+  g.end();
+  g.layout();
+  int w, h;
+  name->natural_size(w, h);
+  CHECK_EQ(name->w(), w);
+  CHECK_EQ(in->x() + in->w(), 400);
+  CHECK_EQ(t->w(), 400);
+  CHECK_EQ(t->h(), t->height_for(400));
+}
+
+// (it wrote behind the last row)
+TEST(grid_refuses_a_cell_outside) {
+  N_Grid g(0, 0, 100, 100);
+  g.layout(2, 2);
+  N_Box *b = new N_Box(0, 0, 10, 10);
+  CHECK(g.widget(b, 2, 0) == 0);
+  CHECK(g.widget(b, 0, 2) == 0);
+  g.end();
+}
+
+TEST(window_fits_its_content_and_follows_it) {
+  N_Double_Window w(200, 0);
+  N_Column *c = new N_Column;
+  c->margin(12);
+  N_Box *t = new N_Box(0, 0, 0, 0, "Short");
+  c->end();
+  w.end();
+  w.content(c);
+  w.fit();
+  show(&w);
+  CHECK_EQ(w.w(), 200);
+  CHECK_EQ(w.h(), c->height_for(200));
+  const int high = w.h();
+  t->label("A label that is so long that it needs a window that is wider than before");
+  wait_until([&] { return w.w() > 200; });
+  CHECK_EQ(w.w(), c->w());
+  CHECK(t->w() >= label_w(t));
+  N_Button *more = new N_Button(0, 0, 0, 0, "More");
+  c->add(more);
+  wait_until([&] { return w.h() > high; });
+  CHECK(more->h() > 0);
+  CHECK(more->y() + more->h() <= w.h());
+}
+
+TEST(window_never_grows_past_the_screen) {
+  int X, Y, W, H;
+  Ntk::screen_work_area(X, Y, W, H);
+  N_Double_Window w(200, 100);
+  N_Column *c = new N_Column;
+  N_Scroll *s = new N_Scroll(0, 0, 0, 0);
+  s->type(N_Scroll::VERTICAL);
+  N_Column *lines = new N_Column;
+  for (int i = 0; i < 200; i++) new N_Button(0, 0, 0, 0, "A line");
+  lines->end();
+  s->end();
+  s->content(lines);
+  N_Button *ok = new N_Button(0, 0, 0, 0, "OK");
+  c->end();
+  w.end();
+  w.content(c);
+  w.fit();
+  show(&w);
+  CHECK(w.h() <= H);
+  CHECK(ok->y() + ok->h() <= w.h());                   // the key can be reached
+  CHECK(lines->h() > s->h());
+  CHECK(lines->w() < s->w());                          // room for the scrollbar
+  s->scroll_to(0, 300);
+  lines->child(0)->label("Another line");
+  Ntk::wait(0.05);
+  CHECK_EQ(s->yposition(), 300);                       // it stays where it was
+}
+
+TEST(hidden_child_takes_no_room) {
+  N_Double_Window w(200, 0);
+  N_Column *c = new N_Column;
+  N_Button *a = new N_Button(0, 0, 0, 0, "One");
+  new N_Button(0, 0, 0, 0, "Two");
+  c->end();
+  w.end();
+  w.content(c);
+  w.fit();
+  show(&w);
+  const int both = w.h();
+  a->hide();
+  CHECK(wait_until([&] { return w.h() < both; }));
+  a->show();
+  CHECK(wait_until([&] { return w.h() == both; }));
 }

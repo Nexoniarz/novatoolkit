@@ -26,6 +26,7 @@
 #include "N_Screen_Driver.H"
 #include <NTK/N_RGB_Image.H>
 #include <NTK/N_Window.H>
+#include "n_relief.h"
 #include <NTK/N_Tooltip.H>
 #include <NTK/n_draw.H>
 #include <NTK/n_string_functions.h>
@@ -41,6 +42,9 @@ N_Window *N_Window::current_;
 
 void N_Window::_Fl_Window() {
   opacity_ = background_opacity_ = 1;
+  fit_w_ = w(); fit_h_ = h();
+  fit_ = FIT_NEVER;
+  layout_generation_ = 0;
   blur_behind_ = false;
   cursor_default = NTK_CURSOR_DEFAULT;
   type(NTK_WINDOW);
@@ -587,8 +591,10 @@ void N_Window::show() {
     labeltype(NTK_NO_LABEL);
   }
   N_Tooltip::exit(this);
-  if (!shown())
+  if (!shown()) {
+    n_layout_window(this);
     default_size_range();
+  }
   pWindowDriver->show();
 }
 

@@ -116,6 +116,7 @@ class NTK_EXPORT N_Widget {
   N_Callback* callback_;
   void* user_data_;
   int x_,y_,w_,h_;
+  int own_w_, own_h_;           // the size it was given, not by a layout
   N_Label label_;
   unsigned int flags_;
   N_Color color_;
@@ -190,6 +191,8 @@ protected:
         AUTO_DELETE_USER_DATA = 1<<23, ///< automatically call `delete` on the user_data pointer when destroying this widget; if set, user_data must point to a class derived from the class N_Callback_User_Data
         MAXIMIZED       = 1<<24,  ///< a maximized N_Window
         POPUP           = 1<<25,  ///< popup window (i.e., positioned relatively to another mapped window)
+        NEEDS_LAYOUT    = 1<<26,  ///< its content changed size: a layout has to place its children again
+        LAYOUT_BELOW    = 1<<27,  ///< something in it has NEEDS_LAYOUT
         // Note to devs: add new NTK core flags above this line (up to 1<<28).
 
         // Three more flags, reserved for user code
@@ -577,7 +580,7 @@ public:
       \param[in] f the new font for the label
       \see N_Font
    */
-  void labelfont(N_Font f) {label_.font=f;}
+  void labelfont(N_Font f) {if (f == label_.font) return; label_.font=f; size_changed();}
 
   /** Gets the font size in pixels.
       The default size is 14 pixels.
@@ -589,7 +592,7 @@ public:
       \param[in] pix the new font size
       \see N_Fontsize labelsize()
    */
-  void labelsize(N_Fontsize pix) {label_.size=pix;}
+  void labelsize(N_Fontsize pix) {if (pix == label_.size) return; label_.size=pix; size_changed();}
 
   /** Gets the image that is used as part of the widget label when in the active state.
       \return the current image
@@ -1217,16 +1220,31 @@ public:
 
   /** The size this widget needs to show its label and content.
 
-    Layouts ask it: N_Flex::fit() gives a child its natural size, and a
-    whole N_Flex reports the sum of its children. Sizes follow the theme
-    (control heights, padding) and the label's font, so they change with
-    the density, the text size and the language.
+    This and the next three are the questions that layouts (N_Row, N_Column,
+    N_Grid, N_Scroll, a window's content()) ask their children, and answer for
+    themselves. Sizes follow the theme (control heights, padding) and the
+    label's font, so they change with the density, the text size and the
+    language. See docs/layout.md.
 
     The default: the label inside the box, the box's edges and a little
-    room, at least as large as the widget's label alone; widgets without a
-    label keep the size they have. Widgets that know better override it.
+    room. A label that wraps (NTK_ALIGN_WRAP) is as wide as a line that is
+    pleasant to read, at most. Widgets without a label have the size that they
+    were given. Widgets that know better override it.
   */
   virtual void natural_size(int &w, int &h);
+  /** How high it wants to be when it is \p w wide: text that wraps gets higher when it
+    is narrower. The default knows that of the label; else the natural height. */
+  virtual int height_for(int w);
+  /** How narrow it can get without losing something: the default is its natural width, or
+    the longest word of a label that wraps. */
+  virtual int least_width();
+  /** How low it can get when it is \p w wide. The default is height_for(). */
+  virtual int least_height(int w);
+
+  /** Tells the layouts around it that its natural size changed: they place their children again
+    before the next drawing. Labels, their fonts, images, show() and hide() do it by
+    themselves; call it when something else changed that natural_size() counts. */
+  void size_changed();
 
   N_Window* window() const ;
   N_Window* top_window() const;

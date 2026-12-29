@@ -5,6 +5,21 @@ means that it only repairs that release: 26.12.01.01.
 
 ## Unreleased
 
+- **Layout is a part of every widget:** each one says how large it wants to be, how high at a given
+  width, and how small it can get (`natural_size()`, `height_for()`, `least_width()`, `least_height()`). A label,
+  font or picture that changes, or a child that is shown or hidden, makes the layouts around it place their children
+  again by themselves. See [Layout](docs/layout.md).
+- **New: `N_Row`, `N_Column` and `N_Text`,** with `grow()`, `space()`, `across()` and `wrap()`, also in `N_Flex`.
+- **Windows fit their content:** `N_Window::content()` and `fit()`; never larger than the screen's work
+  area. `N_Popover` does so too, `N_Scroll::content()` scrolls what is too high, `N_Grid::fit_all()` makes forms.
+- **Changed:** rows of `N_Browser`, `N_File_Browser`, `N_Check_Browser` and `N_Tree` have room around their text,
+  which follows the theme and the density. They were only as high as the font.
+- **Fixed:** in flat themes, lists drew over the upper border of their field. Check marks in an `N_Check_Browser` look like
+  the theme's.
+- **Fixed:** `N_Browser` counted its height wrong after the theme or font changed; `line_box()` ignored `linespacing()`.
+- **Fixed:** `N_Grid::widget()` wrote past the end when given the row or column after the last one.
+- **Fixed:** functions given to `N_Task::post()` never ran in an app that had not used threads before.
+- **Fixed:** measuring text right after its font was replaced used freed memory.
 - **Themes that look like other systems:** NTK comes with `material`, `cupertino`, `fluent`,
   `windows-classic`, `adwaita`, `breeze`, `nord`, `graphite` and `flat`. `NTK_THEME=material` tries one
   on any app, `N_Theme::named("material")` uses it. They are files in `themes/`, and inside the library.

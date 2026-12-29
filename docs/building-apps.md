@@ -40,13 +40,9 @@ std::string kept = dock->layout();              // the arrangement as text, for 
 People drag panels by their titles: to another side, or out into windows of their
 own. Example: `relief-dock`.
 
-## Rows that fit: `N_Flex::fit()`
+## Places and sizes: `N_Column`, `N_Row`
 
-```cpp
-row->fit(button);                               // as wide as its label needs, in any language
-```
-
-See [Themes](themes.md#sizes-and-layouts).
+Layouts find the size of everything, also of the window. See [Layout](layout.md).
 
 ## Data: `N_Model` and `N_Data_View`
 

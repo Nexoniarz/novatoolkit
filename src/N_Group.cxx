@@ -366,6 +366,7 @@ N_Group::N_Group(int X,int Y,int W,int H,const char *l)
   array_ = 0;
   savedfocus_ = 0;
   resizable_ = this;
+  content_ = 0;
   bounds_ = 0; // this is allocated when first resize() is done
   sizes_ = 0; // see bounds_ (NTK 1.3 compatibility)
 
@@ -392,6 +393,7 @@ N_Group::N_Group(int X,int Y,int W,int H,const char *l)
 void N_Group::clear() {
   savedfocus_ = 0;
   resizable_ = this;
+  content_ = 0;
   init_sizes();
 
   // we must change the Ntk::pushed() widget, if it is one of
@@ -562,6 +564,7 @@ void N_Group::insert(N_Widget &o, int index) {
   }
   children_++;
   init_sizes();
+  size_changed();
 }
 
 /**
@@ -600,6 +603,7 @@ void N_Group::remove(int index) {
   N_Widget &o = *child(index);
   if (&o == savedfocus_) savedfocus_ = 0;
   if (&o == resizable_) resizable_ = this;
+  if (&o == content_) content_ = 0;
   if (o.parent_ == this) {      // this should always be true
     o.parent_ = 0;
   }
@@ -615,6 +619,7 @@ void N_Group::remove(int index) {
     for (; index < children_; index++) array_[index] = array_[index+1];
   }
   init_sizes();
+  size_changed();
 }
 
 /**
@@ -843,6 +848,16 @@ void N_Group::resize(int X, int Y, int W, int H) {
   N_Rect* p = bounds(); // save initial sizes and positions
 
   N_Widget::resize(X, Y, W, H); // make new xywh values visible for children
+
+  N_Placing placing;            // what follows isn't the program's wish for the children
+  if (content_) {
+    if (as_window()) dx = dy = 0;
+    N_Widget *const *a = array();
+    for (int i = 0; i < children_; i++)
+      if (a[i] != content_ && (dx || dy)) a[i]->position(a[i]->x() + dx, a[i]->y() + dy);
+    N_Group::lay_out();
+    return;
+  }
 
   // Part 1: no resizable() or both width and height didn't change,
   // just move the children.

@@ -17,6 +17,9 @@
 #include <NTK/Ntk.H>
 #include <NTK/N_Tiled_Image.H>
 #include <NTK/N_Scroll.H>
+#include <NTK/N_Relief.H>
+#include "n_relief.h"
+#include <algorithm>
 #include <NTK/n_draw.H>
 
 /** Clear all but the scrollbars... */
@@ -468,6 +471,7 @@ void N_Scroll::resize(int X, int Y, int W, int H) {
   int dw = W-w(), dh = H-h();
   N_Widget::resize(X,Y,W,H); // resize _before_ moving children around
   fix_scrollbar_order();
+  N_Placing placing;
   // move all the children:
   N_Widget*const* a = array();
   for (int i=children()-2; i--;) {
@@ -483,7 +487,48 @@ void N_Scroll::resize(int X, int Y, int W, int H) {
   } else {
     // FIXME recalculation of scrollbars needs to be moved out of "draw()" (STR #1895)
     redraw(); // need full recalculation of scrollbars
+    if (content()) lay_out();
   }
+}
+
+int N_Scroll::bar_size() const { return scrollbar_size_ ? scrollbar_size_ : Ntk::scrollbar_size(); }
+
+// Its content is as wide as the place beside the scrollbar, and stays where it was scrolled to.
+void N_Scroll::lay_out() {
+  clear_flag(NEEDS_LAYOUT);
+  N_Widget *c = content();
+  if (!c) return;
+  N_Placing placing;
+  const int W = w() - Ntk::box_dw(box()), H = h() - Ntk::box_dh(box());
+  const bool sideways = (type() & HORIZONTAL) != 0;
+  int cw = W, ch = c->height_for(cw);
+  if (ch > H || (type() & ALWAYS_ON)) {          // then there is a scrollbar beside it
+    cw = W - bar_size();
+    if (sideways) cw = std::max(cw, c->least_width());
+    ch = c->height_for(cw);
+  } else if (sideways) cw = std::max(cw, c->least_width());
+  cw = std::max(cw, 0);
+  ch = std::max(ch, H);
+  const int down = std::max(std::min(yposition_, ch - H), 0), along = std::max(std::min(xposition_, cw - W), 0);
+  const int X = x() + Ntk::box_dx(box()) - along, Y = y() + Ntk::box_dy(box()) - down;
+  if (c->x() == X && c->y() == Y && c->w() == cw && c->h() == ch) return;
+  c->resize(X, Y, cw, ch);
+  xposition_ = along; yposition_ = down;
+  n_layout_redraw(this);
+}
+
+static const int FEW_LINES = 3;
+
+void N_Scroll::natural_size(int &W, int &H) { N_Group::natural_size(W, H); }
+int N_Scroll::height_for(int width) { return N_Group::height_for(width); }
+int N_Scroll::least_width() {
+  if (!content()) return N_Group::least_width();
+  if (type() & HORIZONTAL) return 2 * bar_size() + Ntk::box_dw(box());
+  return N_Group::least_width() + bar_size();
+}
+int N_Scroll::least_height(int width) {
+  int few = FEW_LINES * N_Relief::size(RELIEF_CONTROL) + Ntk::box_dh(box());
+  return std::min(few, height_for(width));
 }
 
 /**  Moves the contents of the scroll group to a new position.

@@ -61,6 +61,7 @@ class NTK_EXPORT N_Group : public N_Widget {
   };
   N_Widget* savedfocus_;
   N_Widget* resizable_;
+  N_Widget* content_;             // fills the group, or 0
   int children_;
   N_Rect *bounds_; // remembered initial sizes of children
   int *sizes_; // remembered initial sizes of children (NTK 1.3 compat.)
@@ -83,6 +84,10 @@ protected:
   virtual int on_insert(N_Widget*, int);
   virtual int on_move(int, int);
   virtual void on_remove(int);
+  /** Places the children after something in the group changed its natural size. The default
+    gives content() the inside of the box. Layouts override it. */
+  virtual void lay_out();
+  friend struct N_Layout_Pass;
 
 public:
 
@@ -120,6 +125,16 @@ public:
   N_Widget* const* array() const;
 
   void resize(int,int,int,int) NTK_OVERRIDE;
+
+  /** Gives the group one child that fills it, usually a layout (N_Column, N_Row, N_Grid) or
+    an N_Scroll, and adds it if needed. The group's own sizes are then the child's, and resizable() doesn't
+    count. Other children only move with the group. 0: none. */
+  void content(N_Widget *w);
+  N_Widget *content() const { return content_; }
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
+  int height_for(int w) NTK_OVERRIDE;
+  int least_width() NTK_OVERRIDE;
+  int least_height(int w) NTK_OVERRIDE;
   /**
     Creates a new N_Group widget using the given position, size,
     and label string. The default boxtype is NTK_NO_BOX.

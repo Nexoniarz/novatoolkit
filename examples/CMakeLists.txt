@@ -70,6 +70,7 @@ set(SIMPLE_SOURCES
   desktop-panel
   relief-dock
   relief-gallery
+  relief-layout
   relief-widgets
   wizard-simple
 )

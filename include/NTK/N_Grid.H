@@ -250,7 +250,13 @@ private:
   N_Rect old_size;           // only for resize callback (TBD)
   Col  *Cols_;                // array of columns
   Row  *Rows_;                // array of rows
-  bool need_layout_;          // true if layout needs to be calculated
+  bool fit_all_;              // cells have their widgets' natural sizes
+
+  void place_columns(int room);
+  void place_rows(int room);
+  int all_columns(bool least) const;
+  int all_rows(int width, bool least);
+  int span(const Cell *c) const;
 
 protected:
   N_Color grid_color;        // color for drawing the grid lines (design helper)
@@ -259,6 +265,7 @@ protected:
 protected:
   void init();
   Cell *add_cell(int row, int col);
+  void lay_out() NTK_OVERRIDE;
   void remove_cell(int row, int col);
 
 public:
@@ -270,6 +277,27 @@ public:
   virtual void layout(int rows, int cols, int margin = -1, int gap = -1);
   virtual void layout();
   virtual void clear_layout();
+
+  /** Gives columns and rows the size that the widgets in them need (N_Widget::natural_size()),
+    now and whenever that changes, in place of the size that the widgets had when they were assigned.
+    Columns share what is left by their weights; if there is too little, columns whose
+    widgets can (N_Widget::least_width()) get narrower. Rows get no more than they need, unless they are
+    given a row_weight() after this. A form with names and fields:
+    \code
+    N_Grid *form = new N_Grid(0, 0, 0, 0);
+    form->layout(2, 2, 0, 8);
+    form->fit_all();
+    form->col_weight(0, 0);                          // the names take what they need, the fields the rest
+    form->widget(new N_Box(0, 0, 0, 0, _("Name:")), 0, 0);
+    form->widget(new N_Input(0, 0, 0, 0), 0, 1);
+    \endcode
+    Call it after layout(rows, cols). */
+  void fit_all();
+  bool fits_all() const { return fit_all_; }
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
+  int height_for(int w) NTK_OVERRIDE;
+  int least_width() NTK_OVERRIDE;
+  int least_height(int w) NTK_OVERRIDE;
   virtual void resize(int X, int Y, int W, int H) NTK_OVERRIDE;
 
   short rows() const { return rows_; }
@@ -287,11 +315,11 @@ public:
   */
   void need_layout(int set) {
     if (set) {
-      need_layout_ = true;
+      set_flag(NEEDS_LAYOUT);
       redraw();
     }
     else {
-      need_layout_ = false;
+      clear_flag(NEEDS_LAYOUT);
     }
   }
 
@@ -299,7 +327,7 @@ public:
     Return whether layout calculation is required.
   */
   bool need_layout() const {
-    return need_layout_;
+    return (flags() & NEEDS_LAYOUT) != 0;
   }
 
 protected:

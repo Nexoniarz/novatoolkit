@@ -241,3 +241,13 @@ heights are more than edges and colours. `N_Theme`'s functions can still be over
 styles can't describe.
 
 Themes after other systems contain only colours and measures, no code, pictures or fonts of theirs.
+
+## Layout is in the core, not beside it
+
+*2026-12-29*
+
+Until now new things were put beside FLTK's classes, so that these kept behaving as they did. For layout that
+didn't work: sizes were numbers in every app, `N_Flex` and `N_Grid` each had their own idea of
+them, and a longer translation or another theme broke windows. So `N_Widget` itself answers how large it
+wants to be and how small it can get, and a changed label makes the layouts around it run again. Containers, windows
+and popovers are built on that. Places and sizes given by hand still work, for what is drawn or placed freely.

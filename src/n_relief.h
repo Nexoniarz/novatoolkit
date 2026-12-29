@@ -25,8 +25,19 @@ void n_relief_install_boxtypes();
 extern bool n_keyboard_focus;           // last input was the keyboard: show focus rings
 int  n_relief_box_is_round(N_Boxtype b);   // a box type the relief scheme draws with round corners
 void n_relief_notify();                 // tell N_Relief listeners
-void n_layout_changed();                // sizes may have changed: layouts are done again (N_Flex.cxx)
-extern int n_layout_generation;         // counts those
+
+// Layouts (n_layout.cxx)
+void n_layout_changed();                // every size may have changed (the theme, the density): all layouts are done again
+void n_layout_flush();                  // does what is waiting, before windows are drawn
+void n_layout_redraw(N_Widget *w);      // draws a widget whose children moved, and what is behind it
+void n_layout_window(N_Window *w);      // the same for one window that is about to be shown
+extern int n_layout_generation;         // counts n_layout_changed()
+extern int n_layout_places;             // > 0: a layout sets sizes, not the program
+struct N_Placing {                      // while one of these lives
+  N_Placing() { n_layout_places++; }
+  ~N_Placing() { n_layout_places--; }
+};
+
 bool n_relief_coming();                 // the scheme is relief, or will be when the first window is shown
 double n_relief_bezier(const double c[4], double x);      // y for x on a CSS cubic-bezier
 void n_relief_theme_changed();          // N_Theme::use(): colours, sizes, fonts

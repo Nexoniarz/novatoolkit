@@ -24,6 +24,9 @@
 
 #include <NTK/N_Grid.H>
 #include "n_relief.h"
+#include <algorithm>
+#include <vector>
+#include "n_relief.h"
 #include <NTK/n_draw.H>
 
 // private class Col for column management
@@ -128,7 +131,7 @@ void N_Grid::init() {
   Cols_ = 0;
   Rows_ = 0;
   old_size = N_Rect(0, 0, 0, 0);
-  need_layout_ = false;               // no need to calculate layout
+  fit_all_ = false;
   grid_color = (N_Color)0xbbeebb00;  // light green
   draw_grid_ = false;                 // don't draw grid helper lines
   if (n_getenv("NTK_GRID_DEBUG"))
@@ -317,6 +320,141 @@ void N_Grid::draw() {
 
 } // N_Grid::draw()
 
+// Shares what is left of the room among columns or rows, by their weights. Rounding
+// differences go to the one with the highest weight.
+template <class Track> static void stretch(Track *tracks, int n, int left, int Track::*size, short Track::*weight) {
+  int all = 0, highest = 0;
+  for (int i = 0; i < n; i++) {
+    all += tracks[i].*weight;
+    if (tracks[i].*weight > tracks[highest].*weight) highest = i;
+  }
+  if (left <= 0 || all <= 0) return;
+  int remaining = left;
+  for (int i = 0; i < n; i++) {
+    int more = (int)((long long)left * (tracks[i].*weight) * 2 / all + 1) / 2;
+    tracks[i].*size += more;
+    remaining -= more;
+  }
+  tracks[highest].*size += remaining;
+}
+
+// Calculates how wide the columns are.
+void N_Grid::place_columns(int room) {
+  std::vector<int> least((size_t)cols_);
+  int used = 0, can = 0;
+  for (int c = 0; c < cols_; c++) Cols_[c].w_ = least[c] = Cols_[c].minw_;
+  for (int r = 0; r < rows_; r++)
+    for (Cell *cel = Rows_[r].cells_; cel; cel = cel->next_) {
+      N_Widget *wi = cel->widget_;
+      if (!wi || !wi->visible()) continue;
+      int narrow = cel->w_, h;
+      if (fit_all_) { wi->natural_size(cel->w_, h); narrow = std::min(wi->least_width(), cel->w_); }
+      if (cel->colspan_ != 1) continue;
+      Cols_[cel->col_].w_ = std::max(Cols_[cel->col_].w_, cel->w_);
+      least[cel->col_] = std::max(least[cel->col_], narrow);
+    }
+  for (int c = 0; c < cols_; c++) {
+    used += Cols_[c].w_;
+    if (c < cols_ - 1) used += Cols_[c].gap_ >= 0 ? Cols_[c].gap_ : gap_col_;
+    can += Cols_[c].w_ - least[c];
+  }
+  if (used <= room) { stretch(Cols_, cols_, room - used, &Col::w_, &Col::weight_); return; }
+  if (!fit_all_ || can <= 0) return;
+  // too little room: each gives a part of what it can
+  int over = std::min(used - room, can);
+  for (int c = 0; c < cols_ && can > 0; c++) {
+    int gives = Cols_[c].w_ - least[c], less = (int)(((long long)over * gives + can - 1) / can);
+    can -= gives;
+    over -= less;
+    Cols_[c].w_ -= less;
+  }
+}
+
+// How wide a cell is, with the columns it spans.
+int N_Grid::span(const Cell *cel) const {
+  int width = 0;
+  for (int c = cel->col_; c < cel->col_ + cel->colspan_ && c < cols_; c++) {
+    if (c > cel->col_) width += Cols_[c - 1].gap_ >= 0 ? Cols_[c - 1].gap_ : gap_col_;
+    width += Cols_[c].w_;
+  }
+  return width;
+}
+
+// Calculates how high the rows are. The columns have to be done: heights follow widths.
+void N_Grid::place_rows(int room) {
+  int used = 0;
+  for (int r = 0; r < rows_; r++) {
+    Row &row = Rows_[r];
+    row.h_ = row.minh_;
+    for (Cell *cel = row.cells_; cel; cel = cel->next_) {
+      N_Widget *wi = cel->widget_;
+      if (!wi || !wi->visible()) continue;
+      if (fit_all_) {
+        const int width = span(cel);
+        const N_Grid_Align sides = cel->align_ & (NTK_GRID_LEFT | NTK_GRID_RIGHT | NTK_GRID_HORIZONTAL);
+        const bool fills = sides != 0 && sides != NTK_GRID_LEFT && sides != NTK_GRID_RIGHT;
+        cel->w_ = std::min(cel->w_, width);
+        cel->h_ = wi->height_for(fills ? width : cel->w_);
+      }
+      if (cel->rowspan_ == 1) row.h_ = std::max(row.h_, cel->h_);
+    }
+    used += row.h_;
+    if (r < rows_ - 1) used += row.gap_ >= 0 ? row.gap_ : gap_row_;
+  }
+  stretch(Rows_, rows_, room - used, &Row::h_, &Row::weight_);
+}
+
+void N_Grid::fit_all() {
+  fit_all_ = true;
+  for (int r = 0; r < rows_; r++) Rows_[r].weight_ = 0;
+  need_layout(1);
+  size_changed();
+}
+
+void N_Grid::lay_out() { if (need_layout()) layout(); }
+
+// All columns with their gaps, as wide as their widgets want to be or as narrow as they can.
+int N_Grid::all_columns(bool least) const {
+  std::vector<int> wide((size_t)cols_);
+  int most = 0, sum = 0;
+  for (int c = 0; c < cols_; c++) wide[c] = Cols_[c].minw_;
+  for (int r = 0; r < rows_; r++)
+    for (const Cell *cel = Rows_[r].cells_; cel; cel = cel->next_) {
+      if (!cel->widget_ || !cel->widget_->visible()) continue;
+      int w = cel->w_, h;
+      if (fit_all_) { if (least) w = cel->widget_->least_width(); else cel->widget_->natural_size(w, h); }
+      if (cel->colspan_ == 1) wide[cel->col_] = std::max(wide[cel->col_], w); else most = std::max(most, w);
+    }
+  for (int c = 0; c < cols_; c++) sum += wide[c] + (c < cols_ - 1 ? Cols_[c].gap_ >= 0 ? Cols_[c].gap_ : gap_col_ : 0);
+  return std::max(sum, most) + margin_left_ + margin_right_ + Ntk::box_dw(box());
+}
+
+int N_Grid::all_rows(int width, bool least) {
+  place_columns(width - Ntk::box_dw(box()) - margin_left_ - margin_right_);
+  place_rows(0);
+  int sum = 0;
+  for (int r = 0; r < rows_; r++) {
+    int high = Rows_[r].h_;
+    if (least && fit_all_) {
+      high = Rows_[r].minh_;
+      for (Cell *cel = Rows_[r].cells_; cel; cel = cel->next_)
+        if (cel->widget_ && cel->widget_->visible() && cel->rowspan_ == 1) high = std::max(high, cel->widget_->least_height(span(cel)));
+    }
+    sum += high + (r < rows_ - 1 ? Rows_[r].gap_ >= 0 ? Rows_[r].gap_ : gap_row_ : 0);
+  }
+  if (!least) need_layout(1);                    // what layout() had calculated is gone
+  return sum + margin_top_ + margin_bottom_ + Ntk::box_dh(box());
+}
+
+void N_Grid::natural_size(int &W, int &H) {
+  if (!fit_all_) { N_Group::natural_size(W, H); return; }
+  W = all_columns(false);
+  H = all_rows(W, false);
+}
+int N_Grid::height_for(int width) { return fit_all_ ? all_rows(width, false) : N_Group::height_for(width); }
+int N_Grid::least_width() { return fit_all_ ? all_columns(true) : N_Group::least_width(); }
+int N_Grid::least_height(int width) { return fit_all_ ? all_rows(width, true) : N_Group::least_height(width); }
+
 /**
   Calculate the grid layout and resize and position all widgets.
 
@@ -334,116 +472,18 @@ void N_Grid::layout() {
   if (rows_ == 0 || cols_ == 0) // empty grid
     return;
 
+  N_Placing placing;
   Row *row;
   Col *col;
   Cell *cel;
 
-  // calculate the total available space w/o borders and margins
+  // the total available space w/o borders and margins
 
   int tw = w() - Ntk::box_dw(box()) - margin_left_ - margin_right_;
   int th = h() - Ntk::box_dh(box()) - margin_top_ - margin_bottom_;
 
-  // initialize column widths and row heights
-
-  col = Cols_;
-  for (int c = 0; c < cols_; c++, col++) {
-    col->w_ = col->minw_;
-  }
-
-  row = Rows_;
-  for (int r = 0; r < rows_; r++, row++) {
-    row->h_ = row->minh_;
-  }
-
-  // calculate minimal column widths and row heights (in one loop)
-
-  row = Rows_;
-  for (int r = 0; r < rows_; r++, row++) {
-    col = Cols_;
-    for (int c = 0; c < cols_; c++, col++) {
-      cel = cell(r, c);
-      if (cel) {
-        N_Widget *wi = cel->widget_;
-        if (wi && wi->visible()) {
-          if (cel->colspan_ == 1 && cel->w_ > col->w_) col->w_ = cel->w_;
-          if (cel->rowspan_ == 1 && cel->h_ > row->h_) row->h_ = cel->h_;
-        } // widget
-      } // colspan && rowspan
-    } // cols
-  } // rows
-
-  // calculate total space occupied by rows and columns including gaps
-
-  int tcwi = 0;       // total column width incl. gaps
-  int tcwe = 0;       // total column weight
-  int hcwe = 0;       // highest column weight
-  int icwe = 0;       // index of column with highest weight
-
-  int trhe = 0;       // total row height incl. gaps
-  int trwe = 0;       // total row weight
-  int hrwe = 0;       // highest row weight
-  int irwe = 0;       // index of row with highest weight
-
-  col = Cols_;
-  for (int c = 0; c < cols_; c++, col++) {
-    tcwi += col->w_;
-    tcwe += col->weight_;
-    if (c < cols_ - 1)
-      tcwi += ((col->gap_ >= 0) ? col->gap_ : gap_col_);
-    if (col->weight_ > hcwe) {
-      hcwe = col->weight_;
-      icwe = c;
-    }
-  }
-
-  row = Rows_;
-  for (int r = 0; r < rows_; r++, row++) {
-    trhe += row->h_;
-    trwe += row->weight_;
-    if (r < rows_ - 1)
-      trhe += ((row->gap_ >= 0) ? row->gap_ : gap_row_);
-    if (row->weight_ > hrwe) {
-      hrwe = row->weight_;
-      irwe = r;
-    }
-  }
-
-  // Add extra space to columns and rows to fill the entire grid, using relative weights.
-  // Rounding differences are added to or subtracted from the col/row with the highest weight.
-
-  int space = tw - tcwi;  // additional space for columns
-  int add_space = 0;      // used for calculation
-  int remaining = 0;      // remaining space
-
-  if (space > 0 && tcwe > 0) {
-    remaining = space;
-    col = Cols_;
-    for (int c = 0; c < cols_; c++, col++) {
-      if (col->weight_ > 0) {
-        add_space = int(float(space * col->weight_) / tcwe + 0.5);
-        col->w_ += add_space;
-        remaining -= add_space;
-      }
-    }
-    if (remaining != 0)
-      Cols_[icwe].w_ += remaining;
-  }
-
-  space = th - trhe;      // additional space for rows
-
-  if (space > 0 && trwe > 0) {
-    remaining = space;
-    row = Rows_;
-    for (int r = 0; r < rows_; r++, row++) {
-      if (row->weight_ > 0) {
-        add_space = int(float(space * row->weight_) / trwe + 0.5);
-        row->h_ += add_space;
-        remaining -= add_space;
-      }
-    }
-    if (remaining != 0)
-      Rows_[irwe].h_ += remaining;
-  }
+  place_columns(tw);
+  place_rows(th);
 
   // calculate and assign widget positions and sizes
 
@@ -836,9 +876,9 @@ N_Grid::Cell *N_Grid::widget(N_Widget *wi, int row, int col, int rowspan, int co
     // fprintf(stderr, "N_Grid::widget(): can't assign widget %p to cell (%d, %d): not a child!\n", wi, row, col);
     return 0;
   }
-  if (row < 0 || row > rows_)
+  if (row < 0 || row >= rows_)
     return 0;
-  if (col < 0 || col > cols_)
+  if (col < 0 || col >= cols_)
     return 0;
 
   Cell *c = cell(row, col);

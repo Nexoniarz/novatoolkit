@@ -16,17 +16,12 @@
 //
 
 #include <NTK/N_Flex.H>
+#include <NTK/N_Box.H>
+#include <NTK/N_Relief.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
 #include "n_relief.h"
-#include <stdlib.h>       // malloc, free, ...
-
-// Raised when sizes may have changed everywhere: another theme, density or text size.
-int n_layout_generation = 0;
-void n_layout_changed() {
-  n_layout_generation++;
-  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w)) w->redraw();
-}
+#include <algorithm>
 
 /**
   Construct a new N_Flex widget with the given position, size, and label.
@@ -129,30 +124,24 @@ void N_Flex::init(int t) {
   margin_right_     = 0;      // default margin size
   margin_bottom_    = 0;      // default margin size
   gap_              = 0;      // default gap size
-  fixed_size_size_  = 0;      // number of fixed size widgets
-  fixed_size_alloc_ = 0;      // allocated size of array of fixed size widgets
-  fixed_size_       = NULL;   // array of fixed size widgets
-  need_layout_      = false;  // no need to calculate layout yet
-  layout_gen_       = -1;
   fit_all_          = false;
+  wrap_             = false;
+  across_           = FILL;
 
   type(HORIZONTAL);
   if (t == VERTICAL)
     type(VERTICAL);
 }
 
-N_Flex::~N_Flex() {
-  if (fixed_size_)
-    free(fixed_size_);
-}
+N_Flex::~N_Flex() {}
 
 /*
  N_Group calls this method when a child widget is about to be removed.
  Make sure that the widget is also removed from our fixed list.
  */
 void N_Flex::on_remove(int index) {
-  fixed(child(index), 0);
-  fit(child(index), false);
+  const N_Widget *w = child(index);
+  items_.erase(std::remove_if(items_.begin(), items_.end(), [w](const Item &i) { return i.widget == w; }), items_.end());
   need_layout(1);
 }
 
@@ -169,7 +158,7 @@ void N_Flex::on_remove(int index) {
   \see layout()
 */
 void N_Flex::draw() {
-  if (need_layout() || layout_gen_ != n_layout_generation)
+  if (need_layout())
     layout();
   N_Group::draw();
 }
@@ -200,112 +189,226 @@ void N_Flex::resize(int x, int y, int w, int h) {
 
   This method also calls redraw() on the N_Flex widget.
 */
-void N_Flex::layout() {
+void N_Flex::layout() { place(true); }
 
-  const int nc = children();
+void N_Flex::lay_out() { if (need_layout()) place(false); }
 
-  int dx = Ntk::box_dx(box());
-  int dy = Ntk::box_dy(box());
-  int dw = Ntk::box_dw(box());
-  int dh = Ntk::box_dh(box());
+// ------------------------------------------------------------------ how it is counted
 
-  // Calculate total space minus gaps
-  int gaps = nc > 1 ? nc - 1 : 0;
-  int hori = horizontal();
-  int space = hori ? (w() - dw - margin_left_ - margin_right_)
-                   : (h() - dh - margin_top_ - margin_bottom_);
+// "Along" is the direction of the row or column, "across" the other one.
+struct N_Flex::Place {
+  N_Widget *widget;
+  int size, least;            // along
+  int grow;
+};
+struct N_Flex::Line {
+  std::vector<Place> places;
+  int across;                 // a row's lines: how high they are
+};
 
-  // set x and y (start) position, calculate widget sizes
-  int xp = x() + dx + margin_left_;
-  int yp = y() + dy + margin_top_;
-  int hh = h() - dh - margin_top_ - margin_bottom_; // if horizontal: constant height of widgets
-  int vw = w() - dw - margin_left_ - margin_right_; // if vertical:   constant width of widgets
+int N_Flex::inside_w() const { return w() - Ntk::box_dw(box()) - margin_left_ - margin_right_; }
+int N_Flex::inside_h() const { return h() - Ntk::box_dh(box()) - margin_top_ - margin_bottom_; }
 
-  int fw = nc;    // number of flexible widgets
+static int total(const std::vector<int> &sizes, int gap) {
+  int sum = 0;
+  for (size_t i = 0; i < sizes.size(); i++) sum += sizes[i] + (i ? gap : 0);
+  return sum;
+}
 
-  // Precalculate remaining space that can be distributed
+// Divides n among weights, whole pixels only: the first ones get what is left over.
+static std::vector<int> divided(int n, const std::vector<int> &weights) {
+  std::vector<int> out(weights.size(), 0);
+  long long sum = 0;
+  for (int w : weights) sum += w;
+  if (sum <= 0 || n <= 0) return out;
+  int given = 0;
+  for (size_t i = 0; i < weights.size(); i++) given += out[i] = (int)((long long)n * weights[i] / sum);
+  for (size_t i = 0; given < n; i = (i + 1) % weights.size()) if (weights[i] > 0) { out[i]++; given++; }
+  return out;
+}
 
-  // children that fit take their natural size along the row or column
-  std::vector<int> natural(nc, -1);
-  for (int i = 0; i < nc; i++) {
+// Children from..to of a line get all of the room: more if they grow, less if they can.
+void N_Flex::share(std::vector<Place> &places, size_t from, size_t to, int room) {
+  int left = room;
+  std::vector<int> grow, give;
+  for (size_t i = from; i < to; i++) {
+    left -= places[i].size;
+    grow.push_back(places[i].grow);
+    give.push_back(std::max(places[i].size - places[i].least, 0));
+  }
+  if (left > 0) {
+    std::vector<int> more = divided(left, grow);
+    for (size_t i = from; i < to; i++) places[i].size += more[i - from];
+  } else if (left < 0) {
+    int can = 0;
+    for (int g : give) can += g;
+    std::vector<int> less = divided(std::min(-left, can), give);
+    for (size_t i = from; i < to; i++) places[i].size -= less[i - from];
+  }
+}
+
+// The lines, with sizes along that fill the room (< 0: natural sizes). A column's
+// width has to be known: heights follow it.
+void N_Flex::measure(int room, std::vector<Line> &lines) const {
+  const bool row = horizontal() != 0;
+  Line all;
+  all.across = 0;
+  const int width = row ? 0 : inside_w();
+  for (int i = 0; i < children(); i++) {
     N_Widget *c = child(i);
-    if (c->visible() && !fixed(c) && fits(c)) {
+    if (!c->visible()) continue;
+    const Item *known = item(c);
+    const bool fixed = known && known->fixed, fit = fit_all_ || (known && known->fit);
+    Place p = { c, 0, 0, known && known->grow >= 0 ? known->grow : fixed || fit ? 0 : 1 };
+    int nw, nh;
+    if (fixed) p.size = p.least = row ? c->w() : c->h();
+    else if (fit || (known && known->grow >= 0)) {
+      c->natural_size(nw, nh);
+      if (row) { p.size = nw; p.least = std::min(c->least_width(), nw); }
+      else {
+        const Across a = (Across)(known && known->across >= 0 ? known->across : across_);
+        const int cw = a == FILL ? width : std::min(nw, width);
+        p.size = c->height_for(cw);
+        p.least = std::min(c->least_height(cw), p.size);
+      }
+    }                                              // (the others share what is left)
+    all.places.push_back(p);
+  }
+  if (!row || !wrap_ || room < 0) lines.push_back(all);
+  else {
+    int used = 0;
+    for (const Place &p : all.places) {
+      if (lines.empty() || (used + gap_ + p.size > room && !lines.back().places.empty())) {
+        Line next;
+        next.across = 0;
+        lines.push_back(next);
+        used = p.size;
+      } else used += gap_ + p.size;
+      lines.back().places.push_back(p);
+    }
+  }
+  for (Line &l : lines) {
+    const int n = (int)l.places.size();
+    if (room >= 0 && n) share(l.places, 0, l.places.size(), std::max(room - (n - 1) * gap_, 0));
+    if (row) for (const Place &p : l.places) l.across = std::max(l.across, p.widget->height_for(p.size));
+  }
+}
+
+// Gives every child its place. always: draws everything again even if nothing moved.
+void N_Flex::place(bool always) {
+  N_Placing placing;
+  const bool row = horizontal() != 0;
+  const int left = x() + Ntk::box_dx(box()) + margin_left_, top = y() + Ntk::box_dy(box()) + margin_top_;
+  const int width = std::max(inside_w(), 0), height = std::max(inside_h(), 0);
+  std::vector<Line> lines;
+  measure(row ? width : height, lines);
+  bool moved = false;
+  int down = top;
+  for (const Line &l : lines) {
+    const int across = !row ? width : lines.size() > 1 ? l.across : height;
+    int at = row ? left : top;
+    for (const Place &p : l.places) {
+      N_Widget *c = p.widget;
+      const Item *known = item(c);
+      const Across a = (Across)(known && known->across >= 0 ? known->across : across_);
+      int size = across, from = 0;
+      if (a != FILL) {
+        int nw, nh;
+        c->natural_size(nw, nh);
+        size = std::min(row ? c->height_for(p.size) : nw, across);
+        from = a == START ? 0 : a == END ? across - size : (across - size) / 2;
+      }
+      int cx = row ? at : left + from, cy = row ? down + from : at, cw = row ? p.size : size, ch = row ? size : p.size;
+      if (n_rtl) cx = left + left + width - cx - cw;           // the first child is the rightmost
+      if (cx != c->x() || cy != c->y() || cw != c->w() || ch != c->h()) {
+        c->resize(cx, cy, cw, ch);
+        moved = true;
+      }
+      at += p.size + gap_;
+    }
+    if (row) down += l.across + gap_;
+  }
+  need_layout(0);
+  if (moved || always) n_layout_redraw(this);
+}
+
+// ------------------------------------------------------------------ what it says about itself
+
+void N_Flex::natural_size(int &W, int &H) {
+  const bool row = horizontal() != 0;
+  std::vector<int> along;
+  int across = 0;
+  for (int i = 0; i < children(); i++) {
+    N_Widget *c = child(i);
+    if (!c->visible()) continue;
+    int cw, ch;
+    c->natural_size(cw, ch);
+    if (fixed(c)) { if (row) cw = c->w(); else ch = c->h(); }
+    along.push_back(row ? cw : ch);
+    across = std::max(across, row ? ch : cw);
+  }
+  int mw = margin_left_ + margin_right_ + Ntk::box_dw(box()), mh = margin_top_ + margin_bottom_ + Ntk::box_dh(box());
+  W = (row ? total(along, gap_) : across) + mw;
+  H = (row ? across : total(along, gap_)) + mh;
+}
+
+int N_Flex::height_for(int width) {
+  const int mw = margin_left_ + margin_right_ + Ntk::box_dw(box()), mh = margin_top_ + margin_bottom_ + Ntk::box_dh(box());
+  const int room = std::max(width - mw, 0);
+  std::vector<int> down;
+  if (horizontal()) {
+    std::vector<Line> lines;
+    measure(room, lines);
+    for (const Line &l : lines) down.push_back(l.across);
+  } else down = heights(room, false);
+  return total(down, gap_) + mh;
+}
+
+// A column's children, at this width.
+std::vector<int> N_Flex::heights(int room, bool least) const {
+  std::vector<int> down;
+  for (int i = 0; i < children(); i++) {
+    N_Widget *c = child(i);
+    if (!c->visible()) continue;
+    const Item *known = item(c);
+    if (known && known->fixed) { down.push_back(c->h()); continue; }
+    int cw = room;
+    if ((known && known->across >= 0 ? known->across : across_) != FILL) {
       int nw, nh;
       c->natural_size(nw, nh);
-      natural[i] = hori ? nw : nh;
+      cw = std::min(nw, room);
     }
+    down.push_back(least ? c->least_height(cw) : c->height_for(cw));
   }
+  return down;
+}
 
-  for (int i = 0; i < nc; i++) {
+int N_Flex::least_width() {
+  const bool row = horizontal() != 0;
+  std::vector<int> all;
+  int most = 0;
+  for (int i = 0; i < children(); i++) {
     N_Widget *c = child(i);
-    if (c->visible()) {
-      if (fixed(c)) {
-        space -= (hori ? c->w() : c->h());
-        fw--;
-      } else if (natural[i] >= 0) {
-        space -= natural[i];
-        fw--;
-      }
-    } else { // hidden widget
-      fw--;
-      gaps--;
-    }
+    if (!c->visible()) continue;
+    const bool as_it_is = row && fixed(c);
+    all.push_back(as_it_is ? c->w() : c->least_width());
+    most = std::max(most, all.back());
   }
+  return (row && !wrap_ ? total(all, gap_) : most) + margin_left_ + margin_right_ + Ntk::box_dw(box());
+}
 
-  if (gaps > 0)
-    space -= gaps * gap_;
-
-  // Set children to shared width/height of remaining space
-
-  int sp = 0;     // width or height of flexible widget
-  int rem = 0;    // remainder (to be distributed evenly)
-  if (space < 0) space = 0;   // (too little room: the flexible ones get none, nothing overlaps them)
-  if (fw > 0) {
-    sp = space / fw;
-    rem = space % fw;
-    if (rem)      // adjust space for first 'rem' widgets
-      sp++;
+int N_Flex::least_height(int width) {
+  if (horizontal()) {
+    if (wrap_) return height_for(width);
+    const int room = std::max(width - margin_left_ - margin_right_ - Ntk::box_dw(box()), 0);
+    std::vector<Line> lines;
+    measure(room, lines);
+    int most = 0;
+    for (const Place &p : lines[0].places) most = std::max(most, p.widget->least_height(p.size));
+    return most + margin_top_ + margin_bottom_ + Ntk::box_dh(box());
   }
-
-  for (int i = 0; i < nc; i++) {
-    N_Widget *c = child(i);
-    if (!c->visible())
-      continue;
-
-    if (hori) {
-      if (fixed(c)) {
-        c->resize(xp, yp, c->w(), hh);
-      } else if (natural[i] >= 0) {
-        c->resize(xp, yp, natural[i], hh);
-      } else {
-        c->resize(xp, yp, sp, hh);
-        if (--rem == 0) sp--;
-      }
-      xp += c->w() + gap_;
-    } else {
-      if (fixed(c)) {
-        c->resize(xp, yp, vw, c->h());
-      } else if (natural[i] >= 0) {
-        c->resize(xp, yp, vw, natural[i]);
-      } else {
-        c->resize(xp, yp, vw, sp);
-        if (--rem == 0) sp--;
-      }
-      yp += c->h() + gap_;
-    }
-  }
-
-  if (hori && n_rtl) { // the first child is the rightmost
-    int both = x() + dx + margin_left_ + x() + dx + w() - dw - margin_right_;
-    for (int i = 0; i < nc; i++) {
-      N_Widget *c = child(i);
-      if (c->visible()) c->resize(both - c->x() - c->w(), c->y(), c->w(), c->h());
-    }
-  }
-
-  layout_gen_ = n_layout_generation;
-  need_layout(0); // layout done, no need to do it again when drawing
-  redraw();
+  const int room = std::max(width - margin_left_ - margin_right_ - Ntk::box_dw(box()), 0);
+  return total(heights(room, true), gap_) + margin_top_ + margin_bottom_ + Ntk::box_dh(box());
 }
 
 /**
@@ -321,6 +424,7 @@ void N_Flex::layout() {
 void N_Flex::end() {
   N_Group::end();
   need_layout(1);
+  size_changed();
 }
 
 /**
@@ -340,125 +444,109 @@ void N_Flex::end() {
   \param[in]  size  width (N_Flex::HORIZONTAL) or height (N_Flex::VERTICAL)
 */
 void N_Flex::fixed(N_Widget *child, int size) {
-  if (size <= 0)
-    size = 0;
-
-  // find w in our fixed size list
-  int idx = -1;
-  for (int i = 0; i < fixed_size_size_; i++) {
-    if (fixed_size_[i] == child) {
-      idx = i;
-      break;
-    }
+  if (size <= 0) {
+    if (Item *i = item(child)) i->fixed = false;
+  } else {
+    own_item(child).fixed = true;
+    if (horizontal()) child->size(size, inside_h());
+    else child->size(inside_w(), size);
   }
-
-  // remove from array, if we want the widget to be flexible, but an entry was found
-  if (size == 0 && idx >= 0) {
-    for (int i = idx; i < fixed_size_size_ - 1; i++) {
-      fixed_size_[i] = fixed_size_[i+1];
-    }
-    fixed_size_size_--;
-    need_layout(1);
-    return;
-  }
-
-  // if w is meant to be flexible and we didn't find it, we are done now
-  if (size == 0)
-    return;
-
-  // if we have no entry yet, add to array of fixed size widgets
-  if (idx == -1) {
-    if (fixed_size_size_ == fixed_size_alloc_) {
-      fixed_size_alloc_ = alloc_size(fixed_size_alloc_);
-      fixed_size_ = (N_Widget **)realloc(fixed_size_, fixed_size_alloc_ * sizeof(N_Widget *));
-    }
-    fixed_size_[fixed_size_size_] = child;
-    fixed_size_size_++;
-  }
-
-  // if the child size is meant to be fixed, set its new size
-  if (horizontal())
-    child->size(size, h()-margin_top_-margin_bottom_-Ntk::box_dh(box()));
-  else
-    child->size(w()-margin_left_-margin_right_-Ntk::box_dw(box()), size);
   need_layout(1);
+  size_changed();
 }
 
 /**
   Return whether the given widget has a fixed size or resizes dynamically.
 
   \param[in]  w   widget
+
   \return         whether the widget has a fixed size
   \retval     1   the widget has a fixed size
   \retval     0  the widget resizes dynamically
 */
 int N_Flex::fixed(N_Widget *w) const {
-  for (int i = 0; i < fixed_size_size_; i++) {
-    if (w == fixed_size_[i]) {
-      return 1;
-    }
-  }
+  const Item *i = item(w);
+  return i && i->fixed;
+}
+
+N_Flex::Item *N_Flex::item(const N_Widget *w) {
+  for (Item &i : items_) if (i.widget == w) return &i;
   return 0;
 }
 
-/**
-  Return new size to be allocated for array of fixed size widgets.
-
-  This method is called when the array of fixed size widgets needs to be
-  expanded. The current \p size is provided (size can be 0). The default
-  method adds 8 to the current size.
-
-  This can be used in derived classes to change the allocation strategy.
-  Note that this method only \p queries the new size which shall be allocated
-  but does not allocate the memory.
-
-  \param[in]  size  current size
-  \return     int   new size (to be allocated)
-*/
-int N_Flex::alloc_size(int size) const {
-  return size + 8;
+N_Flex::Item &N_Flex::own_item(N_Widget *w) {
+  if (Item *i = item(w)) return *i;
+  Item fresh = { w, false, false, -1, -1 };
+  items_.push_back(fresh);
+  return items_.back();
 }
 
-
 void N_Flex::fit(N_Widget *w, bool on) {
-  for (size_t i = 0; i < fit_.size(); i++)
-    if (fit_[i] == w) {
-      if (!on) { fit_.erase(fit_.begin() + (long)i); need_layout(1); }
-      return;
-    }
-  if (on && w) { fit_.push_back(w); need_layout(1); }
+  if (!w) return;
+  own_item(w).fit = on;
+  need_layout(1);
+  size_changed();
 }
 
 bool N_Flex::fits(N_Widget *w) const {
-  if (fit_all_) return true;
-  for (size_t i = 0; i < fit_.size(); i++) if (fit_[i] == w) return true;
-  return false;
+  const Item *i = item(w);
+  return fit_all_ || (i && i->fit);
 }
 
 void N_Flex::fit_all() {
   fit_all_ = true;
   need_layout(1);
+  size_changed();
 }
 
-// Along the row or column: the children one after another, with the gaps; across:
-// the largest. Fixed children count with their fixed size.
-void N_Flex::natural_size(int &W, int &H) {
-  int along = 0, across = 0, shown = 0;
-  bool hori = horizontal() != 0;
-  for (int i = 0; i < children(); i++) {
-    N_Widget *c = child(i);
-    if (!c->visible()) continue;
-    int cw, ch;
-    c->natural_size(cw, ch);
-    if (fixed(c)) { if (hori) cw = c->w(); else ch = c->h(); }
-    along += hori ? cw : ch;
-    int a = hori ? ch : cw;
-    if (a > across) across = a;
-    shown++;
-  }
-  if (shown > 1) along += (shown - 1) * gap_;
-  int mw = margin_left_ + margin_right_ + Ntk::box_dw(box());
-  int mh = margin_top_ + margin_bottom_ + Ntk::box_dh(box());
-  W = (hori ? along : across) + mw;
-  H = (hori ? across : along) + mh;
+void N_Flex::grow(N_Widget *w, int weight) {
+  if (!w) return;
+  own_item(w).grow = weight < 0 ? 0 : weight;
+  need_layout(1);
+  size_changed();
+}
+
+void N_Flex::space(int weight) {
+  N_Group *was = N_Group::current();
+  N_Group::current(0);
+  N_Box *empty = new N_Box(0, 0, 0, 0);
+  N_Group::current(was);
+  add(empty);
+  fit(empty);
+  grow(empty, weight);
+}
+
+void N_Flex::across(Across a) {
+  across_ = a;
+  need_layout(1);
+  size_changed();
+}
+
+void N_Flex::across(N_Widget *w, Across a) {
+  if (!w) return;
+  own_item(w).across = a;
+  need_layout(1);
+  size_changed();
+}
+
+void N_Flex::wrap(bool on) {
+  wrap_ = on;
+  need_layout(1);
+  size_changed();
+}
+
+static const int USUAL_GAP = 8;
+
+N_Row::N_Row(int g) : N_Flex(N_Flex::ROW) {
+  fit_all();
+  gap(g < 0 ? N_Relief::space(USUAL_GAP) : g);
+}
+
+N_Column::N_Column(int g) : N_Flex(N_Flex::COLUMN) {
+  fit_all();
+  gap(g < 0 ? N_Relief::space(USUAL_GAP) : g);
+}
+
+N_Text::N_Text(const char *text) : N_Box(0, 0, 0, 0, text) {
+  align(NTK_ALIGN_LEFT | NTK_ALIGN_INSIDE | NTK_ALIGN_WRAP);
 }

@@ -103,6 +103,7 @@ class NTK_EXPORT N_Scroll : public N_Group {
   static void hscrollbar_cb(N_Widget*, void*);
   static void scrollbar_cb(N_Widget*, void*);
   static void draw_clip(void*,int,int,int,int);
+  int bar_size() const;
 
 protected:      //  (STR#1895)
 
@@ -151,6 +152,7 @@ protected:
   void fix_scrollbar_order();
   void bbox(int&,int&,int&,int&) const;
   void draw() NTK_OVERRIDE;
+  void lay_out() NTK_OVERRIDE;
 
 public:
 
@@ -159,6 +161,12 @@ public:
 
   void resize(int X, int Y, int W, int H) NTK_OVERRIDE;
   int handle(int) NTK_OVERRIDE;
+  // With a content(), such as an N_Column, that one is as wide as the place there is and as high as it
+  // needs to be at that width. The N_Scroll then wants to be as high as that, and can get low.
+  void natural_size(int &w, int &h) NTK_OVERRIDE;
+  int height_for(int w) NTK_OVERRIDE;
+  int least_width() NTK_OVERRIDE;
+  int least_height(int w) NTK_OVERRIDE;
 
   N_Scroll(int X, int Y, int W, int H, const char *L = 0);
   virtual ~N_Scroll();

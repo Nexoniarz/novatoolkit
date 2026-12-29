@@ -16,6 +16,7 @@
 
 #include <NTK/Ntk.H>
 #include <NTK/N_Widget.H>
+#include "n_relief.h"
 #include <NTK/N_Group.H>
 #include <NTK/N_Tooltip.H>
 #include <NTK/n_draw.H>
@@ -111,6 +112,7 @@ N_Fontsize NTK_NORMAL_SIZE = 14;
 N_Widget::N_Widget(int X, int Y, int W, int H, const char* L) {
 
   x_ = X; y_ = Y; w_ = W; h_ = H;
+  own_w_ = W; own_h_ = H;
 
   label_.value   = L;
   label_.image   = 0;
@@ -143,6 +145,7 @@ N_Widget::N_Widget(int X, int Y, int W, int H, const char* L) {
 
 void N_Widget::resize(int X, int Y, int W, int H) {
   x_ = X; y_ = Y; w_ = W; h_ = H;
+  if (!n_layout_places) { own_w_ = W; own_h_ = H; }
 }
 
 // this is useful for parent widgets to call to resize children:
@@ -259,6 +262,7 @@ int N_Widget::active_r() const {
 void N_Widget::show() {
   if (!visible()) {
     clear_flag(INVISIBLE);
+    size_changed();
     if (visible_r()) {
       redraw();
       redraw_label();
@@ -269,6 +273,7 @@ void N_Widget::show() {
 }
 
 void N_Widget::hide() {
+  if (visible()) size_changed();
   if (visible_r()) {
     set_flag(INVISIBLE);
     for (N_Widget *p = parent(); p; p = p->parent())
@@ -304,6 +309,7 @@ void N_Widget::label(const char *a) {
   label_.value = mine;
   if (mine) set_flag(COPIED_LABEL); else clear_flag(COPIED_LABEL);
   redraw_label();
+  size_changed();
 }
 
 
@@ -317,6 +323,7 @@ void N_Widget::image(N_Image* img) {
     bind_image(0);
   }
   label_.image = img;
+  size_changed();
 }
 
 void N_Widget::image(N_Image& img) {

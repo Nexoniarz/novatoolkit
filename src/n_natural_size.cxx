@@ -1,6 +1,6 @@
 //
 // Natural sizes: how big widgets need to be for their label and content.
-// N_Flex::fit() and N_Flex's own natural size use them.
+// Layouts ask for them (n_layout.cxx).
 //
 // Copyright 2026 by the NovaToolkit authors.
 //
@@ -20,6 +20,11 @@
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
 #include "n_relief.h"
+#include <algorithm>
+#include <math.h>
+#include <string.h>
+
+static int max(int a, int b) { return a > b ? a : b; }
 
 static bool relief() { return n_relief_coming(); }
 
@@ -36,15 +41,69 @@ static void label_size(N_Widget *w, int &lw, int &lh) {
   if ((w->label() && *w->label()) || w->image()) w->measure_label(lw, lh);
 }
 
-static int max(int a, int b) { return a > b ? a : b; }
+
+static int label_pad() { return relief() ? N_Relief::space(8) : 4; }
+
+static bool wraps(const N_Widget *w) {
+  return (w->align() & NTK_ALIGN_WRAP) && w->label() && *w->label() && !w->image();
+}
+
+// What draw_label() leaves out on the sides of a label
+static int beside_label(const N_Widget *w) {
+  return Ntk::box_dw(w->box()) + (w->align() & (NTK_ALIGN_LEFT | NTK_ALIGN_RIGHT) ? 6 : 0);
+}
+
+static const int PLEASANT_LINE = 34;             // widths of the font: some 65 letters
 
 void N_Widget::natural_size(int &W, int &H) {
   int lw, lh;
   label_size(this, lw, lh);
-  if (!lw && !lh) { W = w(); H = h(); return; }
-  int pad = relief() ? N_Relief::space(8) : 4;
-  W = lw + Ntk::box_dw(box()) + 2 * pad;
-  H = lh + Ntk::box_dh(box()) + pad;
+  if (!lw && !lh) { W = own_w_; H = own_h_; return; }
+  W = lw + Ntk::box_dw(box()) + 2 * label_pad();
+  H = lh + Ntk::box_dh(box()) + label_pad();
+  if (wraps(this) && lw > PLEASANT_LINE * labelsize()) {
+    W = PLEASANT_LINE * labelsize() + beside_label(this);
+    H = height_for(W);
+  }
+}
+
+int N_Widget::height_for(int width) {
+  int W, H;
+  if (!wraps(this)) { natural_size(W, H); return H; }
+  W = max(width - beside_label(this), 1);
+  measure_label(W, H);
+  return H + Ntk::box_dh(box()) + label_pad();
+}
+
+int N_Widget::least_width() {
+  int W, H;
+  if (!wraps(this)) { natural_size(W, H); return W; }
+  // the longest word
+  n_font(labelfont(), labelsize());
+  double most = 0;
+  for (const char *p = label(); *p;) {
+    size_t n = strcspn(p, " \n\t");
+    if (n) most = std::max(most, (double)n_width(p, (int)n));
+    p += n;
+    if (*p) p++;
+  }
+  return (int)ceil(most) + 1 + beside_label(this);
+}
+
+int N_Widget::least_height(int width) { return height_for(width); }
+
+// Fields can show a part of what is in them.
+static const int FEWEST_LETTERS = 5;
+static int letters(N_Font f, int size) {
+  n_font(f, size);
+  return (int)ceil(FEWEST_LETTERS * n_width("0"));
+}
+int N_Input_::least_width() { return letters(textfont(), textsize()) + Ntk::box_dw(box()); }
+int N_Choice::least_width() {
+  int W, H;
+  natural_size(W, H);
+  int least = letters(textfont(), textsize()) + H + Ntk::box_dw(box());
+  return W < least ? W : least;
 }
 
 void N_Box::natural_size(int &W, int &H) { N_Widget::natural_size(W, H); }

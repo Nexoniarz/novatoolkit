@@ -45,7 +45,8 @@ public:
     goes to the first child that takes it. Another open popover closes.
     It stays on the screen, over the anchor if it has to. One that is taller
     than the screen gets shorter while it is open if its resizable() is a child,
-    such as an N_Scroll; without one its end can't be seen. */
+    such as an N_Scroll; without one its end can't be seen. With a content() it is as large
+    as that needs (see N_Window::fit()), so the size it was made with is the least. */
   void popup(N_Widget *anchor);
   /** Closes it; the keyboard goes back to where it was. */
   void close() { hide(); }
