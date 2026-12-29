@@ -820,6 +820,7 @@ void N_Rich_Editor::picture(const char *src, const char *alt) {
 void N_Rich_Editor::table(int columns, int rows) {
   if (columns < 1 || rows < 1) return;
   std::vector<Run> all(2);
+  all.reserve(3);                                      // (before and cells stay where they are)
   Run &before = all[0], &cells = all[1];
   text_.unselect();
   int pos = insert_position();

@@ -46,6 +46,7 @@ means that it only repairs that release: 26.12.01.01.
 - **Security:** picture files that lie about their size or their number of colours could write
   outside of memory (PNG, BMP, PNM, JPEG, SVG) or end the program (GIF). All readers now use
   the same check, `N_RGB_Image::size_ok()`.
+- **Fixed:** `N_Rich_Editor::table()` on a last line used memory that it had just given back.
 - **Fixed:** a PNG file that ends too early left a little memory behind.
 
 ## 26.12.02
