@@ -21,6 +21,7 @@ means that it only repairs that release: 26.12.01.01.
 - **`N_Slider_Field`:** what is typed stands where the value was, and the label stays.
 - **Popovers stay on the screen:** an `N_Popover` without room below and above its anchor went
   past the lower edge. One that is taller than the screen gets shorter if its `resizable()` is a child.
+- **Fixed:** the chosen key of an `N_Segmented` looked pressed in dark themes.
 - **Fixed:** an `N_Choice` could stay lit after the pointer left it.
 - **Round menus without a compositor:** on X11 menus, popovers and tooltips have round corners
   there too, cut out of the window.

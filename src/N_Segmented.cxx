@@ -14,11 +14,25 @@
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
 #include "n_relief.h"
+#include <stdlib.h>
 
 static const int INSET = 4;                      // from the well's edge to the keys, and between them
 
 // (Its lip hangs below the choices as that of a key does, so the room there is larger.)
 static int below() { return INSET + N_Relief::size(RELIEF_LIP); }
+
+// The face of a key that stands up here. In dark themes the lip of a plain key is as dark as the well
+// it stands in, and a key without a lip looks pressed. A lighter face has a lighter lip.
+static N_Color key_face() {
+  const int ALIKE = 16;                          // of 255: too little to see an edge
+  N_Color lip = N_Relief::rgb(RELIEF_KEY_LIP), well = N_Relief::rgb(RELIEF_WELL), key = N_Relief::rgb(RELIEF_KEY);
+  uchar a[3], b[3];
+  Ntk::get_color(lip, a[0], a[1], a[2]);
+  Ntk::get_color(well, b[0], b[1], b[2]);
+  for (int i = 0; i < 3; i++)
+    if (abs(a[i] - b[i]) > ALIKE) return key;
+  return N_Relief::mix(key, NTK_WHITE, 0.10f);
+}
 
 N_Segmented::N_Segmented(int X, int Y, int W, int H, const char *L)
   : N_Widget(X, Y, W, H, L), value_(-1), hover_(-1), pressed_(-1), accent_(false) {
@@ -103,7 +117,7 @@ void N_Segmented::draw() {
     double lit = accent_ ? N_Motion::value(this, 4 * i + 3, cur ? 1 : 0, N_MOTION_STATE) : 0;
     N_Color text = N_Relief::mix(N_Relief::rgb(RELIEF_TEXT_SECONDARY), N_Relief::rgb(RELIEF_TEXT), (float)up);
     double r = N_Relief::radius(RELIEF_RADIUS_SMALL);
-    N_Color face = N_Relief::rgb(lit >= 1 ? RELIEF_ACCENT : RELIEF_KEY);
+    N_Color face = lit >= 1 ? N_Relief::rgb(RELIEF_ACCENT) : key_face();
     if (lit > 0 && lit < 1) face = N_Relief::mix(face, N_Relief::rgb(RELIEF_ACCENT), (float)lit);
     n_relief_quiet_key(X, Y, W, H, r, face, up, down, act, lip, hover, N_Relief::rgb(RELIEF_WELL));
     if (lit > 0) text = N_Relief::mix(text, N_Relief::rgb(RELIEF_ON_ACCENT), (float)lit);

@@ -10,6 +10,11 @@
 #include <NTK/N_Motion.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Choice.H>
+#include <NTK/N_Relief.H>
+#include <NTK/n_draw.H>
+#include <algorithm>
+#include <memory>
+#include <stdlib.h>
 #include <string>
 
 TEST(segmented_sizes_and_chooses) {
@@ -142,6 +147,35 @@ TEST(segmented_chooses_when_the_mouse_goes_down) {
   CHECK_EQ(chosen_when_down(&win, s, X + W / 2, Y + H / 2, NTK_POINTER_FINGER), 1);
   CHECK_EQ(s->value(), 2);
   CHECK_EQ(n, 2);
+}
+
+// How far apart two colours are, in the channel that differs most.
+static int apart(const uchar *a, const uchar *b) {
+  int most = 0;
+  for (int i = 0; i < 3; i++) most = std::max(most, abs(a[i] - b[i]));
+  return most;
+}
+
+// The chosen key stands up: its lip has to be seen in the well, or it looks pressed.
+TEST(segmented_chosen_key_has_a_lip_in_every_theme) {
+  if (!N_Relief::active()) return;
+  Relief_Theme was = N_Relief::theme();
+  for (Relief_Theme t : { RELIEF_LIGHT, RELIEF_DARK, RELIEF_OLED }) {
+    N_Relief::theme(t);
+    N_Double_Window win(300, 60);
+    N_Segmented *s = new N_Segmented(0, 0, 300, 40);
+    win.end();
+    s->add("One"); s->add("Two");
+    show(&win);
+    wait_until([&] { return !win.damage(); });
+    int X, Y, W, H;
+    s->item_box(0, X, Y, W, H);
+    win.make_current();
+    std::unique_ptr<uchar[]> lip(n_read_image(0, X + W / 2, Y + H - 1, 1, 1)), well(n_read_image(0, X + W / 2, Y + H + 1, 1, 1));
+    CHECK(lip && well);
+    if (lip && well) CHECK(apart(lip.get(), well.get()) > 12);
+  }
+  N_Relief::theme(was);
 }
 
 TEST(choice_lights_up_under_the_pointer) {
