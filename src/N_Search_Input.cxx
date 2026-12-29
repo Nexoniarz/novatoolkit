@@ -82,8 +82,7 @@ void N_Search_Input::draw() {
     n_line_style(0);
   }
   n_pop_clip();
-  if (Ntk::focus() == this && Ntk::visible_focus() && visible_focus())
-    search_focus(box(), x(), y(), w(), h(), 0, 0);      // last: the parts above paint over it
+  n_relief_field_edge(this, Ntk::focus() == this && Ntk::visible_focus() && visible_focus());   // last: the parts above paint over it
 }
 
 int N_Search_Input::handle(int event) {

@@ -62,6 +62,7 @@ class NTK_EXPORT N_Data_View : public N_Group {
   std::vector<char> selected_;
   int selected_count_;
   int current_, anchor_, hover_;
+  int turning_;                 // the row whose arrow turns
   int row_height_;
   int top_, left_;                     // scroll position, pixels
   N_Select_Mode mode_;

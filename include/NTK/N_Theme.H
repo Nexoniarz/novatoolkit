@@ -13,7 +13,8 @@
   A theme is made of two things:
 
   - **Tokens**: the colours of ReliefUI's roles (ground, key, well, text, ...),
-    corners, control heights, the lip, the fonts, the accent, the density, the shadow.
+    corners, control heights, the lip, the fonts, the accent, the density, the shadow,
+    how fast things move.
   - **Parts**: how a key, a well, a plane, a check box, a switch, a slider, a
     light, a focus ring, an arrow and a popup are drawn.
 
@@ -56,6 +57,7 @@
 #define N_Theme_H
 
 #include "N_Relief.H"
+#include "N_Motion.H"
 #include "N_Rect.H"
 #include <string>
 
@@ -133,11 +135,22 @@ public:
   /** 0: ReliefUI's. */
   const Shadow *shadow() const { return own_shadow_ ? &shadow_ : 0; }
 
+  /** How long a kind of motion takes, in milliseconds; 0: at once. With reduced motion
+    everything is at once, whatever the theme says. */
+  void motion(N_Motion_Kind which, int ms);
+  /** The curve that motion follows, as CSS's cubic-bezier(x1, y1, x2, y2). x: 0 to 1.
+    ReliefUI's is 0.2, 0.7, 0.3, 1. */
+  void ease(double x1, double y1, double x2, double y2);
+
   /** A role's final colour in \p base. \p made is ReliefUI's. Override to compute colours your own way. */
   virtual unsigned role(Relief_Role r, Relief_Theme base, bool contrast, unsigned made);
   /** A token's final size. \p made is ReliefUI's in the density in use. */
   virtual int radius_px(Relief_Radius which, int made);
   virtual int size_px(Relief_Size which, int made);
+  /** A motion's final time in milliseconds. \p made is ReliefUI's. */
+  virtual int motion_ms(N_Motion_Kind which, int made);
+  /** How far a motion is (0..1) when \p t (0..1) of its time went by. */
+  virtual double eased(double t);
 
   // ------------------------------------------------------------ parts
   // Each one draws ReliefUI's by default. Coordinates are the widget's, in NTK's units.
@@ -148,6 +161,9 @@ public:
                    double down, bool active, int lip, double hover);
   /** Height -1: where data goes in. */
   virtual void well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip);
+  /** The edge of a well that is pointed at (\p hover) or gets the letters (\p focus),
+    both 0..1: they come and go smoothly. ReliefUI's gets lighter, then has the focus ring. */
+  virtual void well_edge(double x, double y, double w, double h, double r, bool active, double hover, double focus);
   /** Height 0: content and groups. */
   virtual void plane(double x, double y, double w, double h, double r, N_Color fill, bool active);
   /** Any box type of a widget, in its colour. ReliefUI's draws a key, a well, a plane or a line. */

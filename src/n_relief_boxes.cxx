@@ -16,6 +16,8 @@
 #include <NTK/n_draw.H>
 #include <NTK/N_Graphics_Driver.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Widget.H>
+#include <NTK/N_Motion.H>
 #include <NTK/N_Theme.H>
 #include "n_relief.h"
 #include "relief_themes.h"
@@ -84,8 +86,24 @@ static void rrect_path_back(double x, double y, double w, double h, double r) {
   n_arc(x + w - r, y + r,     r,   0,  90);
 }
 
+// While one of these lives, shapes are drawn as if only a part of them were there: mixed with
+// the one colour that lies under them. So the parts of any theme can come and go.
+struct Fade {
+  static double part;
+  static N_Color under;
+  double was;
+  N_Color was_under;
+  Fade(N_Color u, double p) : was(part), was_under(under) { part = p > 1 ? 1 : p < 0 ? 0 : p; under = u; }
+  ~Fade() { part = was; under = was_under; }
+};
+double Fade::part = 1;
+N_Color Fade::under = NTK_BACKGROUND_COLOR;
+
+static N_Color faded(N_Color c) { return Fade::part < 1 ? N_Relief::mix(Fade::under, c, (float)Fade::part) : c; }
+
 void n_relief_rrect_fill(double x, double y, double w, double h, double r, N_Color c) {
   if (w <= 0 || h <= 0) return;
+  c = faded(c);
   snap_box(x, y, w, h);
   n_color(c);
   n_begin_complex_polygon();
@@ -95,6 +113,7 @@ void n_relief_rrect_fill(double x, double y, double w, double h, double r, N_Col
 
 void n_relief_rrect_line(double x, double y, double w, double h, double r, N_Color c, int line) {
   if (w <= 0 || h <= 0) return;
+  c = faded(c);
   snap_box(x, y, w, h);
   double width = snap_width(line);
   if (width != line) {                           // a line style has whole units: a ring, filled
@@ -117,6 +136,7 @@ void n_relief_rrect_line(double x, double y, double w, double h, double r, N_Col
 }
 
 void n_relief_circle_fill(double cx, double cy, double r, N_Color c) {
+  c = faded(c);
   n_color(c);
   n_begin_complex_polygon();
   n_arc(cx - HALF, cy - HALF, r, 0, 360);
@@ -136,6 +156,7 @@ void n_relief_edged(double x, double y, double w, double h, double r, N_Color ed
 void n_relief_rrect4_fill(double x, double y, double w, double h,
                          double tl, double tr, double br, double bl, N_Color c) {
   if (w <= 0 || h <= 0) return;
+  c = faded(c);
   snap_box(x, y, w, h);
   double m = (w < h ? w : h) / 2;
   if (tl > m) tl = m; if (tr > m) tr = m; if (br > m) br = m; if (bl > m) bl = m;
@@ -186,6 +207,13 @@ void n_relief_key(double x, double y, double w, double h, double r, N_Color fill
 }
 void n_relief_well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip) {
   theme().well(x, y, w, h, r, fill, active, lip);
+}
+
+void n_relief_quiet_key(double x, double y, double w, double h, double r, N_Color fill, double up, double down,
+                        bool active, int lip, double hover, N_Color under) {
+  if (up <= 0) return;
+  Fade f(under, up);
+  n_relief_key(x, y, w, h, r, fill, down, active, lip, hover);
 }
 
 void N_Theme::key(double x, double y, double w, double h, double r, N_Color fill, double down, bool active, int lip, double hover) {
@@ -373,10 +401,25 @@ static void focus_ring(N_Boxtype bt, int x, int y, int w, int h, N_Color, N_Colo
   } else n_relief_focus_ring(x, y, w, h, r);
 }
 
-void n_relief_field_edge(int x, int y, int w, int h, bool focused) {
-  double r = n_relief_key_radius(w, h);
-  if (focused) n_relief_focus_ring(x, y, w, h, r);
-  else n_relief_rrect_line(x, y, w, h, r, role(RELIEF_WELL_EDGE, on()), 1);
+static const int FIELD_HOVER = 1000, FIELD_FOCUS = 1001;      // channels, clear of the widget's own
+
+void n_relief_field_edge(N_Widget *f, bool focused, bool others) {
+  bool act = f->active_r() != 0, over = act && !focused && Ntk::belowmouse() && f->contains(Ntk::belowmouse());
+  double hover = N_Motion::value(f, FIELD_HOVER, over ? 1 : 0, N_MOTION_STATE);
+  double focus = N_Motion::value(f, FIELD_FOCUS, focused ? 1 : 0, N_MOTION_STATE);
+  if (others || hover > 0 || focus > 0)
+    theme().well_edge(f->x(), f->y(), f->w(), f->h(), n_relief_key_radius(f->w(), f->h()), act, hover, focus);
+}
+
+void N_Theme::well_edge(double x, double y, double w, double h, double r, bool act, double hover, double focus) {
+  if (focus >= 1) { focus_ring(x, y, w, h, r); return; }
+  if (focus > 0) {
+    Fade f(N_Relief::rgb(RELIEF_WELL), focus);
+    focus_ring(x, y, w, h, r);
+  }
+  N_Color edge = N_Relief::mix(N_Relief::rgb(RELIEF_WELL_EDGE), N_Relief::rgb(RELIEF_TEXT_MUTED), (float)(0.45 * hover));
+  if (focus > 0) edge = N_Relief::mix(edge, N_Relief::rgb(RELIEF_ACCENT), (float)focus);
+  n_relief_rrect_line(x, y, w, h, r, shown(edge, act), 1);
 }
 
 // ------------------------------------------------------------------ install
@@ -414,6 +457,10 @@ static double clamp01(double t) { return t < 0 ? 0 : (t > 1 ? 1 : t); }
 
 void n_relief_led(double cx, double cy, bool lit, bool active, N_Color c, N_Color under, double size) {
   theme().led(cx, cy, lit, active, c, under, size);
+}
+void n_relief_led_moving(double cx, double cy, double lit, bool active, N_Color c, N_Color under, double size) {
+  if (lit > 0 && lit < 1) c = N_Relief::mix(N_Relief::rgb(RELIEF_LED_OFF), c, (float)lit);
+  n_relief_led(cx, cy, lit > 0, active, c, under, size);
 }
 void n_relief_draw_check(int x, int y, int s, double t, int active, N_Color) { theme().check(x, y, s, t, active != 0); }
 void n_relief_draw_radio(int x, int y, int s, double t, int active, N_Color) { theme().radio(x, y, s, t, active != 0); }
@@ -534,7 +581,6 @@ void n_relief_stripes(int x, int y, int w, int h, double phase, N_Color c) {
 
 // ------------------------------------------------------------------ shared helpers
 
-#include <NTK/N_Widget.H>
 #include <NTK/N_Group.H>
 
 N_Color n_relief_parent_bg(const N_Widget *w) {
@@ -547,6 +593,19 @@ N_Color n_relief_parent_bg(const N_Widget *w) {
 // An arrow: small, round-cornered lines. In the text colour it would be the
 // darkest thing on the widget, so it takes the quiet one.
 int n_relief_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) { return theme().arrow(r, t, o, col); }
+
+void n_relief_tree_arrow(N_Rect r, double open, N_Color col) {
+  if (open <= 0) { n_relief_arrow(r, NTK_ARROW_SINGLE, n_rtl ? NTK_ORIENT_LEFT : NTK_ORIENT_RIGHT, col); return; }
+  double cx = r.x() + r.w() / 2.0 - HALF, cy = r.y() + r.h() / 2.0 - HALF;
+  n_push_matrix();
+  if (open < 1) {
+    n_translate(cx, cy);
+    n_rotate((n_rtl ? -90 : 90) * (1 - open));
+    n_translate(-cx, -cy);
+  }
+  n_relief_arrow(r, NTK_ARROW_SINGLE, NTK_ORIENT_DOWN, col);
+  n_pop_matrix();
+}
 
 int N_Theme::arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col) {
   if (t == NTK_ARROW_CHOICE) o = NTK_ORIENT_DOWN;

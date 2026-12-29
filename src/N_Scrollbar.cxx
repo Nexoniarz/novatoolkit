@@ -22,10 +22,15 @@
 #include "flstring.h"
 #include <NTK/N_Group.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Motion.H>
+#include <NTK/N_Window.H>
 #include "n_relief.h"
 
 #define INITIALREPEAT .5
 #define REPEAT .05
+
+static const double NOTCH = 96;                  // pixels for one step of the wheel
+static const double FRAME = 1.0 / 60;
 
 void N_Scrollbar::increment_cb() {
   char inv = maximum()<minimum();
@@ -62,6 +67,58 @@ void N_Scrollbar::timeout_cb(void* v) {
   N_Scrollbar* s = (N_Scrollbar*)v;
   s->increment_cb();
   Ntk::add_timeout(REPEAT, timeout_cb, s);
+}
+
+bool N_Scrollbar::glide(double distance) {
+  if (gliding_ && value() != (int)floor(glide_at_ + 0.5)) gliding_ = false;   // moved by something else
+  double from = gliding_ ? glide_to_ : N_Slider::value(), to = clamp(from + distance);
+  if (to == from) return gliding_;
+  if (N_Motion::seconds(N_MOTION_SCROLL) <= 0) {
+    handle_drag(to);
+    return true;
+  }
+  glide_to_ = to;
+  if (gliding_) return true;
+  gliding_ = true;
+  glide_at_ = from;
+  glide_time_ = Ntk::now();
+  Ntk::remove_timeout(glide_cb, this);
+  Ntk::add_timeout(FRAME, glide_cb, this);
+  glide_step(FRAME);                             // something moves at once
+  return true;
+}
+
+void N_Scrollbar::glide_step(double seconds) {
+  glide_to_ = clamp(glide_to_);                  // there may be less to scroll now
+  double whole = N_Motion::seconds(N_MOTION_SCROLL);         // 95% of the way: three times e
+  glide_at_ += (glide_to_ - glide_at_) * (whole > 0 ? 1 - exp(-3 * seconds / whole) : 1);
+  if (fabs(glide_to_ - glide_at_) < 1) {
+    glide_at_ = glide_to_;
+    gliding_ = false;
+  }
+  handle_drag(floor(glide_at_ + 0.5));           // may delete this
+}
+
+void N_Scrollbar::glide_cb(void *v) {
+  N_Scrollbar *s = (N_Scrollbar *)v;
+  if (!s->gliding_) return;
+  if (s->value() != (int)floor(s->glide_at_ + 0.5)) {
+    s->gliding_ = false;
+    return;
+  }
+  double seconds = Ntk::seconds_since(s->glide_time_);
+  s->glide_time_ = Ntk::now();
+  N_Widget_Tracker wp(s);
+  s->glide_step(seconds > 0 ? seconds : FRAME);
+  if (wp.deleted()) return;
+  if (s->gliding_) {
+    Ntk::repeat_timeout(FRAME, glide_cb, v);
+    return;
+  }
+  // Something else is under the pointer now, although that didn't move.
+  N_Widget *below = Ntk::belowmouse();
+  N_Window *w = below ? (below->as_window() ? below->as_window() : below->window()) : 0;
+  if (w && w == s->window() && !Ntk::pushed() && !Ntk::grab()) Ntk::handle(NTK_MOVE, w);
 }
 
 int N_Scrollbar::handle(int event) {
@@ -133,6 +190,10 @@ int N_Scrollbar::handle(int event) {
     if (pushed_) return 1;
     return N_Slider::handle(event, X,Y,W,H);
   case NTK_MOUSEWHEEL :
+    if (glides_) {
+      int d = horizontal() ? Ntk::e_dx : Ntk::e_dy, ls = linesize_ > NOTCH ? linesize_ : (int)NOTCH;
+      return d && glide((maximum() >= minimum() ? ls : -ls) * d) ? 1 : 0;   // at the end: what is around may scroll
+    }
     if (horizontal()) {
       if (Ntk::e_dx==0) return 0;
       int ls = maximum()>=minimum() ? linesize_ : -linesize_;
@@ -310,6 +371,8 @@ N_Scrollbar::N_Scrollbar(int X, int Y, int W, int H, const char* L)
   slider(NTK_UP_BOX);
   linesize_ = 16;
   pushed_ = 0;
+  glides_ = gliding_ = false;
+  glide_at_ = glide_to_ = 0;
   step(1);
 }
 
@@ -317,4 +380,5 @@ N_Scrollbar::N_Scrollbar(int X, int Y, int W, int H, const char* L)
 N_Scrollbar::~N_Scrollbar() {
   if (pushed_)
     Ntk::remove_timeout(timeout_cb, this);
+  Ntk::remove_timeout(glide_cb, this);
 }

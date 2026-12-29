@@ -7,6 +7,9 @@
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Flex.H>
 #include <NTK/N_Box.H>
+#include <NTK/N_Motion.H>
+#include <NTK/N_Input.H>
+#include <NTK/N_Choice.H>
 #include <string>
 
 TEST(segmented_sizes_and_chooses) {
@@ -109,4 +112,86 @@ TEST(color_button_shows_its_colour) {
   CHECK_EQ(b.rgb(), 0xFFFFFFu);
   CHECK_EQ((int)N_Accessible::role(&b), (int)N_ROLE_BUTTON);
   CHECK_EQ(N_Accessible::actions(&b), 1);               // (pressing it opens the chooser: not run here)
+}
+
+// Goes down and up at a place, and tells what the choice is in between.
+static int chosen_when_down(N_Window *win, N_Segmented *s, int x, int y, N_Pointer what) {
+  Ntk::e_pointer = what;
+  Ntk::e_x = x; Ntk::e_y = y; Ntk::e_keysym = NTK_Button + 1;
+  Ntk::e_state = NTK_BUTTON1;
+  Ntk::handle(NTK_PUSH, win);
+  int v = s->value();
+  Ntk::e_state = 0;
+  Ntk::handle(NTK_RELEASE, win);
+  Ntk::e_pointer = NTK_POINTER_MOUSE;
+  return v;
+}
+
+TEST(segmented_chooses_when_the_mouse_goes_down) {
+  N_Double_Window win(300, 60);
+  N_Segmented *s = new N_Segmented(0, 0, 300, 40);
+  win.end();
+  s->add("One"); s->add("Two"); s->add("Three");
+  int n = 0, X, Y, W, H;
+  s->callback([](N_Widget *, void *d) { ++*(int *)d; }, &n);
+  show(&win);
+  s->item_box(1, X, Y, W, H);
+  CHECK_EQ(chosen_when_down(&win, s, X + W / 2, Y + H / 2, NTK_POINTER_MOUSE), 1);
+  CHECK_EQ(n, 1);                                       // once, not again when it goes up
+  s->item_box(2, X, Y, W, H);
+  CHECK_EQ(chosen_when_down(&win, s, X + W / 2, Y + H / 2, NTK_POINTER_FINGER), 1);
+  CHECK_EQ(s->value(), 2);
+  CHECK_EQ(n, 2);
+}
+
+TEST(choice_lights_up_under_the_pointer) {
+  N_Double_Window win(300, 100);
+  N_Choice *c = new N_Choice(20, 20, 150, 32);
+  win.end();
+  c->add("15 seconds"); c->value(0);
+  show(&win);
+  for (int inside = 1; inside >= 0; inside--) {
+    win.clear_damage();
+    Ntk::e_x = inside ? 60 : 250; Ntk::e_y = inside ? 36 : 90;
+    Ntk::handle(NTK_MOVE, &win);
+    CHECK_EQ(Ntk::belowmouse() == c, inside == 1);
+    CHECK(win.damage() != 0);                          // drawn again, both ways
+  }
+}
+
+// A click where nothing is: the number is kept, and the field is left.
+TEST(a_click_on_nothing_leaves_the_field) {
+  N_Double_Window win(300, 200);
+  N_Slider_Field *f = new N_Slider_Field(10, 10, 150, 32, "Size");
+  N_Input *in = new N_Input(10, 60, 150, 32);
+  win.end();
+  f->bounds(0, 100); f->step(1); f->value(5);
+  show(&win);
+  click(f);
+  CHECK(f->typing());
+  type(&win, "42");
+  click_at(&win, 280, 180);
+  CHECK(!f->typing());
+  CHECK_EQ(f->value(), 42);
+  CHECK(Ntk::focus() != f);
+  key(&win, NTK_Tab, 0, "");                            // back to where it was
+  CHECK_EQ(Ntk::focus() == f, true);
+  click(in);
+  CHECK(Ntk::focus() == in);
+  click_at(&win, 280, 180);
+  CHECK(Ntk::focus() != in);
+}
+
+TEST(what_comes_and_goes) {
+  Moving m0;
+  N_Double_Window win(100, 100);
+  N_Box *b = new N_Box(0, 0, 50, 50);
+  win.end();
+  show(&win);
+  CHECK_EQ(N_Motion::appear(b, 7, false), 0.0);
+  CHECK(N_Motion::appear(b, 7, true) < 1);
+  double last = 0;
+  CHECK(wait_until([&] { double v = N_Motion::appear(b, 7, true); CHECK(v >= last); last = v; return v >= 1; }));
+  CHECK(N_Motion::appear(b, 7, false) > 0);
+  CHECK(wait_until([&] { return N_Motion::appear(b, 7, false) <= 0; }));
 }

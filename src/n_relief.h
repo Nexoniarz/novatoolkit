@@ -27,6 +27,7 @@ void n_relief_notify();                 // tell N_Relief listeners
 void n_layout_changed();                // sizes may have changed: layouts are done again (N_Flex.cxx)
 extern int n_layout_generation;         // counts those
 bool n_relief_coming();                 // the scheme is relief, or will be when the first window is shown
+double n_relief_bezier(const double c[4], double x);      // y for x on a CSS cubic-bezier
 void n_relief_theme_changed();          // N_Theme::use(): colours, sizes, fonts
 unsigned n_relief_named_accent(int a);  // 0xRRGGBB
 
@@ -58,6 +59,10 @@ int  n_relief_lip(int h);               // the lip of a key that is h high, lip 
 // A key fills its rectangle, lip included. down: 0 up .. 1 pressed. r < 0: the usual corners.
 void n_relief_key(double x, double y, double w, double h, double r, N_Color fill, double down, bool active, int lip = -1, double hover = 0);
 void n_relief_well(double x, double y, double w, double h, double r, N_Color fill, bool active, int lip = -1);
+// A key that shows only under the pointer or when it is chosen: up says how much of it is there.
+// It is mixed with under, the colour behind it.
+void n_relief_quiet_key(double x, double y, double w, double h, double r, N_Color fill, double up, double down,
+                        bool active, int lip, double hover, N_Color under);
 N_Color n_relief_key_hover(N_Color fill);        // that key under the pointer
 double n_relief_key_radius(int w, int h);        // smaller keys have smaller corners
 
@@ -72,10 +77,14 @@ struct N_Relief_Key {                            // sets it for a while
 // ---------------------------------------------------------------- parts
 
 void n_relief_led(double cx, double cy, bool on, bool active, N_Color lit, N_Color under, double size = 0);
-void n_relief_field_edge(int x, int y, int w, int h, bool focused);   // of a well that others were drawn over
+// Draws the edge of a field's well as the pointer and the focus are, moving there. others: something
+// was drawn over the plain edge, so draw that again, too.
+void n_relief_field_edge(N_Widget *field, bool focused, bool others = false);
 void n_relief_focus_ring(double x, double y, double w, double h, double r);
 void n_relief_shadow(int x, int y, int w, int h, double r);           // under a floating plane
 int  n_relief_arrow(N_Rect r, N_Arrow_Type t, N_Orientation o, N_Color col);
+void n_relief_tree_arrow(N_Rect r, double open, N_Color col);         // it turns: 0 closed .. 1 open
+void n_relief_led_moving(double cx, double cy, double lit, bool active, N_Color c, N_Color under, double size = 0);
 void n_relief_stripes(int x, int y, int w, int h, double phase, N_Color c);   // moving values: phase 0..1
 N_Color n_relief_parent_bg(const N_Widget *w);   // the colour showing behind a widget
 

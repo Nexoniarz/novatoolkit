@@ -8,7 +8,8 @@ in it *is* ReliefUI.
 A theme changes two kinds of thing:
 
 - **Tokens**: the colour of each role (ground, key, well, text, ...), corners,
-  control heights, the lip, the fonts, the accent, the density and the shadow.
+  control heights, the lip, the fonts, the accent, the density, the shadow and how
+  things move.
 - **Parts**: how keys, wells, planes, check boxes, radio buttons, switches,
   sliders, lights, focus rings, arrows and popups are drawn.
 
@@ -58,6 +59,7 @@ t->density(RELIEF_COMPACT);
 t->color(RELIEF_GROUND, 0xF4F4F5, 0x18181B);   // light, dark
 t->radius(RELIEF_RADIUS_KEY, 4);
 t->size(RELIEF_CONTROL, 28);
+t->motion(N_MOTION_STATE, 100);                // ms
 N_Theme::use(t);
 ```
 
@@ -76,10 +78,16 @@ public:
 N_Theme::use(new Flat_Theme);
 ```
 
-These parts can be overridden: `key`, `well`, `plane`, `box` (any box type),
+These parts can be overridden: `key`, `well`, `well_edge` (of a field that is pointed
+at or has the focus), `plane`, `box` (any box type),
 `check`, `radio`, `toggle` and `toggle_width`, `slider`, `led`, `focus_ring`,
 `arrow` and `popup`. To compute colours or sizes your own way, override `role`,
-`radius_px` and `size_px`: each receives the value ReliefUI would use.
+`radius_px`, `size_px` and `motion_ms`: each receives the value ReliefUI would use.
+`eased` is the curve that motion follows.
+
+Parts that come and go (a quiet key under the pointer, a focus ring) are drawn by the
+same functions: while they do, NTK mixes what `fill_rounded` and `line_rounded` draw
+with the colour behind.
 
 Helpers for drawing parts: `fill_rounded`, `line_rounded` and `shown` (a colour,
 greyed when the widget is inactive). Colours come from `N_Relief::color()`.
@@ -110,6 +118,7 @@ being silently ignored.
 | `colors` (or `colours`) | `{ role: colour }`. The colour is `"#rrggbb"`, or `{ "light": ..., "dark": ..., "oled": ..., "contrast": true }`. What isn't given is taken from the nearest one that is. |
 | `radii` | Corners in pixels: `key`, `small`, `plane`. Without their own, `small` and `plane` follow `key`. |
 | `sizes` | Pixels: `control`, `control-small`, `control-large`, `cell`, `lip` (0 to 8), `pad`, `gap`. |
+| `motion` | How long things move, in milliseconds (0: at once): `press` (keys and switches, 70), `state` (colours, things that appear, 140), `value` (gauges, 900), `scroll` (the wheel, 150). `ease` is the curve, as in CSS: `"linear"`, `"ease"`, `"ease-in"`, `"ease-out"`, `"ease-in-out"` or `"cubic-bezier(0.2, 0.7, 0.3, 1)"` (ReliefUI's). With reduced motion everything is at once. |
 | `shadow` | `{ "color": "#000", "opacity": 0.4, "x": 0, "y": 8, "blur": 24, "spread": 0 }`, under floating planes. |
 
 ### Colour roles

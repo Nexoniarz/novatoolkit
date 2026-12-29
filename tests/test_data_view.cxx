@@ -2,6 +2,8 @@
 #include "test.h"
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Data_View.H>
+#include <NTK/N_Box.H>
+#include <NTK/N_Scroll.H>
 #include <NTK/N_Double_Window.H>
 #include <chrono>
 
@@ -370,4 +372,80 @@ TEST(rows_are_dragged_in_the_view) {
   key(&f.win, NTK_Up, NTK_ALT);
   CHECK_EQ(f.v->value(), 2);
   CHECK_EQ(moved, 3);
+}
+
+// One step of the wheel at a place in the window
+static void wheel_at(N_Window *w, int x, int y, int dy) {
+  Ntk::e_x = x; Ntk::e_y = y;
+  Ntk::e_dx = 0; Ntk::e_dy = dy;
+  Ntk::handle(NTK_MOVE, w);
+  Ntk::handle(NTK_MOUSEWHEEL, w);
+  Ntk::e_dy = 0;
+}
+
+TEST(wheel_glides_and_stays_where_the_pointer_is) {
+  Moving m0;
+  N_Double_Window win(400, 200);
+  N_Text_Model m(1);
+  for (int i = 0; i < 20; i++) m.add({std::to_string(i)});
+  N_Data_View *v = new N_Data_View(0, 0, 200, 200);
+  N_Scroll *s = new N_Scroll(200, 0, 200, 200);
+  s->type(N_Scroll::VERTICAL);
+  new N_Box(200, 0, 150, 1000);
+  s->end();
+  win.end();
+  v->model(&m);
+  show(&win);
+  auto top = [&] { return v->row_at(20, 100); };
+  int row = top(), last = 0, steps = 0;
+  wheel_at(&win, 250, 100, 1);
+  CHECK(s->yposition() < 96);                           // not at once
+  CHECK(wait_until([&] {
+    if (s->yposition() != last) { CHECK(s->yposition() > last); steps++; last = s->yposition(); }
+    return last == 96;
+  }));
+  CHECK(steps > 2);
+  CHECK_EQ(top(), row);                                 // the list beside it stays
+  wheel_at(&win, 250, 100, 1); wheel_at(&win, 250, 100, 1);
+  CHECK(wait_until([&] { return s->yposition() == 288; }));   // steps add up
+  // the list goes to its end, and then nothing else moves
+  for (int i = 0; i < 30; i++) wheel_at(&win, 50, 100, 1);
+  int X, Y, W, H;
+  CHECK(wait_until([&] { return v->row_box(19, X, Y, W, H) && Y + H <= 200; }));
+  wheel_at(&win, 50, 100, 1);
+  wait_until([&] { return s->yposition() != 288; }, 0.2);
+  CHECK_EQ(s->yposition(), 288);
+  // the scrollbar moved by something else: that wins
+  wheel_at(&win, 250, 100, 1);
+  s->scrollbar.value(0);
+  s->scroll_to(0, 0);
+  wait_until([&] { return s->yposition() != 0; }, 0.2);
+  CHECK_EQ(s->yposition(), 0);
+  v->model(0);
+}
+
+TEST(wheel_goes_on_around_a_list_at_its_end) {
+  Moving m0;
+  N_Double_Window win(200, 200);
+  N_Text_Model m(1);
+  for (int i = 0; i < 10; i++) m.add({std::to_string(i)});
+  N_Scroll *s = new N_Scroll(0, 0, 200, 200);
+  s->type(N_Scroll::VERTICAL);
+  N_Data_View *v = new N_Data_View(0, 0, 180, 150);
+  new N_Box(0, 150, 180, 600);
+  s->end();
+  win.end();
+  v->model(&m);
+  show(&win);
+  wheel_at(&win, 50, 80, 1);
+  wait_until([&] { return s->yposition() != 0; }, 0.2);
+  CHECK_EQ(s->yposition(), 0);
+  for (int i = 0; i < 10; i++) wheel_at(&win, 50, 80, 1);
+  int X, Y, W, H;
+  CHECK(wait_until([&] { return v->row_box(9, X, Y, W, H) && Y + H <= 150; }));
+  wait_until([] { return false; }, 0.1);                // (it has come to rest)
+  CHECK_EQ(s->yposition(), 0);
+  wheel_at(&win, 50, 80, 1);
+  CHECK(wait_until([&] { return s->yposition() > 0; }));
+  v->model(0);
 }

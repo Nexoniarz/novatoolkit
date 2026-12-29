@@ -31,14 +31,18 @@
 // hopefully in a future class derived from a base class N_Scheme or similar.
 // Albrecht
 
-// ReliefUI: a key that shows what is chosen, with a chevron at its end
+// ReliefUI: a key that shows what is chosen, with a chevron at its end. Down while its menu is open.
+static N_Choice *open_choice = 0;
+
 static void draw_relief(N_Choice *c, const N_Menu_Item *item) {
   int x = c->x(), y = c->y(), w = c->w(), h = c->h(), lip = n_relief_lip(h), in = h < 24 ? 8 : 12;
   bool act = c->active_r() != 0;
   double hover = N_Motion::value(c, 0, act && Ntk::belowmouse() == c ? 1 : 0, N_MOTION_STATE);
-  n_relief_key(x, y, w, h, -1, c->color(), 0, act, lip, hover);
+  double down = N_Motion::value(c, 1, open_choice == c ? 1 : 0, N_MOTION_PRESS);
+  n_relief_key(x, y, w, h, -1, c->color(), down, act, lip, hover);
+  y += (int)(down * lip + 0.5);
   N_Rect a(n_rtl ? x + in - 3 : x + w - in - 11, y, 14, h - lip);
-  n_draw_arrow(a, NTK_ARROW_CHOICE, NTK_ORIENT_NONE, act ? N_Relief::color(RELIEF_TEXT_MUTED) : n_inactive(N_Relief::color(RELIEF_TEXT_MUTED)));
+  n_draw_arrow(a, NTK_ARROW_SINGLE, open_choice == c ? NTK_ORIENT_UP : NTK_ORIENT_DOWN, act ? N_Relief::color(RELIEF_TEXT_MUTED) : n_inactive(N_Relief::color(RELIEF_TEXT_MUTED)));
   if (item) {
     N_Label l;
     memset(&l, 0, sizeof(l));
@@ -224,6 +228,7 @@ int N_Choice::handle(int e) {
   switch (e) {
   case NTK_ENTER:
   case NTK_LEAVE:
+    if (box() == NTK_UP_BOX && N_Relief::active()) redraw();     // the key lights up under the pointer
     return 1;
 
   case NTK_KEYBOARD:
@@ -232,9 +237,12 @@ int N_Choice::handle(int e) {
   case NTK_PUSH:
     if (Ntk::visible_focus()) Ntk::focus(this);
   J1:
+    open_choice = this;
+    redraw();
     if (Ntk::scheme()
         || n_contrast(textcolor(), NTK_BACKGROUND2_COLOR) != textcolor()) {
       v = menu()->pulldown(x(), y(), w(), h(), mvalue(), this);
+      open_choice = 0;
       if (wp.deleted()) return 1;
     } else {
       // In order to preserve the old look-n-feel of "white" menus,
@@ -242,9 +250,11 @@ int N_Choice::handle(int e) {
       N_Color c = color();
       color(NTK_BACKGROUND2_COLOR);
       v = menu()->pulldown(x(), y(), w(), h(), mvalue(), this);
+      open_choice = 0;
       if (wp.deleted()) return 1;
       color(c);
     }
+    redraw();
     if (!v || v->submenu()) return 1;
     if (v != mvalue()) redraw();
     picked(v);

@@ -10,6 +10,7 @@
 #include <NTK/N_Data_View.H>
 #include <NTK/N_Accessible.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Motion.H>
 #include <NTK/N_Image.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Window.H>
@@ -41,9 +42,13 @@ public:
   }
 };
 
+// Channels of N_Motion: the arrow that turns, then two for each row
+static const int ARROW = 0, ROWS = 1;
+static const int FADING = 100;                   // more selected rows than this change at once
+
 N_Data_View::N_Data_View(int X, int Y, int W, int H, const char *L)
 : N_Group(X, Y, W, H, L), model_(0), slot_(0), vbar_(X, Y, 10, 10), hbar_(X, Y, 10, 10),
-  selected_count_(0), current_(-1), anchor_(-1), hover_(-1), row_height_(N_Relief::space(32)),
+  selected_count_(0), current_(-1), anchor_(-1), hover_(-1), turning_(-1), row_height_(N_Relief::space(32)),
   top_(0), left_(0), mode_(N_SELECT_SINGLE), drag_column_(-1), drag_x_(0), drag_w_(0), drag_left_(false),
   hover_header_(-1), editor_(0), edit_row_(-1), edit_column_(-1), stored_row_(-1), resize_cursor_(false),
   press_row_(-1), press_keeps_(false), dragging_rows_(false), drop_row_(-1), drop_place_(N_DROP_BEFORE) {
@@ -53,6 +58,8 @@ N_Data_View::N_Data_View(int X, int Y, int W, int H, const char *L)
   hbar_.type(NTK_HORIZONTAL);
   vbar_.callback(scroll_cb);
   hbar_.callback(scroll_cb);
+  vbar_.glides(true);
+  hbar_.glides(true);
   vbar_.clear_visible_focus();
   hbar_.clear_visible_focus();
   resizable(0);
@@ -187,6 +194,7 @@ void N_Data_View::scroll_cb(N_Widget *w, void *) {
   v->area(X, Y, W, H);
   int l = v->hbar_.value();
   v->scroll_to(v->vbar_.value(), n_rtl && v->hbar_.visible() ? v->total_width() - W - l : l);
+  if (v->hover_ >= 0) v->hover_ = v->row_at(Ntk::event_x(), Ntk::event_y());   // another row came under the pointer
 }
 
 int N_Data_View::row_at(int ex, int ey) const {
@@ -227,7 +235,8 @@ void N_Data_View::model(N_Model *m) {
   if (m) slot_ = m->changed.connect([this](const N_Model_Change &c) { model_changed(c); });
   selected_.assign(m ? m->rows() : 0, 0);
   selected_count_ = 0;
-  current_ = anchor_ = hover_ = -1;
+  current_ = anchor_ = hover_ = turning_ = -1;
+  N_Motion::forget(this);
   top_ = left_ = 0;
   layout();
 }
@@ -262,7 +271,8 @@ void N_Data_View::model_changed(const N_Model_Change &c) {
   int *keep[KEEP] = { &current_, &anchor_, &edit_row_, &stored_row_, &press_row_ };
   drop_row_ = -1;
   bool was_editing = edit_row_ >= 0;
-  hover_ = -1;
+  hover_ = turning_ = -1;
+  if (c.kind != N_Model_Change::UPDATED) N_Motion::forget(this);      // rows have other numbers now
   switch (c.kind) {
     case N_Model_Change::UPDATED:
       redraw();
@@ -428,6 +438,9 @@ void N_Data_View::toggle(int row) {
     }
   }
   model_->expand(row, open);
+  if (!model_ || row >= model_->rows()) return;
+  turning_ = row;
+  N_Motion::set(this, ARROW, open ? 0 : 1);      // from here it turns
 }
 
 bool N_Data_View::on_arrow(int row, int ex) const {
@@ -639,14 +652,19 @@ void N_Data_View::draw() {
   for (int r = top_ / row_height_; r < n; r++) {
     int ry = Y + (int)((long long)r * row_height_ - top_);
     if (ry >= Y + H) break;
-    N_Color bg = color(), tc = labelcolor();
-    if (selected_[r]) {
-      bg = selection_color();
-      tc = n_contrast(tc, bg);
+    // How much of its light under the pointer and of being selected there is: both come and go.
+    bool over = r == hover_ && on, few = selected_count_ <= FADING;
+    double lit = N_Motion::appear(this, ROWS + 2 * r, over), sel = selected_[r];
+    if (few) sel = N_Motion::appear(this, ROWS + 2 * r + 1, selected_[r] != 0);
+    N_Color bg = color(), tc = labelcolor(), chosen = n_contrast(tc, selection_color());
+    if (lit > 0) bg = N_Relief::mix(bg, N_Relief::rgb(RELIEF_HOVER), (float)lit);
+    if (sel > 0) {
+      N_Color full = lit > 0 ? N_Relief::mix(selection_color(), chosen, (float)(0.08 * lit)) : selection_color();
+      bg = sel < 1 ? N_Relief::mix(bg, full, (float)sel) : full;
+      tc = sel < 1 ? N_Relief::mix(tc, chosen, (float)sel) : chosen;
     }
-    if (r == hover_ && on) bg = selected_[r] ? N_Relief::mix(bg, tc, 0.08f) : N_Relief::rgb(RELIEF_HOVER);
     if (!on) { bg = n_inactive(bg); tc = n_inactive(tc); }
-    if (selected_[r] || (r == hover_ && on)) {
+    if (sel > 0 || lit > 0) {
       // selected neighbours join into one block
       bool up = selected_[r] && r > 0 && selected_[r - 1], down = selected_[r] && r + 1 < n && selected_[r + 1];
       double t = up ? 0 : N_Relief::radius(RELIEF_RADIUS_KEY), b = down ? 0 : N_Relief::radius(RELIEF_RADIUS_KEY);
@@ -661,7 +679,8 @@ void N_Data_View::draw() {
           int ax = in + CELL - INDENT - N_Relief::space(4);
           N_Rect a(n_rtl ? cx + cw - ax - INDENT : cx + ax, ry, INDENT, row_height_);
           N_Color ac = on ? N_Relief::mix(bg, tc, 0.7f) : tc;
-          n_relief_arrow(a, NTK_ARROW_SINGLE, model_->expanded(r) ? NTK_ORIENT_DOWN : n_rtl ? NTK_ORIENT_LEFT : NTK_ORIENT_RIGHT, ac);
+          double open = model_->expanded(r) ? 1 : 0;
+          n_relief_tree_arrow(a, r == turning_ ? N_Motion::value(this, ARROW, open) : open, ac);
         }
         draw_cell(r, c, n_rtl ? cx : cx + in, ry, cw - in, row_height_, tc);
         n_pop_clip();
@@ -928,12 +947,8 @@ int N_Data_View::handle(int event) {
     }
 
     case NTK_MOUSEWHEEL: {
-      int t = top_, l = left_;
-      int dx = Ntk::event_dx(), dy = Ntk::event_dy();
-      scroll_to(top_ + dy * 2 * row_height_, left_ + dx * 32);
-      if (t == top_ && l == left_) return 0;   // at the end: what is around us may scroll
-      hover_ = row_at(ex, ey);
-      return 1;
+      N_Scrollbar &bar = Ntk::event_dy() ? vbar_ : hbar_;
+      return bar.visible() ? bar.handle(event) : 0;   // 0 at the end: what is around us may scroll
     }
     case NTK_KEYBOARD: {
       if (edit_row_ >= 0) return 0;            // keys the field didn't want
@@ -961,7 +976,7 @@ int N_Data_View::handle(int event) {
         case NTK_F + 2:                                 for (int c = 0; c < column_count(); c++) if (edit(current_, c)) return 1;
                             return 0;
         case NTK_Left:
-          if (tree && model_->expanded(current_)) { model_->expand(current_, false); return 1; }
+          if (tree && model_->expanded(current_)) { toggle(current_); return 1; }
           if (tree && model_->depth(current_) > 0) {   // to the row it is in
             int r = current_, d = model_->depth(r);
             while (r > 0 && model_->depth(r) >= d) r--;
@@ -971,7 +986,7 @@ int N_Data_View::handle(int event) {
                             if (!hbar_.visible()) return 0; scroll_to(top_, left_ - 32); return 1;
         case NTK_Right:
           if (tree && model_->expandable(current_)) {
-            if (!model_->expanded(current_)) model_->expand(current_, true);
+            if (!model_->expanded(current_)) toggle(current_);
             else move_to(current_ + 1, false, false);
             return 1;
           }

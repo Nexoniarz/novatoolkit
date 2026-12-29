@@ -1283,7 +1283,9 @@ void N_Tabs::draw_relief() {
       bool over = i == hover_ && active_r() && o->active();
       // the key: some air to the line and to its neighbours
       int air = th >= 28 ? 4 : 2, kx = x1 + 1, kw = W - 2, kh = th - air - 1, ky = top ? ty : ty + 1 + air, lip = n_relief_lip(kh);
-      if (is_sel || over) n_relief_key(kx, ky, kw, kh, -1, N_Relief::color(RELIEF_KEY), over && !is_sel && Ntk::pushed() == this ? 1 : 0, active_r() != 0, lip, over ? 1 : 0);
+      double hover = N_Motion::value(this, 3 * i, over ? 1 : 0), up = N_Motion::value(this, 3 * i + 1, is_sel || over ? 1 : 0);
+      double down = N_Motion::value(this, 3 * i + 2, over && !is_sel && Ntk::pushed() == this ? 1 : 0, N_MOTION_PRESS);
+      n_relief_quiet_key(kx, ky, kw, kh, -1, N_Relief::color(RELIEF_KEY), up, down, active_r() != 0, lip, hover, bg);
 
       // close cross, if the tab can be closed
       int wc = 0;
@@ -1295,8 +1297,7 @@ void N_Tabs::draw_relief() {
 
       N_Color oc = o->labelcolor();
       N_Font of = o->labelfont();
-      N_Color lc = is_sel || over ? oc
-                          : (oc == NTK_FOREGROUND_COLOR ? N_Relief::color(RELIEF_TEXT_SECONDARY) : oc);
+      N_Color lc = oc != NTK_FOREGROUND_COLOR || up >= 1 ? oc : N_Relief::mix(N_Relief::color(RELIEF_TEXT_SECONDARY), oc, (float)up);
       if (!active_r() || !o->active()) lc = n_inactive(lc);
       o->labelcolor(lc);
       if (is_sel && of == NTK_HELVETICA) o->labelfont(NTK_HELVETICA_BOLD);

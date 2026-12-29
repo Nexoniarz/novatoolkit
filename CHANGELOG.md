@@ -5,6 +5,21 @@ means that it only repairs that release: 26.12.01.01.
 
 ## Unreleased
 
+- **Motion is a part of the theme:** `N_Theme::motion()` and `ease()`, or `"motion"` in a theme
+  file, say how long keys, colours, gauges and the wheel take and on which curve. A new part,
+  `N_Theme::well_edge()`, draws the edge of a field that is pointed at or has the focus.
+- **More of ReliefUI's motion:** the edge and the focus ring of fields, quiet keys, tabs, `N_Nav`
+  and `N_Segmented`, lights, rows of `N_Data_View`, the arrows of trees, the keys of `N_Choice`
+  and `N_Menu_Button`, and tooltips change smoothly. `N_Motion::appear()` does it for things
+  that come and go.
+- **Smooth wheel:** `N_Scroll` and `N_Data_View` glide (`N_Scrollbar::glide()`, `glides()`) in
+  place of jumping. One at its end no longer scrolls the one beside it.
+- **`N_Segmented`** chooses when the mouse goes down; it doesn't sink first. A finger still
+  chooses when it goes up.
+- **A click where nothing is** takes the focus from a field: a number typed into an
+  `N_Slider_Field` is kept, focus rings go. Tab goes back to where the focus was.
+- **`N_Slider_Field`:** what is typed stands where the value was, and the label stays.
+- **Fixed:** an `N_Choice` could stay lit after the pointer left it.
 - **Round menus without a compositor:** on X11 menus, popovers and tooltips have round corners
   there too, cut out of the window.
 - **OpenGL in see-through windows:** on X11 an `N_Gl_Window` with `NTK_ALPHA` inside of a window

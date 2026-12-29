@@ -10,6 +10,7 @@
 #include <NTK/N_Nav.H>
 #include <NTK/N_Relief.H>
 #include <NTK/N_Motion.H>
+#include <NTK/N_Motion.H>
 #include <NTK/n_draw.H>
 #include <NTK/Ntk.H>
 #include "n_relief.h"
@@ -79,12 +80,15 @@ void N_Nav::draw() {
     // quiet keys: the chosen place stands up and has a light, others rise under the pointer
     bool cur = i == value_, over = i == hover_ && active_r(), act = active_r() != 0;
     int lip = n_relief_lip(H), in = N_Relief::space(12);
-    if (cur || over) n_relief_key(X, Y, W, H, -1, N_Relief::color(RELIEF_KEY), 0, act, lip, over ? 1 : 0);
-    N_Color tc = (cur || over) && labelcolor() == N_Relief::color(RELIEF_TEXT_SECONDARY) ? (N_Color)NTK_FOREGROUND_COLOR : labelcolor();
+    double hover = N_Motion::value(this, 3 * i, over ? 1 : 0), up = N_Motion::value(this, 3 * i + 1, cur || over ? 1 : 0);
+    double lit = N_Motion::value(this, 3 * i + 2, cur ? 1 : 0);
+    N_Color under = box() ? color() : n_relief_parent_bg(this), tc = labelcolor();
+    n_relief_quiet_key(X, Y, W, H, -1, N_Relief::color(RELIEF_KEY), up, 0, act, lip, hover, under);
+    if (up > 0 && tc == N_Relief::color(RELIEF_TEXT_SECONDARY)) tc = N_Relief::mix(tc, NTK_FOREGROUND_COLOR, (float)up);
     n_color(act ? tc : n_inactive(tc));
     n_font(cur ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
     n_draw(items_[i], n_rtl ? X + in + 12 : X + in, Y, W - 2 * in - 12, H - lip, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
-    if (cur) n_relief_led(n_rtl ? X + in + 2 : X + W - in - 2, Y + (H - lip) / 2.0, true, act, N_Relief::rgb(RELIEF_ACCENT), N_Relief::rgb(RELIEF_KEY));
+    if (lit > 0) n_relief_led_moving(n_rtl ? X + in + 2 : X + W - in - 2, Y + (H - lip) / 2.0, lit, act, N_Relief::rgb(RELIEF_ACCENT), N_Relief::rgb(RELIEF_KEY));
     if (cur && Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
       n_relief_focus_ring(X, Y, W, H - lip, n_relief_key_radius(W, H));
   }

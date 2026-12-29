@@ -83,14 +83,16 @@ static bool draw_key(N_Button *b, N_Color fill, N_Color text) {
     fill = b->selection_color();                 // an app's own colour for "on"
     text = n_contrast(text, fill);
   }
-  if (quiet && (over || b->value()) && text == N_Relief::color(RELIEF_TEXT_SECONDARY)) text = NTK_FOREGROUND_COLOR;
-  if (!quiet || over || b->value()) n_relief_key(x, y, w, h, round ? (w < h - lip ? w : h - lip) / 2.0 : -1, fill, down, act, lip, hover);
+  double up = quiet ? N_Motion::value(b, 2, over || b->value() ? 1 : 0, N_MOTION_STATE) : 1;
+  if (quiet && up > 0 && text == N_Relief::color(RELIEF_TEXT_SECONDARY))
+    text = up < 1 ? N_Relief::mix(text, NTK_FOREGROUND_COLOR, (float)up) : (N_Color)NTK_FOREGROUND_COLOR;
+  n_relief_quiet_key(x, y, w, h, round ? (w < h - lip ? w : h - lip) / 2.0 : -1, fill, up, down, act, lip, hover, n_relief_parent_bg(b));
   int ty = y + (int)(down * lip + 0.5);
   if (toggles && !quiet && !b->image()) {        // its light, if there is room
     int lw = 0, lh = 0;
     b->measure_label(lw, lh);
     if (lw && lw + 48 <= w)
-      n_relief_led(n_rtl ? x + w - 14 : x + 14, ty + (h - lip) / 2.0, b->value() != 0, act, N_Relief::rgb(RELIEF_ACCENT), N_Relief::rgb(RELIEF_KEY));
+      n_relief_led_moving(n_rtl ? x + w - 14 : x + 14, ty + (h - lip) / 2.0, N_Motion::value(b, 3, b->value() ? 1 : 0), act, N_Relief::rgb(RELIEF_ACCENT), N_Relief::rgb(RELIEF_KEY));
   }
   N_Color lc = b->labelcolor();
   b->labelcolor(text);

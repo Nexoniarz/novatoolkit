@@ -22,11 +22,14 @@ static const int RADII = RELIEF_RADIUS_PLANE + 1, SIZES = RELIEF_GAP + 1;
 
 struct N_Theme_Data {
   struct Colour { bool set, contrast; unsigned in[RELIEF_THEME_COUNT]; } roles[RELIEF_ROLE_COUNT];
-  int radii[RADII], sizes[SIZES];                // -1: ReliefUI's
+  int radii[RADII], sizes[SIZES], motion[N_MOTION_KINDS];      // -1: ReliefUI's
+  double ease[4];
   N_Theme_Data() {
     memset(roles, 0, sizeof(roles));
     for (int i = 0; i < RADII; i++) radii[i] = -1;
     for (int i = 0; i < SIZES; i++) sizes[i] = -1;
+    for (int i = 0; i < N_MOTION_KINDS; i++) motion[i] = -1;
+    memcpy(ease, RELIEF_MOTION_EASE, sizeof(ease));
   }
 };
 
@@ -80,6 +83,30 @@ int N_Theme::radius_px(Relief_Radius which, int made) {
 int N_Theme::size_px(Relief_Size which, int made) {
   int own = which >= 0 && which < SIZES ? data_->sizes[which] : -1;
   return own < 0 ? made : own;
+}
+
+static const int LONGEST = 10000;                // ms
+
+void N_Theme::motion(N_Motion_Kind which, int ms) {
+  int k = which;
+  if (k >= 0 && k < N_MOTION_KINDS) data_->motion[k] = within(ms, LONGEST);
+}
+
+int N_Theme::motion_ms(N_Motion_Kind which, int made) {
+  int k = which, own = k >= 0 && k < N_MOTION_KINDS ? data_->motion[k] : -1;
+  return own < 0 ? made : own;
+}
+
+void N_Theme::ease(double x1, double y1, double x2, double y2) {
+  data_->ease[0] = x1 < 0 ? 0 : x1 > 1 ? 1 : x1;           // (time doesn't go back)
+  data_->ease[1] = y1;
+  data_->ease[2] = x2 < 0 ? 0 : x2 > 1 ? 1 : x2;
+  data_->ease[3] = y2;
+}
+
+double N_Theme::eased(double t) {
+  double y = n_relief_bezier(data_->ease, t);
+  return y < 0 ? 0 : y > 1 ? 1 : y;              // colours can't go past their target
 }
 
 // ------------------------------------------------------------ helpers for parts
@@ -242,6 +269,7 @@ const char *const role_names[] = RELIEF_ROLE_NAMES;
 const char *const theme_names[] = RELIEF_THEME_NAMES;
 const char *const accent_names[] = RELIEF_ACCENT_NAMES;
 const char *const size_names[SIZES] = { "control", "control-small", "control-large", "cell", "lip", "pad", "gap" };
+const char *const motion_names[N_MOTION_KINDS] = { "press", "state", "value", "scroll" };
 const char *const radius_names[RADII] = { "small", "key", "plane" };
 
 // (strtod() wants a comma where the user's language does)
@@ -267,6 +295,36 @@ bool number(Reader &r, double least, double most, double &out) {
     return r.fail(buf);
   }
   out = n;
+  return true;
+}
+
+// "linear", "ease-out"... or "cubic-bezier(0.2, 0.7, 0.3, 1)", as in CSS
+bool curve(Reader &r, N_Theme *t) {
+  static const struct { const char *name; double c[4]; } known[] = {
+    { "linear", { 0, 0, 1, 1 } }, { "ease", { 0.25, 0.1, 0.25, 1 } }, { "ease-in", { 0.42, 0, 1, 1 } },
+    { "ease-out", { 0, 0, 0.58, 1 } }, { "ease-in-out", { 0.42, 0, 0.58, 1 } } };
+  static const char *const expected = "an ease is \"linear\", \"ease\", \"ease-in\", \"ease-out\", \"ease-in-out\" or \"cubic-bezier(x1, y1, x2, y2)\"";
+  std::string v; char kind;
+  if (!r.value(v, kind)) return false;
+  if (kind != 's') return r.fail(expected);
+  for (const auto &k : known) if (v == k.name) { t->ease(k.c[0], k.c[1], k.c[2], k.c[3]); return true; }
+  const std::string start = "cubic-bezier(";
+  if (v.compare(0, start.size(), start) || v[v.size() - 1] != ')') return r.fail(expected);
+  double c[4];
+  size_t at = start.size();
+  for (int i = 0; i < 4; i++) {
+    size_t end = v.find(i < 3 ? ',' : ')', at);
+    if (end == std::string::npos) return r.fail(expected);
+    std::string n = v.substr(at, end - at);
+    n.erase(0, n.find_first_not_of(' '));
+    n.erase(n.find_last_not_of(' ') + 1);
+    if (n.empty() || n.find_first_not_of("0123456789.", n[0] == '-') != std::string::npos ||
+        n.find_first_of("0123456789") == std::string::npos) return r.fail(expected);
+    c[i] = decimal(n);
+    at = end + 1;
+  }
+  if (at != v.size() || c[0] < 0 || c[0] > 1 || c[2] < 0 || c[2] > 1) return r.fail(expected);
+  t->ease(c[0], c[1], c[2], c[3]);
   return true;
 }
 
@@ -329,6 +387,15 @@ bool theme_key(Reader &r, N_Theme *t, const std::string &key) {
       if (i < 0) return r.fail(("there is no radius called \"" + name + "\"").c_str());
       if (!number(r, 0, BIGGEST, n)) return false;
       t->radius((Relief_Radius)i, (int)(n + 0.5));
+      return true;
+    });
+  if (key == "motion")
+    return r.object([&](const std::string &name) -> bool {
+      if (name == "ease") return curve(r, t);
+      int i = one_of(motion_names, name);
+      if (i < 0) return r.fail(("there is no motion called \"" + name + "\"").c_str());
+      if (!number(r, 0, LONGEST, n)) return false;
+      t->motion((N_Motion_Kind)i, (int)(n + 0.5));
       return true;
     });
   if (key == "shadow") {

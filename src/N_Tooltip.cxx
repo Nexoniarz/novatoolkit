@@ -20,6 +20,8 @@
 #include <NTK/Ntk.H>
 #include <NTK/n_string_functions.h>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Motion.H>
+#include <NTK/N_Theme.H>
 #include "n_relief.h"
 #include "N_System_Driver.H"
 #include "N_Window_Driver.H"
@@ -49,6 +51,8 @@ static void tooltip_hide_timeout(void*);
     This widget creates a tooltip box window, with no caption.
 */
 class N_TooltipBox : public N_Menu_Window {
+  static constexpr double FRAME = 1.0 / 60;
+  N_Timestamp since_;                            // when it began to show
 public:
   /** Creates the box window */
   N_TooltipBox() : N_Menu_Window(0, 0) {
@@ -59,11 +63,27 @@ public:
   }
   void draw() NTK_OVERRIDE;
   void layout();
+  // It comes smoothly (where the desktop can show windows that are see-through)
+  static void fade_cb(void *v) {
+    N_TooltipBox *b = (N_TooltipBox *)v;
+    double all = N_Motion::seconds(N_MOTION_STATE), t = all > 0 ? Ntk::seconds_since(b->since_) / all : 1;
+    b->opacity(t < 1 ? N_Theme::current().eased(t) : 1);
+    if (t < 1) Ntk::repeat_timeout(FRAME, fade_cb, v);
+  }
   /** Shows the tooltip windows only if a tooltip text is available. */
   void show() NTK_OVERRIDE {
     if (!tip) return;
-
+    bool fades = N_Relief::active() && N_Motion::seconds(N_MOTION_STATE) > 0 && !shown();
+    Ntk::remove_timeout(fade_cb, this);
+    opacity(fades ? 0 : 1);
+    since_ = Ntk::now();
     N_Menu_Window::show();
+    if (fades) Ntk::add_timeout(FRAME, fade_cb, this);
+  }
+
+  void hide() NTK_OVERRIDE {
+    Ntk::remove_timeout(fade_cb, this);
+    N_Menu_Window::hide();
   }
 
   int handle(int e) NTK_OVERRIDE {

@@ -12,6 +12,8 @@
 
 #include <NTK/N_Motion.H>
 #include <NTK/N_Relief.H>
+#include <NTK/N_Theme.H>
+#include "n_relief.h"
 #include <NTK/N_Widget.H>
 #include <NTK/N_Window.H>
 #include <NTK/Ntk.H>
@@ -68,8 +70,11 @@ static Motion *find(N_Widget *w, int channel) {
 
 static Motion *add(N_Widget *w, int channel, double value) {
   if (count == capacity) {
-    capacity = capacity ? capacity * 2 : 32;
-    table = (Motion *)realloc(table, capacity * sizeof(Motion));
+    int more = capacity ? capacity * 2 : 32;
+    Motion *bigger = (Motion *)realloc(table, more * sizeof(Motion));
+    if (!bigger) return 0;                 // nothing moves, that's all
+    table = bigger;
+    capacity = more;
   }
   Motion &m = table[count++];
   m.w = w; m.channel = channel; m.kind = N_MOTION_STATE;
@@ -78,7 +83,7 @@ static Motion *add(N_Widget *w, int channel, double value) {
 }
 
 // y for x on a CSS cubic-bezier(x1, y1, x2, y2)
-static double bezier(const double c[4], double x) {
+double n_relief_bezier(const double c[4], double x) {
   double lo = 0, hi = 1, t = x;
   for (int i = 0; i < 30; i++) {           // solve x(t) = x by bisection
     t = (lo + hi) / 2;
@@ -93,9 +98,9 @@ static double bezier(const double c[4], double x) {
 // Moves one value one frame on. Returns true while it still moves.
 static bool step(Motion &m, double dt) {
   m.t += dt;
-  double d = (m.kind == N_MOTION_PRESS ? RELIEF_MOTION_PRESS : m.kind == N_MOTION_VALUE ? RELIEF_MOTION_VALUE : RELIEF_MOTION_STATE) / 1000.0;
+  double d = N_Motion::seconds(m.kind);
   if (m.t >= d) { m.x = m.target; return false; }
-  m.x = m.from + (m.target - m.from) * bezier(RELIEF_MOTION_EASE, m.t / d);
+  m.x = m.from + (m.target - m.from) * N_Theme::current().eased(m.t / d);
   return true;
 }
 
@@ -144,10 +149,31 @@ static void start_ticking() {
 
 bool N_Motion::reduced() { return N_Relief::reduced_motion(); }
 
+double N_Motion::seconds(N_Motion_Kind kind) {
+  static const int made[N_MOTION_KINDS] = { RELIEF_MOTION_PRESS, RELIEF_MOTION_STATE, RELIEF_MOTION_VALUE, 150 };
+  int k = kind;
+  if (reduced() || k < 0 || k >= N_MOTION_KINDS) return 0;
+  return N_Theme::current().motion_ms(kind, made[k]) / 1000.0;
+}
+
+double N_Motion::appear(N_Widget *w, int channel, bool there, N_Motion_Kind kind) {
+  Motion *m = find(w, channel);
+  if (!m) {
+    if (!there) return 0;
+    m = add(w, channel, 0);
+    if (!m) return 1;
+  }
+  if (!there && !m->moving && m->x <= 0) {
+    *m = table[--count];
+    return 0;
+  }
+  return value(w, channel, there ? 1 : 0, kind);
+}
+
 double N_Motion::value(N_Widget *w, int channel, double target, N_Motion_Kind kind) {
   Motion *m = find(w, channel);
-  if (!m) return add(w, channel, target)->x;     // first time: no animation
-  if (reduced()) { m->x = m->target = target; m->moving = false; return target; }
+  if (!m) { add(w, channel, target); return target; }     // first time: no animation
+  if (seconds(kind) <= 0) { m->x = m->target = target; m->moving = false; return target; }
   if (m->target != target) {
     m->kind = kind;
     m->from = m->x;
@@ -162,6 +188,7 @@ double N_Motion::value(N_Widget *w, int channel, double target, N_Motion_Kind ki
 void N_Motion::set(N_Widget *w, int channel, double target) {
   Motion *m = find(w, channel);
   if (!m) m = add(w, channel, target);
+  if (!m) return;
   m->x = m->from = m->target = target; m->moving = false;
 }
 

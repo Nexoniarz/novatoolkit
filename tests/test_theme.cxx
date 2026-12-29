@@ -1,5 +1,8 @@
 // Themes: ReliefUI by default; a theme changes colours, sizes, fonts and parts.
 #include "test.h"
+#include <NTK/N_Motion.H>
+#include <NTK/relief_tokens.H>
+#include <math.h>
 #include <NTK/N_Button.H>
 #include <NTK/N_Check_Button.H>
 #include <NTK/N_Double_Window.H>
@@ -149,6 +152,30 @@ TEST(theme_file) {
   CHECK_EQ(t->size_px(RELIEF_CONTROL, 0), 28);
   CHECK(t->shadow() && t->shadow()->rgb == 0x102030 && t->shadow()->opacity == 0.25 && t->shadow()->dy == -3);
   delete t;
+}
+
+TEST(theme_motion) {
+  Moving m0;
+  Plain p;
+  CHECK_EQ(N_Motion::seconds(N_MOTION_STATE), RELIEF_MOTION_STATE / 1000.0);
+  CHECK(fabs(N_Theme::current().eased(0.3) - 0.3) > 0.1);
+  std::string error;
+  N_Theme *t = N_Theme::parse("{\"motion\":{\"state\":300,\"scroll\":0,\"ease\":\"linear\"}}", &error);
+  CHECK(t);
+  if (!t) return;
+  N_Theme::use(t);
+  CHECK_EQ(N_Motion::seconds(N_MOTION_STATE), 0.3);
+  CHECK_EQ(N_Motion::seconds(N_MOTION_SCROLL), 0.0);
+  CHECK_EQ(N_Motion::seconds(N_MOTION_PRESS), RELIEF_MOTION_PRESS / 1000.0);
+  CHECK(fabs(t->eased(0.3) - 0.3) < 0.001);
+  delete t;
+  t = N_Theme::parse("{\"motion\":{\"ease\":\"cubic-bezier(0, -2, 1, 3)\"}}", &error);
+  CHECK(t && t->eased(0.1) == 0 && t->eased(0.9) == 1);       // never past its ends
+  delete t;
+  for (const char *bad : { "{\"motion\":{\"state\":-1}}", "{\"motion\":{\"spin\":1}}", "{\"motion\":{\"ease\":1}}", "{\"motion\":{\"ease\":\"\"}}",
+                           "{\"motion\":{\"ease\":\"cubic-bezier(2,0,1,1)\"}}", "{\"motion\":{\"ease\":\"cubic-bezier(0,0,1)\"}}",
+                           "{\"motion\":{\"ease\":\"cubic-bezier(0,0,1,1,1)\"}}", "{\"motion\":{\"ease\":\"cubic-bezier(0,x,1,1)\"}}" })
+    CHECK(!N_Theme::parse(bad, &error));
 }
 
 TEST(theme_file_mistakes_are_explained) {

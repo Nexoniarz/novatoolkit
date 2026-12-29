@@ -40,6 +40,7 @@ class NTK_EXPORT N_Slider_Field : public N_Valuator {
   std::string text_;
   void start_typing(const char *with);
   void stop_typing(bool keep);
+  void point();
 protected:
   void draw() NTK_OVERRIDE;
 public:

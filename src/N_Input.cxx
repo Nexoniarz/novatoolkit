@@ -67,8 +67,7 @@ void N_Input::draw() {
   N_Input_::drawtext(x()+Ntk::box_dx(b), y()+Ntk::box_dy(b),
                       w()-Ntk::box_dw(b), h()-Ntk::box_dh(b));
   // the field that gets the letters has a ring, after a click, too
-  if (N_Relief::active() && b == NTK_DOWN_BOX && Ntk::focus() == this && visible_focus())
-    n_relief_field_edge(x(), y(), w(), h(), true);
+  if (N_Relief::active() && b == NTK_DOWN_BOX) n_relief_field_edge(this, Ntk::focus() == this && visible_focus());
 }
 
 // kludge so shift causes selection to extend:

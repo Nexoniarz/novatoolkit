@@ -12,6 +12,7 @@
 #ifndef NTK_TEST_H
 #define NTK_TEST_H
 
+#include <NTK/N_Motion.H>
 #include <NTK/Ntk.H>
 #include <NTK/N_Widget.H>
 #include <NTK/N_Window.H>
@@ -58,6 +59,14 @@ void key(N_Window *w, int keysym, int state = 0, const char *text = "");
 void type(N_Window *w, const char *text);     // plain letters
 // Wine draws a little of every Direct2D shape outside of it, Windows doesn't: no use to look at its pixels.
 bool wine_edges();
+void n_relief_env_reduced_motion(bool on);       // src/n_relief.h
+// Things move while one of these lives (the tests run with reduced motion).
+struct Moving {
+  bool was;
+  Moving() : was(N_Motion::reduced()) { n_relief_env_reduced_motion(false); }
+  ~Moving() { n_relief_env_reduced_motion(was); }
+};
+
 bool wait_until(std::function<bool()> done, double seconds = 5);
 
 #endif

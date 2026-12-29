@@ -41,7 +41,7 @@ void N_Light_Button::draw() {
       n_relief_key(x(), y(), w(), h(), -1, color(), down, act, lip, hover);
       int ty = y() + (int)(down * lip + 0.5), in = h() < 24 ? 10 : 15;
       N_Color lit = selection_color() == NTK_YELLOW ? N_Relief::rgb(RELIEF_ACCENT) : selection_color();
-      n_relief_led(n_rtl ? x() + w() - in : x() + in, ty + (h() - lip) / 2.0, on, act, lit, N_Relief::rgb(RELIEF_KEY));
+      n_relief_led_moving(n_rtl ? x() + w() - in : x() + in, ty + (h() - lip) / 2.0, N_Motion::value(this, 3, on), act, lit, N_Relief::rgb(RELIEF_KEY));
       draw_label(n_rtl ? x() + 4 : x() + in + 5, ty, w() - in - 9, h() - lip);
       if (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus())
         n_relief_focus_ring(x(), y() + down * lip, w(), h() - lip, n_relief_key_radius(w(), h()));
@@ -70,7 +70,7 @@ void N_Light_Button::draw() {
       int lw = 0, lh = 0;
       if (label()) measure_label(lw, lh);
       if (lw && dx + n_relief_switch_width(ch) + 10 + lw > w() - bx) {   // no room: only a light
-        n_relief_led(SIDE(x() + bx + 6, 8) + 4, y() + h() / 2.0, on, act, N_Relief::rgb(RELIEF_ACCENT), n_relief_parent_bg(this), 8);
+        n_relief_led_moving(SIDE(x() + bx + 6, 8) + 4, y() + h() / 2.0, N_Motion::value(this, 3, on), act, N_Relief::rgb(RELIEF_ACCENT), n_relief_parent_bg(this), 8);
         int lx = bx + 20;
         draw_label(SIDE(x() + lx, w() - lx - bx), y(), w() - lx - bx, h());
         if (Ntk::focus() == this) draw_focus();

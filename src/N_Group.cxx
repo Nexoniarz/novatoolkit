@@ -21,6 +21,7 @@
 // handling is designed so windows themselves work correctly.
 
 #include <NTK/N_Group.H>
+#include <NTK/N_Scrollbar.H>
 #include "n_relief.h"
 #include "N_Window_Driver.H"
 #include <NTK/N_Rect.H>
@@ -253,9 +254,11 @@ int N_Group::handle(int event) {
       if (o->takesevents() && Ntk::event_inside(o) && send(o,NTK_MOUSEWHEEL))
         return 1;
     }
+    // The pointer is over what a scrollbar scrolls, not over the scrollbar. Nothing else
+    // gets the wheel from elsewhere: a list at its end would scroll the one beside it.
     for (i = children(); i--;) {
       o = a[i];
-      if (o->takesevents() && !Ntk::event_inside(o) && send(o,NTK_MOUSEWHEEL))
+      if (o->takesevents() && !Ntk::event_inside(o) && dynamic_cast<N_Scrollbar *>(o) && send(o,NTK_MOUSEWHEEL))
         return 1;
     }
     return 0;
@@ -305,6 +308,13 @@ int N_Group::handle(int event) {
 
 // try to move the focus in response to a keystroke:
 int N_Group::navigation(int key) {
+  if (key && Ntk::focus() == this && as_window()) {        // left by a click: back to where it was
+    int saved = Ntk::e_keysym;
+    Ntk::e_keysym = 0;                                     // (the key didn't lead there)
+    int r = N_Group::handle(NTK_FOCUS);
+    Ntk::e_keysym = saved;
+    return r;
+  }
   if (children() <= 1) return 0;
   int i;
   for (i = 0; ; i++) {

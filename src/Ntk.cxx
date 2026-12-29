@@ -1451,6 +1451,13 @@ int Ntk::handle_(int e, N_Window* window)
     pushed_ = wi;
     N_Tooltip::current(wi);
     if (send_event(e, wi, window)) return 1;
+    // Nothing there wanted the click: whatever got the letters is left, as on a web page.
+    // (A number being typed is kept, a focus ring goes, a phone's keyboard closes.)
+    if (!grab() && focus() && window->top_window()->contains(focus())) {
+      N_Widget_Tracker still(window);
+      focus(window->top_window());
+      if (still.deleted()) return 1;             // (a field's callback may close the window)
+    }
     // raise windows that are clicked on:
     window->show();
     return 1;

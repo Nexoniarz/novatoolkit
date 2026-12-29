@@ -97,14 +97,16 @@ void N_Segmented::draw() {
     int X, Y, W, H;
     item_box(i, X, Y, W, H);
     bool cur = i == value_, over = act && i == hover_, held = act && i == pressed_ && over && !cur;
-    double hover = N_Motion::value(this, 2 * i, over ? 1 : 0, N_MOTION_STATE);
-    double down = N_Motion::value(this, 2 * i + 1, held ? 1 : 0, N_MOTION_PRESS);
-    N_Color text = N_Relief::rgb(cur || over ? RELIEF_TEXT : RELIEF_TEXT_SECONDARY);
+    double hover = N_Motion::value(this, 4 * i, over ? 1 : 0, N_MOTION_STATE);
+    double down = N_Motion::value(this, 4 * i + 1, held ? 1 : 0, N_MOTION_PRESS);
+    double up = N_Motion::value(this, 4 * i + 2, cur || over ? 1 : 0, N_MOTION_STATE);
+    double lit = accent_ ? N_Motion::value(this, 4 * i + 3, cur ? 1 : 0, N_MOTION_STATE) : 0;
+    N_Color text = N_Relief::mix(N_Relief::rgb(RELIEF_TEXT_SECONDARY), N_Relief::rgb(RELIEF_TEXT), (float)up);
     double r = N_Relief::radius(RELIEF_RADIUS_SMALL);
-    if (cur || over) {
-      n_relief_key(X, Y, W, H, r, N_Relief::rgb(cur && accent_ ? RELIEF_ACCENT : RELIEF_KEY), down, act, lip, hover);
-      if (cur && accent_) text = N_Relief::rgb(RELIEF_ON_ACCENT);
-    }
+    N_Color face = N_Relief::rgb(lit >= 1 ? RELIEF_ACCENT : RELIEF_KEY);
+    if (lit > 0 && lit < 1) face = N_Relief::mix(face, N_Relief::rgb(RELIEF_ACCENT), (float)lit);
+    n_relief_quiet_key(X, Y, W, H, r, face, up, down, act, lip, hover, N_Relief::rgb(RELIEF_WELL));
+    if (lit > 0) text = N_Relief::mix(text, N_Relief::rgb(RELIEF_ON_ACCENT), (float)lit);
     int ty = Y + (int)(down * lip + 0.5);
     n_color(act ? text : n_inactive(text));
     n_font(cur ? NTK_HELVETICA_BOLD : NTK_HELVETICA, labelsize());
@@ -137,6 +139,12 @@ int N_Segmented::handle(int event) {
       pressed_ = item_at(Ntk::event_x(), Ntk::event_y());
       if (Ntk::visible_focus()) take_focus();
       redraw();
+      // A mouse chooses at once. A finger may still slide away, so it chooses when it goes up.
+      if (Ntk::event_pointer() == NTK_POINTER_MOUSE) {
+        int i = pressed_;
+        pressed_ = -1;
+        if (i >= 0 && i != value_) { value(i); do_callback(); }
+      }
       return 1;
     case NTK_DRAG: {
       int i = item_at(Ntk::event_x(), Ntk::event_y());

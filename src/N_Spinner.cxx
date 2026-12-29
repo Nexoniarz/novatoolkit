@@ -154,7 +154,7 @@ void N_Spinner::draw() {
       n_draw_arrow(a, NTK_ARROW_SINGLE, i == 0 ? NTK_ORIENT_UP : NTK_ORIENT_DOWN, ac);
       n_pop_clip();
     }
-    n_relief_field_edge(x(), y(), w(), h(), Ntk::focus() == &input_);
+    n_relief_field_edge(this, Ntk::focus() == &input_, true);
     return;
   }
   // let group draw itself; buttons are blank as they have no labels

@@ -21,5 +21,6 @@
     "text-secondary": { "light": "#52525b", "dark": "#a8a8b0" },
     "text-muted":     { "light": "#686871", "dark": "#8e8e97" }
   },
-  "radii": { "key": 4 }
+  "radii": { "key": 4 },
+  "motion": { "press": 60, "state": 110, "ease": "ease-out" }
 }

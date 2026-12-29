@@ -21,6 +21,7 @@
 #define N_Scrollbar_H
 
 #include "N_Slider.H"
+#include "platform_types.h"
 
 /**
   The N_Scrollbar widget displays a slider with arrow buttons at
@@ -42,7 +43,12 @@ class NTK_EXPORT N_Scrollbar : public N_Slider {
 
   int linesize_;
   int pushed_;
+  bool glides_, gliding_;
+  double glide_at_, glide_to_;         // where a gliding value is, and where it goes
+  N_Timestamp glide_time_;
   static void timeout_cb(void*);
+  static void glide_cb(void*);
+  void glide_step(double seconds);
   void increment_cb();
 protected:
   void draw() NTK_OVERRIDE;
@@ -52,6 +58,21 @@ public:
   N_Scrollbar(int X,int Y,int W,int H, const char *L = 0);
   ~N_Scrollbar();
   int handle(int) NTK_OVERRIDE;
+
+  /**
+    Moves the value by \p distance, smoothly (at once with reduced motion).
+    More calls on the way add up. Whatever else changes the value meanwhile wins.
+    Returns false when it is at that end already.
+  */
+  bool glide(double distance);
+
+  /**
+    With true the wheel moves the value with glide(), by at least 96 for each
+    step. For scrollbars that count in pixels: N_Scroll and N_Data_View turn
+    it on. Off, the wheel jumps by linesize().
+  */
+  void glides(bool on) { glides_ = on; }
+  bool glides() const { return glides_; }
 
   /**
     Gets the integer value (position) of the slider in the scrollbar.

@@ -62,37 +62,39 @@ void N_Slider_Field::draw() {
       n_pop_clip();
     }
   }
-  if (editing_ || (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus()))
-    n_relief_focus_ring(x(), y(), w(), h(), r);
+  n_relief_field_edge(this, editing_ || (Ntk::focus() == this && N_Relief::focus_visible() && visible_focus()));
 
   const int pad = 10;
   int ty = y() + lip / 2, th = h() - lip / 2;
   N_Color text = n_shown(this, N_Relief::rgb(RELIEF_TEXT));
   n_font(NTK_HELVETICA, labelsize());
   n_push_clip(x() + 2, y(), w() - 4, h());
-  if (editing_) {               // the typed text, all chosen while it's fresh, and the caret
-    const char *s = text_.c_str();
-    double tw = n_width(s);
-    int tx = x() + pad, top = ty + (th - n_height()) / 2;
-    if (fresh_ && !text_.empty()) n_rectf(tx - 1, top - 1, (int)(tw + 2.5), n_height() + 2, N_Relief::rgb(RELIEF_CHOSEN));
-    n_color(text);
-    n_draw(s, tx, top + n_height() - n_descent());
-    if (!fresh_ || text_.empty()) n_rectf((int)(tx + tw + 1), top, 2, n_height(), accent);
-  } else {
-    char buf[128];
-    format(buf);
-    bool inside = (align() & NTK_ALIGN_INSIDE) && label() && *label();
-    int room = w() - 2 * pad, vw = (int)(n_width(buf) + 1);
-    n_color(text);
-    n_draw(buf, x() + pad, ty, room, th, inside ? n_rtl_align(NTK_ALIGN_RIGHT) : NTK_ALIGN_CENTER);
-    if (inside && room - vw - 6 > 0) {
-      n_color(n_shown(this, N_Relief::rgb(RELIEF_TEXT_SECONDARY)));
-      n_font(labelfont(), labelsize());
-      n_draw(label(), x() + pad + (n_rtl ? vw + 6 : 0), ty, room - vw - 6, th, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
-    }
+  // What is typed stands where the value does, so that nothing jumps: all of it chosen while
+  // it's fresh, then with the caret after it.
+  char buf[128];
+  format(buf);
+  const char *s = editing_ ? text_.c_str() : buf;
+  bool inside = (align() & NTK_ALIGN_INSIDE) && label() && *label();
+  int room = w() - 2 * pad, vw = (int)(n_width(s) + 1);
+  N_Align place = inside ? n_rtl_align(NTK_ALIGN_RIGHT) : vw > room ? (N_Align)NTK_ALIGN_RIGHT : (N_Align)NTK_ALIGN_CENTER;
+  int tx = place & NTK_ALIGN_RIGHT ? x() + pad + room - vw : place & NTK_ALIGN_LEFT ? x() + pad : x() + pad + (room - vw) / 2;
+  int top = ty + (th - n_height()) / 2;
+  if (editing_ && fresh_ && !text_.empty()) n_rectf(tx - 2, top - 1, vw + 4, n_height() + 2, N_Relief::rgb(RELIEF_CHOSEN));
+  n_color(text);
+  if (*s) n_draw(s, tx, ty, vw, th, NTK_ALIGN_LEFT);
+  if (editing_ && (!fresh_ || text_.empty())) n_rectf(tx + vw, top, 2, n_height(), accent);
+  if (inside && room - vw - 6 > 0) {
+    n_color(n_shown(this, N_Relief::rgb(RELIEF_TEXT_SECONDARY)));
+    n_font(labelfont(), labelsize());
+    n_draw(label(), x() + pad + (n_rtl ? vw + 6 : 0), ty, room - vw - 6, th, n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_CLIP);
   }
   n_pop_clip();
   if (!(align() & NTK_ALIGN_INSIDE)) draw_label();
+}
+
+// The pointer says what the mouse does here: drag the value, or nothing but the text.
+void N_Slider_Field::point() {
+  if (window() && active_r() && Ntk::belowmouse() == this) window()->cursor(editing_ ? NTK_CURSOR_INSERT : NTK_CURSOR_WE);
 }
 
 void N_Slider_Field::start_typing(const char *with) {
@@ -102,12 +104,14 @@ void N_Slider_Field::start_typing(const char *with) {
   fresh_ = with == 0;           // (what's shown: chosen, so typing replaces it)
   editing_ = true;
   if (Ntk::focus() != this) take_focus();
+  point();
   redraw();
 }
 
 void N_Slider_Field::stop_typing(bool keep) {
   if (!editing_) return;
   editing_ = false;
+  point();
   if (keep && !text_.empty()) {
     char *end = 0;
     double v = strtod(text_.c_str(), &end);
@@ -122,7 +126,7 @@ void N_Slider_Field::stop_typing(bool keep) {
 int N_Slider_Field::handle(int event) {
   switch (event) {
     case NTK_ENTER:
-      if (active_r() && window()) window()->cursor(NTK_CURSOR_WE);
+      point();
       redraw();
       return 1;
     case NTK_LEAVE:

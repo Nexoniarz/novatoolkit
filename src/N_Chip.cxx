@@ -31,16 +31,18 @@ void N_Chip::draw() {
   bool on = value() != 0, act = active_r() != 0, over = act && Ntk::belowmouse() == this, held = act && Ntk::pushed() == this;
   int lip = n_relief_lip(h());
   double down = N_Motion::value(this, 1, held || !(on || over) ? 1 : 0, N_MOTION_PRESS);
-  if (on || over || down < 1) n_relief_key(x(), y(), w(), h(), -1, N_Relief::color(RELIEF_KEY), down, act, lip, over ? 1 : 0);
+  double up = N_Motion::value(this, 2, on || over ? 1 : 0, N_MOTION_STATE), hover = N_Motion::value(this, 0, over ? 1 : 0, N_MOTION_STATE);
+  N_Color under = n_relief_parent_bg(this);
+  n_relief_quiet_key(x(), y(), w(), h(), -1, N_Relief::color(RELIEF_KEY), up, down, act, lip, hover, under);
   int ty = y() + (int)(down * lip + 0.5);
   int lw = 0, lh = 0;
   measure_label(lw, lh);
   int all = lw + RELIEF_LED_SIZE + 7, X = x() + (w() - all) / 2;
   if (X < x() + 8) X = x() + 8;
-  n_relief_led((n_rtl ? 2 * x() + w() - X : X) + (n_rtl ? -3 : 3), ty + (h() - lip) / 2.0, on, act, N_Relief::rgb(RELIEF_ACCENT),
-               on || over ? N_Relief::rgb(RELIEF_KEY) : n_relief_parent_bg(this));
+  n_relief_led_moving((n_rtl ? 2 * x() + w() - X : X) + (n_rtl ? -3 : 3), ty + (h() - lip) / 2.0, N_Motion::value(this, 3, on), act, N_Relief::rgb(RELIEF_ACCENT),
+               N_Relief::mix(under, N_Relief::rgb(RELIEF_KEY), (float)up));
   N_Color lc = labelcolor();
-  if ((on || over) && lc == N_Relief::color(RELIEF_TEXT_SECONDARY)) labelcolor(NTK_FOREGROUND_COLOR);
+  if (up > 0 && lc == N_Relief::color(RELIEF_TEXT_SECONDARY)) labelcolor(N_Relief::mix(lc, NTK_FOREGROUND_COLOR, (float)up));
   int tx = X + RELIEF_LED_SIZE + 7 - 3, tw = x() + w() - tx - 4;
   N_Align a = align();
   align(n_rtl_align(NTK_ALIGN_LEFT) | NTK_ALIGN_INSIDE | NTK_ALIGN_CLIP);

@@ -579,6 +579,8 @@ N_Scroll::N_Scroll(int X, int Y, int W, int H, const char *L)
   hscrollbar.type(NTK_HORIZONTAL);
   hscrollbar.callback(hscrollbar_cb);
   scrollbar.callback(scrollbar_cb);
+  scrollbar.glides(true);
+  hscrollbar.glides(true);
   n_show_focus = show_focus;
 }
 

@@ -1276,11 +1276,14 @@ int N_Input_::handletext(int event, int X, int Y, int W, int H) {
   switch (event) {
 
   case NTK_ENTER:
+    if (N_Relief::active() && box() == NTK_DOWN_BOX) redraw();     // its edge
+    // FALLTHROUGH
   case NTK_MOVE:
     if (active_r() && window()) window()->cursor(NTK_CURSOR_INSERT);
     return 1;
 
   case NTK_LEAVE:
+    if (N_Relief::active() && box() == NTK_DOWN_BOX) redraw();
     if (active_r() && window()) window()->cursor(NTK_CURSOR_DEFAULT);
     return 1;
 
