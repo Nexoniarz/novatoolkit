@@ -397,6 +397,7 @@ TEST(theme_styles_are_drawn) {
   N_Theme::use(t);
   N_Double_Window win(160, 80);
   N_Button b(20, 20, 120, 40, "");
+  b.clear_visible_focus();                  // its ring would be on the edge, if the keyboard was used last
   win.end();
   show(&win);
   win.make_current();
