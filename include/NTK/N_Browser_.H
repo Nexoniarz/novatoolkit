@@ -97,6 +97,7 @@ class NTK_EXPORT N_Browser_ : public N_Group {
   void* max_width_item; // which item has max_width_
   int scrollbar_size_;  // size of scrollbar trough
   int linespacing_;
+  int laid_out_row_;    // blank_row() when top_ was found
 
   void update_top();
 
@@ -145,6 +146,12 @@ protected:
   */
   virtual int item_width(void *item) const = 0;
   virtual int item_quick_height(void *item) const ;
+  /** What a row has above and below its text together, from the theme: 0 without ReliefUI.
+    item_height() should include it, and item_draw() centre in what it is given. */
+  int row_room() const;
+  /** The height of a row with one line of text in textfont() and textsize(). It changes with the theme,
+    the density and the font: heights that were kept are wrong then. */
+  int blank_row() const;
   /**
     This method must be provided by the subclass to draw the \p item
     in the area indicated by \p X, \p Y, \p W, \p H.
@@ -207,6 +214,8 @@ protected:
   void *find_item(int ypos); // item under mouse
 
   void draw() NTK_OVERRIDE;
+  int least_width() NTK_OVERRIDE;
+  int least_height(int w) NTK_OVERRIDE;
   N_Browser_(int X,int Y,int W,int H,const char *L=0);
 
 public:

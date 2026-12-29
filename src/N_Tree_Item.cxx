@@ -804,6 +804,8 @@ N_Tree_Item *N_Tree_Item::find_clicked(const N_Tree_Prefs &prefs, int yonly) {
          static_cast<const N_Tree_Item &>(*this).find_clicked(prefs, yonly)));
 }
 
+static const int ROW_ROOM = 10;        // above and below the text together: a little denser than a list
+
 /// Return the item's 'visible' height. Takes into account the item's:
 ///    - visibility (if !is_visible(), returns 0)
 ///    - labelfont() height: if label() != NULL
@@ -819,6 +821,7 @@ int N_Tree_Item::calc_item_height(const N_Tree_Prefs &prefs) const {
   if ( _label ) {
     n_font(_labelfont, _labelsize);    // n_descent() needs this :/
     H = _labelsize + n_descent() + 1;  // at least one pixel space below descender
+    if (N_Relief::active()) H += N_Relief::space(ROW_ROOM);
   }
   if ( widget() &&
        (prefs.item_draw_mode() & NTK_TREE_ITEM_HEIGHT_FROM_WIDGET) &&

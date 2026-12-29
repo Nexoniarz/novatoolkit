@@ -20,6 +20,7 @@
 #include <NTK/n_draw.H>
 #include <NTK/n_string_functions.h> // n_strdup()
 #include <NTK/N_Check_Browser.H>
+#include "n_relief.h"
 #include <NTK/N_Relief.H>
 
 /* This uses a cache for faster access when you're scanning the list
@@ -98,7 +99,7 @@ void *N_Check_Browser::item_prev(void *l) const {
 }
 
 int N_Check_Browser::item_height(void *) const {
-  return textsize() + 2;
+  return textsize() + 2 + row_room();
 }
 
 const char *N_Check_Browser::item_text(void *item) const {
@@ -171,7 +172,7 @@ void N_Check_Browser::item_swap(void *a, void *b) {
   cache = 0L;
 }
 
-#define CHECK_SIZE (textsize()-2)
+#define CHECK_SIZE (N_Relief::active() ? textsize() + 2 : textsize() - 2)
 
 int N_Check_Browser::item_width(void *v) const {
   n_font(textfont(), textsize());
@@ -180,7 +181,7 @@ int N_Check_Browser::item_width(void *v) const {
 
 void N_Check_Browser::item_draw(void *v, int X, int Y, int W, int H) const {
   int top = Y;
-  Y += (H - item_height(v)) / 2;
+  Y += (H - (textsize() + 2)) / 2;
   cb_item *i = (cb_item *)v;
   char *s = i->text;
   int tsize = textsize();
@@ -189,13 +190,18 @@ void N_Check_Browser::item_draw(void *v, int X, int Y, int W, int H) const {
   X += 2;
 
   // draw the check mark box (always)
-  n_color(active_r() ? NTK_FOREGROUND_COLOR : n_inactive(NTK_FOREGROUND_COLOR));
-  n_loop(X, cy, X, cy + CHECK_SIZE,
-          X + CHECK_SIZE, cy + CHECK_SIZE, X + CHECK_SIZE, cy);
+  if (N_Relief::active()) {
+    const N_Color behind = i->selected ? selection_color() : color();
+    n_relief_draw_check(X, cy, CHECK_SIZE + 1, i->checked ? 1 : 0, active_r(), behind);
+  } else {
+    n_color(active_r() ? NTK_FOREGROUND_COLOR : n_inactive(NTK_FOREGROUND_COLOR));
+    n_loop(X, cy, X, cy + CHECK_SIZE,
+            X + CHECK_SIZE, cy + CHECK_SIZE, X + CHECK_SIZE, cy);
 
-  // draw the check mark
-  if (i->checked) {
-    n_draw_check(N_Rect(X + 1, cy + 1, CHECK_SIZE - 1, CHECK_SIZE - 1), n_color());
+    // draw the check mark
+    if (i->checked) {
+      n_draw_check(N_Rect(X + 1, cy + 1, CHECK_SIZE - 1, CHECK_SIZE - 1), n_color());
+    }
   }
 
   // draw the item text

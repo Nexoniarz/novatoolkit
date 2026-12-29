@@ -110,6 +110,7 @@ N_File_Browser::item_height(void *p) const     // I - List item data
     for (t = line->txt; *t != '\0'; t ++)
       if (*t == '\n')
         height += textheight;
+  height += row_room();
 
   // If we have enabled icons then add space for them...
   if (N_File_Icon::first() != NULL && height < iconsize_)

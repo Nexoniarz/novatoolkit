@@ -90,7 +90,9 @@ class NTK_EXPORT N_Browser : public N_Browser_ {
   NTK_BLINE *cache;
   int cacheline;                // line number of cache
   int lines;                    // Number of lines
-  int full_height_;
+  mutable int full_height_;     // of all lines, when a blank row was counted_row_ high
+  mutable int counted_row_;     // 0: has to be counted again
+  void grew(int by);
   const int* column_widths_;
   char format_char_;            // alternative to @-sign
   char column_char_;            // alternative to tab

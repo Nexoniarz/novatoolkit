@@ -29,6 +29,7 @@ target_sources(ntk-tests PRIVATE
   test_keyboard.cxx
   test_language.cxx
   test_layout.cxx
+  test_lists.cxx
   test_model.cxx
   test_pictures.cxx
   test_relief.cxx

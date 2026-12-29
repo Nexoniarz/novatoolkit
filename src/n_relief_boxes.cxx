@@ -455,8 +455,9 @@ void n_relief_install_boxtypes() {
   // dx, dy, dw, dh: how far inside the box its content starts. Wells keep
   // their text clear of the corners and below the shade.
   const int lip = N_Relief::size(RELIEF_LIP);
+  const int top = lip > 1 ? lip : 1;             // what is in a well never covers its border
   Ntk::set_boxtype(NTK_UP_BOX,          themed<NTK_UP_BOX>,         1, 1, 2, 2, focus_ring);
-  Ntk::set_boxtype(NTK_DOWN_BOX,        themed<NTK_DOWN_BOX>,       8, lip, 16, lip + 2, focus_ring);
+  Ntk::set_boxtype(NTK_DOWN_BOX,        themed<NTK_DOWN_BOX>,       8, top, 16, top + 2, focus_ring);
   Ntk::set_boxtype(NTK_THIN_UP_BOX,     themed<NTK_THIN_UP_BOX>,    1, 1, 2, 2, focus_ring);
   Ntk::set_boxtype(NTK_THIN_DOWN_BOX,   themed<NTK_THIN_DOWN_BOX>,  1, 1, 2, 2, focus_ring);
   Ntk::set_boxtype(NTK_UP_FRAME,        themed<NTK_UP_FRAME>,       1, 1, 2, 2, focus_ring);

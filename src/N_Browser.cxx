@@ -208,7 +208,7 @@ NTK_BLINE* N_Browser::_remove(int line) {
   cacheline = line-1;
   cache = ttt->prev;
   lines--;
-  full_height_ -= item_height(ttt) + linespacing();
+  grew(-(item_height(ttt) + linespacing()));
   if (ttt->prev) ttt->prev->next = ttt->next;
   else first = ttt->next;
   if (ttt->next) ttt->next->prev = ttt->prev;
@@ -264,7 +264,7 @@ void N_Browser::insert(int line, NTK_BLINE* item) {
   cacheline = line;
   cache = item;
   lines++;
-  full_height_ += item_height(item) + linespacing();
+  grew(item_height(item) + linespacing());
   redraw_line(item);
 }
 
@@ -404,10 +404,11 @@ int N_Browser::item_height(void *item) const {
     }
   }
 
+  hmax += row_room();
   if (l->icon && (l->icon->h()+2)>hmax) {
     hmax = l->icon->h() + 2;    // leave 2px above/below
   }
-  return hmax; // previous version returned hmax+2!
+  return hmax;
 }
 
 /**
@@ -478,6 +479,13 @@ int N_Browser::item_width(void *item) const {
        incr_height(), full_height()
 */
 int N_Browser::full_height() const {
+  const int row = blank_row();
+  if (counted_row_ != row) {                    // another theme, density or font
+    full_height_ = 0;
+    for (const NTK_BLINE *l = first; l; l = l->next)
+      if (!(l->flags & NOTDISPLAYED)) full_height_ += item_height((void *)l) + linespacing();
+    counted_row_ = row;
+  }
   return full_height_;
 }
 
@@ -489,7 +497,7 @@ int N_Browser::full_height() const {
        incr_height(), full_height()
 */
 int N_Browser::incr_height() const {
-  return textsize() + 2 + linespacing();
+  return textsize() + 2 + row_room() + linespacing();
 }
 
 /**
@@ -516,7 +524,7 @@ void N_Browser::item_draw(void* item, int X, int Y, int W, int H) const {
     if (firstLoop) {
       firstLoop = false;
       if (l->icon) {
-        l->icon->draw(X+2,Y+1); // leave 2px left, 1px above
+        l->icon->draw(X+2, Y+(H-l->icon->h())/2); // leave 2px left
         int iconw = l->icon->w()+2;
         X += iconw; W -= iconw; w1 -= iconw;
       }
@@ -667,11 +675,13 @@ void N_Browser::textsize(N_Fontsize newSize) {
     return; // avoid recalculation
   N_Browser_::textsize(newSize);
   new_list();
-  full_height_ = 0;
-  if (lines == 0) return;
-  for (NTK_BLINE* itm=(NTK_BLINE *)item_first(); itm; itm=(NTK_BLINE *)item_next(itm)) {
-    full_height_ += item_height(itm) + linespacing();
-  }
+  counted_row_ = 0;
+}
+
+// Keeps full_height() right without counting all rows again.
+void N_Browser::grew(int by) {
+  if (counted_row_ == blank_row()) full_height_ += by;
+  else counted_row_ = 0;                        // it will be counted anyway
 }
 
 /**
@@ -769,7 +779,7 @@ void N_Browser::show(int line) {
   NTK_BLINE* t = find_line(line);
   if (t->flags & NOTDISPLAYED) {
     t->flags &= ~NOTDISPLAYED;
-    full_height_ += item_height(t) + linespacing();
+    grew(item_height(t) + linespacing());
     if (N_Browser_::displayed(t)) redraw();
   }
 }
@@ -786,7 +796,7 @@ void N_Browser::show(int line) {
 void N_Browser::hide(int line) {
   NTK_BLINE* t = find_line(line);
   if (!(t->flags & NOTDISPLAYED)) {
-    full_height_ -= item_height(t) + linespacing();
+    grew(-(item_height(t) + linespacing()));
     t->flags |= NOTDISPLAYED;
     if (N_Browser_::displayed(t)) redraw();
   }
@@ -895,16 +905,11 @@ void N_Browser::icon(int line, N_Image* icon) {
 
   NTK_BLINE* bl = find_line(line);
 
-  int old_h = bl->icon ? bl->icon->h()+2 : 0;   // init with *old* icon height
-  bl->icon = 0;                                 // remove icon, if any
-  int th = item_height(bl);                     // height of text only
-  int new_h = icon ? icon->h()+2 : 0;           // init with *new* icon height
-  if (th > old_h) old_h = th;
-  if (th > new_h) new_h = th;
-  int dh = new_h - old_h;
-  full_height_ += dh;                           // do this *always*
-
+  int dh = -item_height(bl);
   bl->icon = icon;                              // set new icon
+  dh += item_height(bl);
+  grew(dh);                                     // do this *always*
+
   if (dh>0) {
     redraw();                                   // icon larger than item? must redraw widget
   } else {
@@ -967,7 +972,7 @@ int N_Browser::line_box(int line, int &X, int &Y, int &W, int &H) const {
       Y = y; H = h;
       return h > 0 && y + h > by && y < by + bh;
     }
-    y += h;
+    y += h + (h > 0 ? linespacing() : 0);
   }
   return 0;
 }

@@ -333,6 +333,13 @@ void N_Browser_::display(void* item) {
 */
 void N_Browser_::draw() {
   int drawsquare = 0;
+  if (laid_out_row_ != blank_row()) {            // rows are higher or lower now: count from the first one
+    laid_out_row_ = blank_row();
+    top_ = 0;
+    offset_ = 0;
+    real_position_ = 0;
+    damage(NTK_DAMAGE_ALL);
+  }
   update_top();
   int full_width_ = full_width();
   int full_height_ = full_height();
@@ -977,6 +984,7 @@ J1:
 N_Browser_::N_Browser_(int X, int Y, int W, int H, const char* L)
   : N_Group(X, Y, W, H, L),
     linespacing_(0),
+    laid_out_row_(0),
     scrollbar(0, 0, 0, 0, 0), // they will be resized by draw()
     hscrollbar(0, 0, 0, 0, 0)
 {
@@ -1068,6 +1076,24 @@ void N_Browser_::sort(int flags) {
 */
 int N_Browser_::item_quick_height(void* item) const {
   return item_height(item);
+}
+
+// Together with a line of text this makes the 32 pixels of a row in N_Data_View.
+static const int ROW_ROOM = 16;
+
+int N_Browser_::row_room() const { return N_Relief::active() ? N_Relief::space(ROW_ROOM) : 0; }
+
+int N_Browser_::blank_row() const {
+  n_font(textfont(), textsize());
+  return n_height() + row_room();
+}
+
+// A list scrolls, so layouts may make it small.
+static const int FEW_ROWS = 3, FEW_LETTERS = 8;
+int N_Browser_::least_width() { return FEW_LETTERS * textsize() + Ntk::box_dw(box()); }
+int N_Browser_::least_height(int width) {
+  const int few = FEW_ROWS * blank_row() + Ntk::box_dh(box()), natural = height_for(width);
+  return few < natural ? few : natural;
 }
 
 /**
