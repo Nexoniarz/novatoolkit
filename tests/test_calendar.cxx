@@ -104,7 +104,9 @@ TEST(popover_opens_and_closes) {
 
 // Without room below and above it is over its anchor, never outside of the screen.
 TEST(popover_stays_on_the_screen) {
+#ifdef NTK_USE_X11
   if (!n_x11_display()) return;                // Wayland's compositor places it
+#endif
   int X, Y, W, H;
   Ntk::screen_work_area(X, Y, W, H, 0);
   N_Double_Window win(X + 100, Y + H / 2 - 50, 200, 100);
