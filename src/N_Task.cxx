@@ -76,7 +76,13 @@ static void run_posted(void *) {
   }
 }
 
+// Without it Ntk::awake() wakes nobody. Only the main thread can turn it on.
+static void start_thread_support() {
+  if (!n_threads_started && std::this_thread::get_id() == main_thread) Ntk::lock();
+}
+
 void N_Task::post(std::function<void()> f) {
+  start_thread_support();
   Pool &p = pool();
   std::unique_lock<std::mutex> l(p.pm);
   p.posted.push_back(std::move(f));
@@ -113,7 +119,7 @@ static void worker() {
 }
 
 N_Task N_Task::run(std::function<void()> work, std::function<void()> done, N_Widget *owner) {
-  if (!n_threads_started) Ntk::lock();             // turns on NTK's thread support
+  start_thread_support();
   N_Task t;
   t.cancel_ = std::make_shared<std::atomic<bool> >(false);
   Job *j = new Job;

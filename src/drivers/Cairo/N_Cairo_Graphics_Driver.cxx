@@ -1290,11 +1290,11 @@ void N_Cairo_Graphics_Driver::font(N_Font fnum, N_Fontsize s) {
     cairo_surface_destroy(surf);
     dummy_cairo_ = cairo_;
   }
-  if (s == 0) return;
   if (fnum == -1) {
     N_Graphics_Driver::font(0, 0);
     return;
   }
+  if (s == 0) return;
   N_Graphics_Driver::font(fnum, s);
   if (!pango_context_) {
     //A PangoFontMap represents the set of fonts available for a particular rendering system.

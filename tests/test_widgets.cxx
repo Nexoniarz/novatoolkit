@@ -8,6 +8,7 @@
 #include <NTK/N_Nav.H>
 #include <NTK/N_Split_View.H>
 #include <NTK/N_Switch.H>
+#include <NTK/N_Theme.H>
 #include <NTK/N_Button.H>
 #include <NTK/N_Image_Surface.H>
 #include <NTK/N_Toast.H>
@@ -265,12 +266,17 @@ TEST(letters_stay_thin_while_a_switch_moves) {      // they were drawn over them
   auto letters = [&] { win.make_current(); return n_capture_window(&win, 72, 10, 98, 32); };
   N_RGB_Image *before = letters();
   n_relief_env_reduced_motion(false);
+  N_Theme slow;                                    // several frames, also where one takes long (Wine)
+  slow.motion(N_MOTION_PRESS, 400);
+  N_Theme::use(&slow);
+  wait_until([&] { return !win.damage(); });
   s.drawn = 0;
   s.value(1);
   CHECK(wait_until([&] { return s.drawn > 3; }));   // it does move
   wait_until([&] { return !N_Motion::busy() && !win.damage() && !s.damage(); });
   n_relief_env_reduced_motion(true);
   N_RGB_Image *after = letters();
+  N_Theme::use(0);
   N_Relief::follow_system(follow);
   CHECK_EQ(memcmp(before->array, after->array, (size_t)before->data_w() * before->data_h() * 3), 0);
   delete before;

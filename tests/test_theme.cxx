@@ -421,3 +421,15 @@ TEST(theme_deleted_while_in_use_gives_reliefui_back) {
   delete t;
   CHECK(!strcmp(N_Theme::current().name(), "ReliefUI"));
 }
+
+// The font that was used last is freed when it gets another name: n_height() read it (seen with ASan).
+TEST(theme_font_replaced_while_in_use) {
+  Plain plain;
+  const char *was = Ntk::get_font(NTK_FREE_FONT);
+  Ntk::set_font(NTK_FREE_FONT, "Sans");
+  n_font(NTK_FREE_FONT, 14);
+  CHECK(n_height() > 0);
+  Ntk::set_font(NTK_FREE_FONT, "Serif");
+  CHECK(n_height() > 0);
+  if (was) Ntk::set_font(NTK_FREE_FONT, was);
+}

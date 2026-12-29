@@ -62,8 +62,12 @@ void Ntk::set_font(N_Font fnum, const char* name) {
       memset((char*)n_fonts + i * width, 0, width);
     }
   }
+  const N_Font used = d.font();
+  const N_Fontsize size = d.size();
   d.font_name(fnum, name);
   d.font(-1, 0);
+  d.font_descriptor(0);                          // it may have been this font's, which is gone
+  if (size > 0) d.font(used, size);              // whoever draws goes on with the font it had chosen
 }
 
 /** Copies one face to another. */
