@@ -113,9 +113,9 @@ N_PNM_Image::N_PNM_Image(const char *filename)        // I - File to read
   }
 
   if (format != 1 && format != 4) {
-    maxval = 0;
+    maxval = -1; // 0 is wrong, and not to be skipped
 
-    while (lineptr != NULL && maxval == 0) {
+    while (lineptr != NULL && maxval < 0) {
       if (*lineptr == '\0' || *lineptr == '#') {
         lineptr = fgets(line, sizeof(line), fp);
       } else if (isdigit(*lineptr)) {
@@ -123,6 +123,14 @@ N_PNM_Image::N_PNM_Image(const char *filename)        // I - File to read
       } else lineptr ++;
     }
   } else maxval = 1;
+
+  // The values are divided by it, and the file may end before it.
+  if (maxval <= 0 || maxval > 65535) {
+    Ntk::warning("PNM file \"%s\" has no valid largest value!\n", filename);
+    fclose(fp);
+    w(0); h(0); d(0); ld(ERR_FORMAT);
+    return;
+  }
 
   // Allocate memory...
   if (format == 1 || format == 2 || format == 4 || format == 5) d(1);
@@ -136,7 +144,7 @@ N_PNM_Image::N_PNM_Image(const char *filename)        // I - File to read
     w(0); h(0); d(0); ld(ERR_FORMAT);
     return;
   }
-  array       = new uchar[w() * h() * d()];
+  array       = new uchar[w() * h() * d()](); // zeros, where the file is cut off
   alloc_array = 1;
 
   // Read the image file...

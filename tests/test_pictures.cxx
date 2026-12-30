@@ -157,19 +157,30 @@ TEST(picture_svg_too_large) {
 #include <stdlib.h>
 #include <unistd.h>
 
-TEST(picture_pnm_too_large) {
+// Whether this PNM file can't be read.
+static bool pnm_fails(const Bytes &file) {
   const char *folder = getenv("TMPDIR");
   Bytes name = Bytes(folder && *folder ? folder : "/tmp") + "/ntk-test-XXXXXX";
   const int fd = mkstemp(&name[0]);
   CHECK(fd >= 0);
-  if (fd < 0) return;
+  if (fd < 0) return false;
   FILE *f = fdopen(fd, "wb");
-  // as 32 bits its size is 65536, which is one row
-  const Bytes file = "P5\n65536 65537\n255\n" + Bytes(4 * 65536, '\x55');
   CHECK(f && fwrite(file.data(), 1, file.size(), f) == file.size());
   if (f) fclose(f); else close(fd);
   N_PNM_Image image(name.c_str());
-  CHECK(image.fail());
   unlink(name.c_str());
+  return image.fail();
+}
+
+TEST(picture_pnm_too_large) {
+  // as 32 bits its size is 65536, which is one row
+  CHECK(pnm_fails("P5\n65536 65537\n255\n" + Bytes(4 * 65536, '\x55')));
+}
+
+TEST(picture_pnm_largest_value) {
+  CHECK(!pnm_fails("P2\n1 1\n15\n7\n"));
+  CHECK(pnm_fails("P2\n1 1\n"));  // it was a division by zero
+  CHECK(pnm_fails("P2\n1 1\n0\n7\n"));
+  CHECK(pnm_fails("P5\n1 1\n99999999\nab"));
 }
 #endif
