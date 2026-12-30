@@ -242,6 +242,9 @@ static std::vector<std::pair<int, int>> open_menus() {
 }
 
 TEST(submenu_does_not_cover_its_menu) {
+  // Wayland's programs know no places on the screen: the compositor puts menus where they fit,
+  // and one that is asked for so far from its window never appears.
+  if (getenv("WAYLAND_DISPLAY")) return;
   N_Double_Window win(200, 100);
   win.end();
   show(&win);
