@@ -184,3 +184,66 @@ TEST(picture_pnm_largest_value) {
   CHECK(pnm_fails("P5\n1 1\n99999999\nab"));
 }
 #endif
+
+#if !defined(_WIN32) && !defined(__ANDROID__)
+#include <NTK/N_Graphics_Driver.H>
+#include <NTK/N_Icon.H>
+#include <NTK/N_Image_Surface.H>
+#include <NTK/N_PNG_Image.H>
+#include <NTK/n_draw.H>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// Red, or columns of black and white by turns
+static void write_icon(const std::string &file, int size, bool red) {
+  std::vector<uchar> p(size * size * 3);
+  for (int i = 0; i < size * size; i++)
+    for (int c = 0; c < 3; c++) p[i * 3 + c] = red ? (c ? 0 : 255) : i % size % 2 ? 255 : 0;
+  CHECK_EQ(n_write_png(file.c_str(), p.data(), size, size, 3), 0);
+}
+static void icon_color(N_Image *icon, int size, uchar *rgb) {          // in its middle, as it is on the screen
+  N_Image_Surface s(size, size, 1);
+  N_Surface_Device::push_current(&s);
+  n_rectf(0, 0, size, size, NTK_BLUE);
+  icon->draw(0, 0);
+  N_Surface_Device::pop_current();
+  N_RGB_Image *got = s.image();
+  memcpy(rgb, got->array + got->data_h() / 2 * (got->ld() ? got->ld() : got->data_w() * got->d()) + got->data_w() / 2 * got->d(), 3);
+  delete got;
+}
+
+TEST(icon_png_is_sharp_on_a_scaled_screen) {
+  char dir[] = "/tmp/ntk-icons-XXXXXX";
+  if (!mkdtemp(dir)) { CHECK(!"a folder"); return; }
+  std::string theme = std::string(dir) + "/ntk-test-icons";
+  mkdir(theme.c_str(), 0700);
+  FILE *f = fopen((theme + "/index.theme").c_str(), "w");
+  if (!f) { CHECK(!"a file"); return; }
+  fputs("[Icon Theme]\nName=x\nDirectories=16,64\n[16]\nSize=16\nType=Fixed\n[64]\nSize=64\nType=Fixed\n", f);
+  fclose(f);
+  mkdir((theme + "/16").c_str(), 0700);
+  mkdir((theme + "/64").c_str(), 0700);
+  write_icon(theme + "/16/both.png", 16, true);
+  write_icon(theme + "/64/both.png", 64, false);
+  write_icon(theme + "/64/large.png", 64, false);
+  N_Icon::add_folder(dir);
+  N_Icon::theme("ntk-test-icons");
+  N_Graphics_Driver &screen = N_Graphics_Driver::default_driver();     // what a surface takes its scale from
+  float was = screen.scale();
+  uchar rgb[3];
+  screen.scale(1);
+  icon_color(N_Icon::get("both", 16), 16, rgb);
+  CHECK(rgb[0] == 255 && rgb[1] == 0);                                  // the file made for this size
+  icon_color(N_Icon::get("large", 16), 16, rgb);
+  CHECK(abs(rgb[0] - 127) < 3 && abs(rgb[2] - 127) < 3);                // all of its columns, not some
+  screen.scale(3);
+  icon_color(N_Icon::get("both", 16), 16, rgb);
+  CHECK(abs(rgb[0] - rgb[1]) < 3);                                      // grey: the larger file, made smaller
+  screen.scale(was);
+  N_Icon::theme(0);
+  for (const char *file : { "/16/both.png", "/64/both.png", "/64/large.png", "/index.theme" }) unlink((theme + file).c_str());
+  for (const char *folder : { "/16", "/64", "" }) rmdir((theme + folder).c_str());
+  rmdir(dir);
+}
+#endif

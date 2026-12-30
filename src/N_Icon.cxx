@@ -19,6 +19,7 @@
 #include <NTK/N_PNG_Image.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -329,17 +330,82 @@ static char *recolor(const char *svg, unsigned rgb) {
   return out;
 }
 
+// A picture of w x h pixels made of all the pixels of a larger one (or in
+// between those of a smaller one). Scaling while drawing looks at too few.
+static N_Image *resampled(N_RGB_Image *from, int w, int h) {
+  int fw = from->data_w(), fh = from->data_h(), d = from->d();
+  if (!from->array || fw <= 0 || fh <= 0 || d < 1 || d > 4 || (fw == w && fh == h)) return 0;
+  int line = from->ld() ? from->ld() : fw * d;
+  bool alpha = d == 2 || d == 4;
+  int colors = alpha ? d - 1 : d;
+  uchar *out = new uchar[(size_t)w * h * d], *o = out;
+  double sx = (double)fw / w, sy = (double)fh / h;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++, o += d) {
+      // the part of the source under this pixel, at least one pixel large
+      double cx = (x + .5) * sx, cy = (y + .5) * sy, rx = sx > 1 ? sx / 2 : .5, ry = sy > 1 ? sy / 2 : .5;
+      double x1 = cx - rx, x2 = cx + rx, y1 = cy - ry, y2 = cy + ry, sum[4] = { 0, 0, 0, 0 }, all = 0;
+      for (int v = (int)floor(y1); v < y2; v++) {
+        double part_y = (v + 1 < y2 ? v + 1 : y2) - (v > y1 ? v : y1);
+        const uchar *row = from->array + (size_t)(v < 0 ? 0 : v >= fh ? fh - 1 : v) * line;
+        for (int u = (int)floor(x1); u < x2; u++) {
+          double part = part_y * ((u + 1 < x2 ? u + 1 : x2) - (u > x1 ? u : x1));
+          if (part <= 0) continue;
+          const uchar *p = row + (size_t)(u < 0 ? 0 : u >= fw ? fw - 1 : u) * d;
+          double solid = alpha ? part * p[d - 1] / 255 : part;     // clear pixels have no colour to give
+          for (int c = 0; c < colors; c++) sum[c] += solid * p[c];
+          sum[3] += solid;
+          all += part;
+        }
+      }
+      for (int c = 0; c < colors; c++) o[c] = (uchar)(sum[3] > 0 ? sum[c] / sum[3] + .5 : 0);
+      if (alpha) o[d - 1] = (uchar)(sum[3] / all * 255 + .5);
+    }
+  N_RGB_Image *img = new N_RGB_Image(out, w, h, d);
+  img->alloc_array = 1;
+  return img;
+}
+
 class N_Icon_Image : public N_Image {
+  char *name_;                                   // for a larger file on a denser screen
   char *path_, *svg_text_;
   bool symbolic_, svg_;
   N_Color color_;
   int size_;
-  // rasters by colour (symbolic) or just one
+  // rasters by colour (symbolic), by their size in pixels (PNG), or just one
   struct Shade { unsigned rgb; N_Image *img; };
   Shade *shades_;
   int nshades_;
+  N_Image *png_for(int pixels) {
+    char *larger = 0;
+    if (pixels > size_) {
+      bool symbolic;
+      larger = lookup(name_, pixels, &symbolic);
+    }
+    size_t l = larger ? strlen(larger) : 0;
+    if (l > 4 && !strcmp(larger + l - 4, ".svg")) {                // drawn in this size only
+      char *t = read_file(larger);
+      free(larger);
+      if (!t) return new N_PNG_Image(path_);
+      strip_helpers(t);
+      N_Image *img = new N_SVG_Image(0, t);
+      free(t);
+      return img;
+    }
+    N_PNG_Image *png = new N_PNG_Image(larger ? larger : path_);
+    free(larger);
+    if (png->fail()) return png;
+    int most = png->data_w() > png->data_h() ? png->data_w() : png->data_h();
+    int w = png->data_w() * pixels / most, h = png->data_h() * pixels / most;
+    N_Image *exact = resampled(png, w > 0 ? w : 1, h > 0 ? h : 1);
+    if (!exact) return png;
+    delete png;
+    return exact;
+  }
   N_Image *image_for(unsigned rgb) {
-    if (!symbolic_) rgb = 0;
+    int pixels = (int)(size_ * n_graphics_driver->scale() + .5f);
+    if (pixels < 1) pixels = 1;
+    if (!symbolic_) rgb = svg_ ? 0 : (unsigned)pixels;
     for (int i = 0; i < nshades_; i++) if (shades_[i].rgb == rgb) return shades_[i].img;
     N_Image *img = 0;
     if (svg_) {
@@ -353,7 +419,7 @@ class N_Icon_Image : public N_Image {
         if (t) { strip_helpers(t); img = new N_SVG_Image(0, t); free(t); }
       }
     } else {
-      img = new N_PNG_Image(path_);
+      img = png_for(pixels);
     }
     if (img && img->fail()) { delete img; img = 0; }
     if (img) img->scale(size_, size_, 1, 1);
@@ -368,8 +434,9 @@ class N_Icon_Image : public N_Image {
     return img;
   }
 public:
-  N_Icon_Image(const char *path, bool symbolic, int size, N_Color c)
+  N_Icon_Image(const char *name, const char *path, bool symbolic, int size, N_Color c)
     : N_Image(size, size, 4), symbolic_(symbolic), color_(c), size_(size), shades_(0), nshades_(0) {
+    name_ = strdup(name);
     path_ = strdup(path);
     size_t l = strlen(path);
     svg_ = l > 4 && !strcmp(path + l - 4, ".svg");
@@ -378,12 +445,12 @@ public:
   }
   ~N_Icon_Image() {
     for (int i = 0; i < nshades_; i++) delete shades_[i].img;
-    free(shades_); free(path_); free(svg_text_);
+    free(shades_); free(name_); free(path_); free(svg_text_);
   }
   const char *path() const { return path_; }
   bool matches(const char *p, int size, N_Color c) const { return size == size_ && c == color_ && !strcmp(p, path_); }
   N_Image *copy(int W, int H) const NTK_OVERRIDE {
-    return new N_Icon_Image(path_, symbolic_, W > H ? W : H, color_);
+    return new N_Icon_Image(name_, path_, symbolic_, W > H ? W : H, color_);
   }
   void draw(int X, int Y, int W, int H, int cx = 0, int cy = 0) NTK_OVERRIDE {
     N_Color c = color_ ? color_ : NTK_FOREGROUND_COLOR;
@@ -413,7 +480,7 @@ N_Image *N_Icon::get(const char *name, int size, N_Color color) {
       N_Icon_Image *ii = (N_Icon_Image *)cache[i].img;
       if (ii && ii->matches(path, size, color)) img = ii;
     }
-    if (!img) img = new N_Icon_Image(path, symbolic, size, color);
+    if (!img) img = new N_Icon_Image(name, path, symbolic, size, color);
     free(path);
   }
   cache = (Cached *)realloc(cache, (ncache + 1) * sizeof(Cached));
