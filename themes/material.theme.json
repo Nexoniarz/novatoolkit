@@ -57,7 +57,7 @@
     "well":       { "radius": 4, "edge": 1, "edge-color": "outline",
                     "hover": { "edge-color": "text" }, "focus": { "edge": 2, "edge-color": "accent" } },
     "plane":      { "edge-color": "line" },
-    "popup":      { "radius": 4, "edge": 0 },
+    "popup":      { "radius": 12, "edge": 1, "edge-color": "outline-quiet" },
     "check":      { "radius": 2, "fill": "none", "edge": 2, "edge-color": "text-secondary" },
     "radio":      { "fill": "none", "edge": 2, "edge-color": "text-secondary", "mark-size": 50 },
     "switch":     { "width": 163, "fill": "surface-highest", "edge": 2, "edge-color": "outline", "mark": "outline", "mark-size": 50,
