@@ -405,10 +405,12 @@ TEST(theme_styles_are_drawn) {
   CHECK_EQ(pixel(30, 40) >> 8, 0x00ff00u);
   N_Relief::high_contrast(true);
   win.redraw();
-  Ntk::flush();
-  win.make_current();
+  // Wayland: the compositor says when a window may draw again.
+  CHECK(wait_until([&] {
+    win.make_current();
+    return pixel(30, 40) >> 8 == rgb_of(RELIEF_KEY);
+  }));
   CHECK(pixel(21, 40) >> 8 != 0xff0000u);
-  CHECK_EQ(pixel(30, 40) >> 8, rgb_of(RELIEF_KEY));
   N_Relief::high_contrast(false);
   win.hide();
   N_Theme::use(0);
