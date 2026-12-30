@@ -4,6 +4,7 @@
 #include <NTK/N_File_Chooser.H>
 #include <NTK/N_Nav.H>
 #include <NTK/filename.H>
+#include <NTK/n_utf8.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -41,4 +42,33 @@ TEST(file_chooser) {
   CHECK_EQ(std::string(fc.directory()), was);
   fc.hide();
   fc.add_extra(0);
+}
+
+// A typed name is one in the folder on the screen, not where the program was started.
+TEST(file_chooser_typed_name_is_in_the_folder) {
+  char folder[NTK_PATH_MAX];
+  n_filename_absolute(folder, sizeof(folder), "typed-names");
+  n_make_path(folder);
+  const std::string file = std::string(folder) + "/some.txt";
+  if (FILE *f = n_fopen(file.c_str(), "w")) fclose(f);
+  N_File_Chooser fc(folder, "*", N_File_Chooser::SINGLE, "Open");
+  fc.show();
+  CHECK(wait_until([&] { return fc.shown() != 0; }));
+  N_Window *w = fc.newButton->window();
+  type(w, "some.txt");
+  // Without such a file there is a message, which would wait forever.
+  bool told = false;
+  N_Timeout_Handler close = [](void *t) {
+    if (N_Window *message = Ntk::modal()) { *(bool *)t = true; message->hide(); }
+  };
+  Ntk::add_timeout(2, close, &told);
+  key(w, NTK_Enter);
+  CHECK(!told);
+  Ntk::remove_timeout(close, &told);
+  CHECK(!fc.shown());
+  CHECK(fc.value() && !strcmp(n_filename_name(fc.value()), "some.txt"));
+  CHECK(fc.value() && strstr(fc.value(), "typed-names"));
+  fc.hide();
+  n_unlink(file.c_str());
+  n_rmdir(folder);
 }

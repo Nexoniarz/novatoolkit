@@ -25,6 +25,7 @@ means that it only repairs that release: 26.12.01.01.
 - **Fixed:** in flat themes, lists drew over the upper border of their field. Check marks in an `N_Check_Browser` look like
   the theme's.
 - **Fixed:** `N_Browser` counted its height wrong after the theme or font changed; `line_box()` ignored `linespacing()`.
+- **Fixed:** a name typed into `N_File_Chooser` is one in the folder it shows, not in the one the program was started in.
 - **Fixed:** `N_Grid::widget()` wrote past the end when given the row or column after the last one.
 - **Fixed:** functions given to `N_Task::post()` never ran in an app that had not used threads before.
 - **Fixed:** Enter presses an `N_Return_Button` also when the pointer is over a group with fields. It went to

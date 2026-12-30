@@ -947,7 +947,10 @@ N_File_Chooser::fileNameCB()
   int dirIsRelative = directory_[0] != '\0' && filename[0] != '/';
   if (dirIsRelative && Ntk::system_driver()->colon_is_drive()) dirIsRelative = !(isalpha(filename[0] & 255) && (!filename[1] || filename[1] == ':'));
   if (dirIsRelative) {
-    n_filename_absolute(pathname, sizeof(pathname), filename);
+    // in the folder one sees, wherever the program was started
+    char typed[NTK_PATH_MAX];
+    strlcpy(typed, filename, sizeof(typed));
+    n_filename_absolute(pathname, sizeof(pathname), typed, directory_);
     value(pathname);
     int flen = (int)strlen(pathname);
     fileName->insert_position(flen, flen); // no selection after expansion
