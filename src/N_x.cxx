@@ -1294,6 +1294,8 @@ static void after_display_rescale(float *p_current_xft_dpi) {
       float f = dpi / 96.;
       for (int i = 0; i < Ntk::screen_count(); i++)
         Ntk::screen_driver()->rescale_all_windows_from_screen(i, f, f);
+      // A screen has room for more or fewer units now: what is laid out for it has to know
+      Ntk::handle(NTK_SCREEN_CONFIGURATION_CHANGED, NULL);
     }
   }
   XCloseDisplay(new_dpy);
@@ -1381,6 +1383,13 @@ int n_handle(const XEvent& thisevent)
     after_display_rescale(&(d->current_xft_dpi));
 #endif // USE_XFT
   }
+
+#if USE_XFT
+  // The desktop's text got another size, and with it all that we draw
+  if (xevent.type == PropertyNotify && xevent.xproperty.atom == XA_RESOURCE_MANAGER &&
+      xevent.xproperty.window == RootWindow(n_display, n_screen))
+    after_display_rescale(&(((N_X11_Screen_Driver*)Ntk::screen_driver())->current_xft_dpi));
+#endif // USE_XFT
 
   switch (xevent.type) {
 

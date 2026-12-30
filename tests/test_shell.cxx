@@ -56,3 +56,38 @@ TEST(shell_window_changes_while_shown) {
 #endif
   CHECK(win.shown());
 }
+
+#if defined(NTK_USE_X11)
+#include <X11/Xatom.h>
+static int screens_changed;
+static int count_screens(int event) { screens_changed += event == NTK_SCREEN_CONFIGURATION_CHANGED; return 0; }
+static void say_dots(const char *resources) {
+  XChangeProperty(n_display, DefaultRootWindow(n_display), XA_RESOURCE_MANAGER, XA_STRING, 8, PropModeReplace,
+                  (const uchar*)resources, (int)strlen(resources));
+}
+
+// The desktop's settings change Xft.dpi while programs run
+TEST(scale_follows_the_size_of_text) {
+  if (!n_x11_display()) return;                // on Wayland
+  N_Double_Window win(200, 100);
+  win.end();
+  show(&win);
+  int X, Y, W, H, n = win.screen_num();
+  Ntk::screen_xywh(X, Y, W, H, n);
+  Ntk::add_handler(count_screens);
+  screens_changed = 0;
+  say_dots("Xft.dpi:\t192\n");
+  wait_until([&] { return Ntk::screen_scale(n) == 2 && screens_changed; });
+  CHECK_EQ(Ntk::screen_scale(n), 2.f);
+  CHECK(screens_changed > 0);                  // who fills the screen has to know
+  int W2, H2;
+  Ntk::screen_xywh(X, Y, W2, H2, n);
+  CHECK_EQ(W2, W / 2);
+  CHECK_EQ(win.w(), 200);
+  say_dots("Xft.dpi:\t96\n");
+  wait_until([&] { return Ntk::screen_scale(n) == 1; });
+  CHECK_EQ(Ntk::screen_scale(n), 1.f);
+  Ntk::remove_handler(count_screens);
+  XDeleteProperty(n_display, DefaultRootWindow(n_display), XA_RESOURCE_MANAGER);
+}
+#endif
