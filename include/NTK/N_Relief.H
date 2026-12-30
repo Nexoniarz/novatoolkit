@@ -165,7 +165,7 @@ public:
   /** Every role's colour for any theme and accent, as 0xRRGGBB (no state is changed). */
   static void roles_for(Relief_Theme t, unsigned accent_rgb, bool contrast, unsigned out[RELIEF_ROLE_COUNT]);
 
-  /** The colours now, as a file for other toolkits, so that their apps match. The
+  /** The colours now, those of the N_Theme in use, as a file for other toolkits, so that their apps match. The
     program ntk-theme writes them all. */
   static std::string export_theme(Relief_Export what);
 

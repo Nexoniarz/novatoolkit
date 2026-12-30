@@ -121,6 +121,6 @@ static std::string qtct(const unsigned *r) {
 
 std::string N_Relief::export_theme(Relief_Export what) {
   unsigned r[RELIEF_ROLE_COUNT];
-  roles_for(theme(), accent(), high_contrast(), r);
+  for (int i = 0; i < RELIEF_ROLE_COUNT; i++) r[i] = rgb((Relief_Role)i) >> 8;   // with those of the N_Theme in use
   return what == RELIEF_EXPORT_GTK ? gtk(r) : what == RELIEF_EXPORT_KDE ? kde(r) : qtct(r);
 }
