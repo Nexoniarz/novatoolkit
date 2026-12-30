@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 namespace {
 
@@ -835,19 +836,32 @@ void N_Theme::add_folder(const char *path) {
 }
 
 N_Theme *N_Theme::named(const char *id, std::string *error) {
-  static std::map<std::string, N_Theme *> *known = new std::map<std::string, N_Theme *>;   // (windows may draw at exit)
+  struct Known { N_Theme *theme; std::string path; time_t written; long long size; };
+  static std::map<std::string, Known> *known = new std::map<std::string, Known>;   // (windows may draw at exit)
   const std::string s = id ? id : "";
   if (s == "reliefui") return &n_theme_relief();
   if (!good_id(s)) { if (error) *error = "\"" + s + "\" can't be a theme's id"; return 0; }
-  std::map<std::string, N_Theme *>::iterator i = known->find(s);
-  if (i != known->end()) return i->second;
+  // A file that was changed, removed or put in front of another one is read again. The theme made of
+  // the old one stays: it may be in use.
+  Known now = { 0, "", 0, 0 };
+  for (const std::string &folder : folders()) {
+    struct stat st;
+    const std::string path = folder + "/" + s + SUFFIX;
+    if (n_stat(path.c_str(), &st)) continue;
+    now.path = path; now.written = st.st_mtime; now.size = (long long)st.st_size;
+    break;
+  }
+  std::map<std::string, Known>::iterator i = known->find(s);
+  if (i != known->end() && i->second.path == now.path && i->second.written == now.written && i->second.size == now.size)
+    return i->second.theme;
   Loader l;
   Node tree;
   bool ok = l.named(s, tree);
   N_Theme *t = made(l, ok, tree, error);
   if (!t) return 0;
   if (!*t->name()) t->name(s.c_str());
-  (*known)[s] = t;
+  now.theme = t;
+  (*known)[s] = now;
   return t;
 }
 

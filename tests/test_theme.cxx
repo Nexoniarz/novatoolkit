@@ -235,6 +235,10 @@ TEST(theme_folders) {
   CHECK_EQ(mine->accent_in(RELIEF_DARK), 0x006a6a);
   CHECK_EQ(mine->style(N_PART_KEY).radius, (int)N_Part_Style::PILL);
   CHECK(mine == N_Theme::named("mine"));
+  write_theme("mine.theme.json", "{\"name\":\"Mine\",\"extends\":\"material\",\"palette\":{\"primary\":\"#00aa00\"},\"description\":\"Changed\"}");
+  N_Theme *changed = N_Theme::named("mine", &error);
+  CHECK(changed && changed != mine && changed->accent_in(RELIEF_DARK) == 0x00aa00);
+  CHECK_EQ(mine->accent_in(RELIEF_DARK), 0x006a6a);  // (somebody may still use it)
   N_Theme *flat = N_Theme::named("flat", &error);
   CHECK(flat && flat->radius_px(RELIEF_RADIUS_KEY, 9) == 1 && flat->style(N_PART_KEY).drawing == N_Part_Style::FLAT);
   CHECK(!N_Theme::named("broken", &error) && error.find("line 2") != std::string::npos && error.find("nowhere") != std::string::npos);
@@ -390,6 +394,28 @@ static N_Color pixel(int x, int y) {
 }
 
 // A part's style changes what is on the screen, and high contrast brings readable colours back.
+// A key that is as large as a card, in a style with keys like pills, would be a circle.
+TEST(theme_large_pill) {
+  Plain p;
+  if (!Ntk::is_scheme("relief")) return;
+  N_Theme *t = must("{\"base\":\"light\",\"parts\":{\"key\":{\"radius\":\"pill\",\"fill\":\"#ff0000\",\"edge\":0}}}");
+  if (!t) return;
+  N_Theme::use(t);
+  N_Double_Window win(320, 200);
+  win.color(n_rgb_color(0, 0, 255));
+  N_Button card(0, 0, 160, 150, ""), pill(180, 0, 120, 40, "");
+  card.clear_visible_focus();
+  pill.clear_visible_focus();
+  win.end();
+  show(&win);
+  win.make_current();
+  CHECK_EQ(pixel(12, 12) >> 8, 0xff0000u);    // in the card
+  CHECK_EQ(pixel(183, 3) >> 8, 0x0000ffu);    // beside the pill
+  win.hide();
+  N_Theme::use(0);
+  delete t;
+}
+
 TEST(theme_styles_are_drawn) {
   Plain p;
   if (!Ntk::is_scheme("relief")) return;

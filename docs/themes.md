@@ -221,7 +221,7 @@ light key and lightens a dark one. `"none"` is nothing. Roles follow the accent 
 | `slider` | `track`, `fill` (the track), `mark` (the handle), `mark-size`, `edge` and `edge-color` (a ring around the handle) | `on` (the filled part), `press` |
 | `focus-ring` | `edge`, `edge-color` | |
 
-- `radius` is in pixels, or `"pill"`; `edge`, `bottom` (a line along the bottom, following the corners)
+- `radius` is in pixels, or `"pill"` (what is as large as a card gets the corners of a plane then); `edge`, `bottom` (a line along the bottom, following the corners)
   and `track` are in pixels.
 - `width` is in percent of the switch's height, `mark-size` in percent of the part's.
 - A state is an object with what is different in it: `"hover": { "fill": "text 8%" }`. NTK

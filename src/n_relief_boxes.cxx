@@ -197,8 +197,16 @@ double n_relief_corner(double r) {
 double n_relief_button_radius(int w, int h) {
   const N_Part_Style &s = N_Theme::current().style(N_PART_KEY);
   if (s.drawing == N_Part_Style::RELIEF || s.radius < 0) return n_relief_key_radius(w, h);
-  double most = (w < h ? w : h) / 2.0;
-  return s.radius < most ? s.radius : most;
+  return n_relief_style_radius(s.radius, w, h);
+}
+
+// A style's own radius for a key or well of this size. As a pill, a tile as large as a card
+// would be a circle, and what is in it would stick out: it has a card's corners.
+double n_relief_style_radius(int radius, double w, double h) {
+  double small = w < h ? w : h;
+  if (radius == N_Part_Style::PILL && small > 1.5 * N_Relief::size(RELIEF_CONTROL_LARGE))
+    radius = N_Relief::radius(RELIEF_RADIUS_PLANE);
+  return radius < small / 2 ? radius : small / 2;
 }
 
 // What a widget has by itself is the window's colour: a key's face is another one.

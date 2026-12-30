@@ -77,6 +77,7 @@ void n_relief_quiet_key(double x, double y, double w, double h, double r, N_Colo
                         bool active, int lip, double hover, N_Color under);
 N_Color n_relief_key_hover(N_Color fill);        // that key under the pointer
 double n_relief_key_radius(int w, int h);        // smaller keys have smaller corners
+double n_relief_style_radius(int radius, double w, double h); // a style's own, or PILL
 double n_relief_corner(double r);                // corners of small things: r, or less if the theme is squarer
 double n_relief_button_radius(int w, int h);     // a key's corners, which the theme can make rounder
 

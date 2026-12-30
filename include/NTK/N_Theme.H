@@ -175,7 +175,7 @@ public:
     ID.theme.json in the folders for themes (see docs/themes.md). */
   static std::vector<Info> list();
   /** The theme with this id, or 0; \p error then says why. NTK owns it and keeps it, so asking
-    again gives the same one. */
+    again gives the same one, until its file is changed. */
   static N_Theme *named(const char *id, std::string *error = 0);
   /** Looks for themes in this folder, too, before the system's: an app brings its own this way. */
   static void add_folder(const char *path);

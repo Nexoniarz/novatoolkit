@@ -248,7 +248,7 @@ static void face(const Now &n, double x, double y, double w, double h, double r,
 // ------------------------------------------------------------------ parts
 
 static double usual_radius(const N_Part_Style &s, double r, double w, double h) {
-  if (r < 0) r = s.radius >= 0 ? s.radius : n_relief_key_radius((int)w, (int)h);
+  if (r < 0) r = s.radius >= 0 ? n_relief_style_radius(s.radius, w, h) : n_relief_key_radius((int)w, (int)h);
   return corners(r, w, h);
 }
 
