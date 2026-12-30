@@ -27,6 +27,7 @@ means that it only repairs that release: 26.12.01.01.
 - **Fixed:** `N_Browser` counted its height wrong after the theme or font changed; `line_box()` ignored `linespacing()`.
 - **Fixed:** on X11, programs follow a changed `Xft.dpi` at once, and hear `NTK_SCREEN_CONFIGURATION_CHANGED`, as the screen
   has another size in their units.
+- **Fixed:** a submenu without room at the edge of the screen opens at the other side of its menu, not over it.
 - **Fixed:** `N_Icon` takes a larger PNG where the screen is scaled, and makes it smaller from all of its pixels. Icons
   without an SVG were blurred or full of steps there.
 - **Fixed:** a name typed into `N_File_Chooser` is one in the folder it shows, not in the one the program was started in.

@@ -10,12 +10,15 @@
 #include <NTK/N_Motion.H>
 #include <NTK/N_Input.H>
 #include <NTK/N_Choice.H>
+#include <NTK/N_Menu_Item.H>
 #include <NTK/N_Relief.H>
 #include <NTK/n_draw.H>
 #include <algorithm>
 #include <memory>
 #include <stdlib.h>
 #include <string>
+#include <utility>
+#include <vector>
 
 TEST(segmented_sizes_and_chooses) {
   N_Double_Window win(600, 100);
@@ -228,4 +231,44 @@ TEST(what_comes_and_goes) {
   CHECK(wait_until([&] { double v = N_Motion::appear(b, 7, true); CHECK(v >= last); last = v; return v >= 1; }));
   CHECK(N_Motion::appear(b, 7, false) > 0);
   CHECK(wait_until([&] { return N_Motion::appear(b, 7, false) <= 0; }));
+}
+
+// The menus that are open, the first one first, as {left, right}.
+static std::vector<std::pair<int, int>> open_menus() {
+  std::vector<std::pair<int, int>> out;
+  for (N_Window *w = Ntk::first_window(); w; w = Ntk::next_window(w))
+    if (w->menu_window() && w->w() > 1) out.insert(out.begin(), {w->x(), w->x() + w->w()});
+  return out;
+}
+
+TEST(submenu_does_not_cover_its_menu) {
+  N_Double_Window win(200, 100);
+  win.end();
+  show(&win);
+  int X, Y, W, H;
+  Ntk::screen_work_area(X, Y, W, H, win.screen_num());
+  N_Menu_Item items[] = {{"New figures", 0, 0, 0, NTK_SUBMENU}, {"Fast"}, {"Normal"}, {0}, {"Always on top"}, {0}};
+  static std::vector<std::pair<int, int>> seen;
+  for (const int at : {X + W - 40, X + 10}) {
+    seen.clear();
+    Ntk::add_timeout(0.1, [](void *w) {
+      for (const int k : {NTK_Down, NTK_Right}) {
+        Ntk::e_keysym = k;
+        Ntk::handle(NTK_KEYBOARD, (N_Window *)w);
+      }
+    }, &win);
+    Ntk::add_timeout(0.4, [](void *w) {
+      seen = open_menus();
+      for (int i = 0; i < 2; ++i) {
+        Ntk::e_keysym = NTK_Escape;
+        Ntk::handle(NTK_KEYBOARD, (N_Window *)w);
+      }
+    }, &win);
+    // where the pointer is on the screen decides where it opens
+    Ntk::e_x_root = at; Ntk::e_y_root = Y + 50; Ntk::e_x = at - win.x(); Ntk::e_y = Y + 50 - win.y();
+    items->pulldown(at - win.x(), Y + 50 - win.y(), 1, 1);
+    CHECK_EQ((int)seen.size(), 2);
+    if (seen.size() == 2) CHECK(seen[0].second <= seen[1].first + 1 || seen[1].second <= seen[0].first + 1);
+    for (const auto &m : seen) CHECK(m.first >= X && m.second <= X + W);
+  }
 }

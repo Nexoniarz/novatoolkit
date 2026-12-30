@@ -369,7 +369,7 @@ menutitle::menutitle(int X, int Y, int W, int H, const N_Menu_Item* L, bool inba
 
 menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
                        const N_Menu_Item* picked, const N_Menu_Item* t,
-                       int menubar, int menubar_title, int right_edge)
+                       int menubar, int menubar_title, int other_side)
   : window_with_items(X, Y, Wp, Hp, m)
 {
   int scr_x, scr_y, scr_w, scr_h;
@@ -379,7 +379,6 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
   offset_y = 0;
   int n = N_Window_Driver::menu_parent()->screen_num();
   N_Window_Driver::driver(this)->menu_window_area(scr_x, scr_y, scr_w, scr_h, n);
-  if (!right_edge || right_edge > scr_x+scr_w) right_edge = scr_x+scr_w;
 
   if (m) m = m->first(); // find the first item that needs to be rendered
   drawn_selected = -1;
@@ -462,11 +461,12 @@ menuwindow::menuwindow(const N_Menu_Item* m, int X, int Y, int Wp, int Hp,
     else if (Wp || selected < 0) X += Wp - W;
   }
 
-  if (X < scr_x) X = scr_x;
-  // this change improves popup submenu positioning at right screen edge,
-  // but it makes right_edge argument useless
-  //if (X > scr_x+scr_w-W) X = right_edge-W;
+  // A submenu that has no room beside its menu goes to the other side of it, not
+  // over it, unless there is still less room.
+  if (other_side && n_rtl && X < scr_x && other_side+W <= scr_x+scr_w) X = other_side;
+  if (other_side && !n_rtl && X > scr_x+scr_w-W && other_side-W >= scr_x) X = other_side-W;
   if (X > scr_x+scr_w-W) X = scr_x+scr_w-W;
+  if (X < scr_x) X = scr_x;
   x(X); w(W);
   h((numitems ? itemheight*numitems-4 : 0)+2*BW+3);
   if (selected >= 0) {
@@ -1155,7 +1155,7 @@ const N_Menu_Item* N_Menu_Item::pulldown(
         title = 0;
       }
       if (initial_item) { // bring up submenu containing initial item:
-        menuwindow* n = new menuwindow(menutable,X,Y,W,H,initial_item,title,0,0,cw.x());
+        menuwindow* n = new menuwindow(menutable,X,Y,W,H,initial_item,title);
         pp.p[pp.nummenus++] = n;
         if (pp.nummenus >= 2) pp.p[pp.nummenus-1]->origin = pp.p[pp.nummenus-2];
         // move all earlier menus to line up with this new one:
@@ -1184,7 +1184,7 @@ const N_Menu_Item* N_Menu_Item::pulldown(
         while (pp.nummenus > pp.menu_number+1) delete pp.p[--pp.nummenus];
         pp.p[pp.nummenus++]= new menuwindow(menutable, nX, nY,
                                           title?1:0, 0, 0, title, 0, menubar,
-                                            (title ? 0 : cw.x()) );
+                                            title ? 0 : n_rtl ? cw.x()+cw.w() : cw.x());
         if (pp.nummenus >= 2 && pp.p[pp.nummenus-2]->itemheight) {
           pp.p[pp.nummenus-1]->origin = pp.p[pp.nummenus-2];
         }
