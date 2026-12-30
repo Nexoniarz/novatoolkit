@@ -19,6 +19,8 @@
 #include <NTK/N_PNG_Image.H>
 #include <NTK/Ntk.H>
 #include <NTK/n_draw.H>
+#include "n_resampled.H"
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -76,21 +78,51 @@ static void ready_bases() {
   if (is_dir("/usr/share/pixmaps")) add(bases, "/usr/share/pixmaps");
 }
 
+static void forget_places();             // of the themes' folders in the bases
+
 void N_Icon::add_folder(const char *folder) {
   if (!folder) return;
   add(extra, folder);
   bases_ready = false;                 // rebuild, the app's folders first
   for (int i = 0; i < bases.n; i++) free(bases.v[i]);
   bases.n = 0;
+  forget_places();
 }
 
 // ------------------------------------------------------------------ themes
 
 enum { FIXED, SCALABLE, THRESHOLD };
-struct Dir { char *path; int size, scale, min, max, threshold, type; };
+// The next line of f without its end, of any length: hicolor lists its
+// folders in one of more than 10000 letters. *buf grows and is the caller's.
+static bool read_line(FILE *f, char **buf, size_t *cap) {
+  size_t n = 0;
+  while (true) {
+    if (*cap - n < 2) {
+      size_t larger = *cap ? 2 * *cap : 4096;
+      char *b = (char *)realloc(*buf, larger);
+      if (!b) return false;
+      *buf = b; *cap = larger;
+    }
+    size_t room = *cap - n;
+    if (!fgets(*buf + n, room > INT_MAX ? INT_MAX : (int)room, f)) break;
+    n += strlen(*buf + n);
+    if (n && (*buf)[n - 1] == '\n') break;
+    if (n + 1 < *cap) break;                    // the end of the file, or a NUL in it
+  }
+  if (!n) return false;
+  (*buf)[strcspn(*buf, "\r\n")] = 0;
+  return true;
+}
+
+struct Dir { char *path; int size, scale, min, max, threshold, type; bool *there; };   // there: in which of the bases
 struct Theme { char *name; Dir *dirs; int ndirs; StrList inherits; bool found; };
 static Theme **themes = 0;      // each kept in place: lookups hold pointers
 static int nthemes = 0;
+
+static void forget_places() {
+  for (int i = 0; i < nthemes; i++)
+    for (int k = 0; k < themes[i]->ndirs; k++) { free(themes[i]->dirs[k].there); themes[i]->dirs[k].there = 0; }
+}
 
 static Theme *load_theme(const char *name) {
   for (int i = 0; i < nthemes; i++) if (!strcmp(themes[i]->name, name)) return themes[i];
@@ -104,11 +136,11 @@ static Theme *load_theme(const char *name) {
     FILE *f = fopen(p, "r");
     if (!f) continue;
     t.found = true;
-    char line[4096];
+    char *line = 0;
+    size_t line_cap = 0;
     Dir *cur = 0;
     bool main = false;
-    while (fgets(line, sizeof(line), f)) {
-      line[strcspn(line, "\r\n")] = 0;
+    while (read_line(f, &line, &line_cap)) {
       if (line[0] == '[') {
         char *e = strchr(line, ']');
         if (!e) continue;
@@ -135,7 +167,7 @@ static Theme *load_theme(const char *name) {
             if (have) continue;
             t.dirs = (Dir *)realloc(t.dirs, (t.ndirs + 1) * sizeof(Dir));
             Dir &d = t.dirs[t.ndirs++];
-            d.path = strdup(x); d.size = 0; d.scale = 1; d.min = d.max = 0; d.threshold = 2; d.type = THRESHOLD;
+            d.path = strdup(x); d.size = 0; d.scale = 1; d.min = d.max = 0; d.threshold = 2; d.type = THRESHOLD; d.there = 0;
           }
           free(c);
         }
@@ -148,6 +180,7 @@ static Theme *load_theme(const char *name) {
         else if (!strcmp(k, "Type")) cur->type = !strcmp(v, "Fixed") ? FIXED : !strcmp(v, "Scalable") ? SCALABLE : THRESHOLD;
       }
     }
+    free(line);
     fclose(f);
   }
   for (int i = 0; i < t.ndirs; i++) {
@@ -178,7 +211,17 @@ static char *in_theme(Theme *t, const char *name, int size) {
     // at equal distance prefer scalable (sharp at any size), then bigger
     int score = dist * 4 + (d.type == SCALABLE ? 0 : (d.size >= size ? 1 : 2));
     if (score >= best_d) continue;
+    // hicolor has hundreds of folders, and hardly any of them are in each base:
+    // looking there for every icon took longer than drawing it.
+    if (!d.there) {
+      d.there = (bool *)calloc(bases.n ? bases.n : 1, sizeof(bool));
+      for (int b = 0; d.there && b < bases.n; b++) {
+        snprintf(p, sizeof(p), "%s/%s/%s", bases.v[b], t->name, d.path);
+        d.there[b] = is_dir(p);
+      }
+    }
     for (int b = 0; b < bases.n; b++) {
+      if (d.there && !d.there[b]) continue;
       for (int e = 0; e < 2; e++) {
         snprintf(p, sizeof(p), "%s/%s/%s/%s%s", bases.v[b], t->name, d.path, name, ext[e]);
         if (is_file(p)) { free(best); best = strdup(p); best_d = score; goto next_dir; }
@@ -332,7 +375,7 @@ static char *recolor(const char *svg, unsigned rgb) {
 
 // A picture of w x h pixels made of all the pixels of a larger one (or in
 // between those of a smaller one). Scaling while drawing looks at too few.
-static N_Image *resampled(N_RGB_Image *from, int w, int h) {
+N_RGB_Image *n_resampled(const N_RGB_Image *from, int w, int h) {
   int fw = from->data_w(), fh = from->data_h(), d = from->d();
   if (!from->array || fw <= 0 || fh <= 0 || d < 1 || d > 4 || (fw == w && fh == h)) return 0;
   int line = from->ld() ? from->ld() : fw * d;
@@ -397,7 +440,7 @@ class N_Icon_Image : public N_Image {
     if (png->fail()) return png;
     int most = png->data_w() > png->data_h() ? png->data_w() : png->data_h();
     int w = png->data_w() * pixels / most, h = png->data_h() * pixels / most;
-    N_Image *exact = resampled(png, w > 0 ? w : 1, h > 0 ? h : 1);
+    N_Image *exact = n_resampled(png, w > 0 ? w : 1, h > 0 ? h : 1);
     if (!exact) return png;
     delete png;
     return exact;
