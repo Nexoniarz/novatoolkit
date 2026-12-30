@@ -220,7 +220,10 @@ TEST(icon_png_is_sharp_on_a_scaled_screen) {
   mkdir(theme.c_str(), 0700);
   FILE *f = fopen((theme + "/index.theme").c_str(), "w");
   if (!f) { CHECK(!"a file"); return; }
-  fputs("[Icon Theme]\nName=x\nDirectories=16,64\n[16]\nSize=16\nType=Fixed\n[64]\nSize=64\nType=Fixed\n", f);
+  std::string many;                                                     // hicolor's list is as long as this
+  for (int i = 0; i < 2000; i++) many += "none" + std::to_string(i) + ",";
+  fputs(("[Icon Theme]\nName=x\nDirectories=" + many + "16,64\n").c_str(), f);
+  fputs("[16]\nSize=16\nType=Fixed\n[64]\nSize=64\nType=Fixed\n", f);
   fclose(f);
   mkdir((theme + "/16").c_str(), 0700);
   mkdir((theme + "/64").c_str(), 0700);
@@ -245,5 +248,46 @@ TEST(icon_png_is_sharp_on_a_scaled_screen) {
   for (const char *file : { "/16/both.png", "/64/both.png", "/64/large.png", "/index.theme" }) unlink((theme + file).c_str());
   for (const char *folder : { "/16", "/64", "" }) rmdir((theme + folder).c_str());
   rmdir(dir);
+}
+
+// ---- pictures inside SVG files
+
+#include <NTK/N_SVG_Image.H>
+
+static void svg_pixel(const char *svg, int x, int y, uchar *rgba) {     // of a drawing of 8x8, in 16x16 pixels
+  N_SVG_Image img(NULL, svg);
+  CHECK(!img.fail());
+  img.resize(16, 16);
+  if (!img.array) { CHECK(!"pixels"); return; }
+  memcpy(rgba, img.array + (y * 16 + x) * 4, 4);
+}
+
+// One red pixel, as a PNG file
+#define RED_PNG "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1Pe\n AAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+
+TEST(svg_embedded_pictures) {
+  const char *svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">"
+    "<rect width=\"8\" height=\"8\" fill=\"#0000ff\"/>"
+    "<image x=\"2\" y=\"2\" xlink:href=\"" RED_PNG "\" width=\"4\" height=\"4\" preserveAspectRatio=\"none\"/>"
+    "<rect x=\"4\" width=\"4\" height=\"8\" fill=\"#00ff00\"/></svg>";
+  uchar p[4] = { 0, 0, 0, 0 };
+  svg_pixel(svg, 1, 1, p);
+  CHECK(p[0] == 0 && p[1] == 0 && p[2] == 255 && p[3] == 255);          // what is below it
+  svg_pixel(svg, 6, 6, p);
+  CHECK(p[0] == 255 && p[1] == 0 && p[2] == 0 && p[3] == 255);          // the picture
+  svg_pixel(svg, 10, 6, p);
+  CHECK(p[0] == 0 && p[1] == 255 && p[2] == 0);                         // what is over it
+}
+
+TEST(svg_embedded_pictures_broken) {
+  uchar p[4];
+  for (const char *image : { "<image", "<image href=\"", "<image href=\"data:image/png;base64,\"/>", "<image href='data:image/png;base64,AAAA'/>",
+                             "<image href=\"/etc/passwd\"/>", "<image width=\"9\" height=\"9\"/>", "<image href=\"" RED_PNG "\"",
+                             "<image width=\"1e30\" height=\"1e30\" href=\"" RED_PNG "\"/>", "<image></image>" }) {
+    p[2] = 0;
+    svg_pixel((std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"><rect width=\"8\" height=\"8\" fill=\"#0000ff\"/>") +
+               image + "</svg>").c_str(), 1, 1, p);
+    CHECK(p[2] == 255);                                                 // the rest is drawn
+  }
 }
 #endif

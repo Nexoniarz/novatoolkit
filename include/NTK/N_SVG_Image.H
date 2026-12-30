@@ -38,7 +38,7 @@ struct NSVGimage;
  The N_SVG_Image class draws images computed by \c nanosvg with the following known limitations
 
   - text between \c <text\> and </text\> marks,
-  - \c image elements, and
+  - \c image elements, unless they contain a PNG or JPEG file themselves, and
   - <use\> statements
 
  are not rendered.
@@ -137,6 +137,8 @@ private:
   typedef struct {
     NSVGimage* svg_image;
     int ref_count;
+    N_RGB_Image **pictures;     // the embedded ones, by their number
+    int npictures;
   } counted_NSVGimage;
   counted_NSVGimage* counted_svg_image_;
   bool rasterized_;
@@ -146,6 +148,7 @@ private:
   float average_weight_;
   float svg_scaling_(int W, int H);
   void rasterize_(int W, int H);
+  char *take_pictures_(const char *svg);
   void cache_size_(int &width, int &height) NTK_OVERRIDE;
   void init_(const char *name, const unsigned char *filedata, size_t length);
   N_SVG_Image(const N_SVG_Image *source);

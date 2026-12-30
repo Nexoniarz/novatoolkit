@@ -30,6 +30,9 @@ means that it only repairs that release: 26.12.01.01.
 - **Fixed:** a submenu without room at the edge of the screen opens at the other side of its menu, not over it.
 - **Fixed:** `N_Icon` takes a larger PNG where the screen is scaled, and makes it smaller from all of its pixels. Icons
   without an SVG were blurred or full of steps there.
+- **Fixed:** `N_Icon` read only 4096 letters of a theme's list of folders. That of `hicolor` can be longer, and the icons
+  of many programs weren't found.
+- **New:** `N_SVG_Image` draws PNG and JPEG pictures that are embedded in the file; icons made of them were empty.
 - **Fixed:** a name typed into `N_File_Chooser` is one in the folder it shows, not in the one the program was started in.
 - **Fixed:** `N_Grid::widget()` wrote past the end when given the row or column after the last one.
 - **Fixed:** functions given to `N_Task::post()` never ran in an app that had not used threads before.

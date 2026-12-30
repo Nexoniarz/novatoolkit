@@ -19,14 +19,20 @@
 #if defined(NTK_USE_SVG) || defined(NTK_DOXYGEN)
 
 #include <NTK/N_SVG_Image.H>
+#include <NTK/N_JPEG_Image.H>
+#include <NTK/N_PNG_Image.H>
 #include <NTK/N_Shared_Image.H>
 #include <NTK/n_utf8.h>
 #include <NTK/n_draw.H>
 #include <NTK/n_string_functions.h>
 #include "N_Screen_Driver.H"
 #include "N_System_Driver.H"
+#include "n_resampled.H"
 #include <stdio.h>
+#include <limits.h>
+#include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../third_party/nanosvg/nanosvg.h"
 #include "../third_party/nanosvg/nanosvgrast.h"
@@ -112,6 +118,8 @@ N_SVG_Image::N_SVG_Image(const N_SVG_Image *source) :
 N_SVG_Image::~N_SVG_Image() {
   if ( --counted_svg_image_->ref_count <= 0) {
     nsvgDelete(counted_svg_image_->svg_image);
+    for (int i = 0; i < counted_svg_image_->npictures; i++) delete counted_svg_image_->pictures[i];
+    free(counted_svg_image_->pictures);
     delete counted_svg_image_;
   }
 }
@@ -209,10 +217,139 @@ static int svg_inflate(uchar *src, size_t src_length, uchar *&dst, size_t &dst_l
 #endif // defined(HAVE_LIBZ)
 
 
+// ---- embedded pictures: <image href="data:image/png;base64,...">
+//
+// nanosvg skips them. Each becomes a rectangle with a name of ours, so that it
+// takes part in the drawing order and in transformations; rasterize_() then
+// draws the picture there instead.
+
+static const char picture_id[] = "ntk-embedded-";
+static const int most_pictures = 64;            // more isn't an icon but an attack
+
+static int base64_digit(char c) {
+  if (c >= 'A' && c <= 'Z') return c - 'A';
+  if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+  if (c >= '0' && c <= '9') return c - '0' + 52;
+  return c == '+' ? 62 : c == '/' ? 63 : -1;
+}
+
+// The bytes in [s, end), spaces between them skipped; to be freed.
+static uchar *base64_decoded(const char *s, const char *end, int *length) {
+  uchar *out = (uchar *)malloc((size_t)(end - s) / 4 * 3 + 3);
+  if (!out) return NULL;
+  size_t n = 0;
+  unsigned bits = 0;
+  int have = 0;
+  for (; s < end && *s != '='; s++) {
+    int v = base64_digit(*s);
+    if (v < 0) continue;
+    bits = (bits << 6 | (unsigned)v) & 0xffffff;
+    have += 6;
+    if (have >= 8) { have -= 8; out[n++] = (uchar)(bits >> have); }
+  }
+  if (n > INT_MAX) { free(out); return NULL; }
+  *length = (int)n;
+  return out;
+}
+
+static N_RGB_Image *embedded_picture(const char *s, const char *end) {
+  static const char png[] = "data:image/png;base64,", jpeg[] = "data:image/jpeg;base64,", jpg[] = "data:image/jpg;base64,";
+  size_t n = (size_t)(end - s);
+  bool is_png = n > strlen(png) && !strncmp(s, png, strlen(png));
+  if (!is_png && !(n > strlen(jpeg) && !strncmp(s, jpeg, strlen(jpeg))) && !(n > strlen(jpg) && !strncmp(s, jpg, strlen(jpg))))
+    return NULL;
+  const char *comma = (const char *)memchr(s, ',', n);
+  int length = 0;
+  uchar *bytes = base64_decoded(comma + 1, end, &length);
+  if (!bytes) return NULL;
+  N_RGB_Image *img = is_png ? (N_RGB_Image *)new N_PNG_Image(NULL, bytes, length) : (N_RGB_Image *)new N_JPEG_Image(NULL, bytes, length);
+  free(bytes);
+  if (img->fail() || !img->array) { delete img; return NULL; }
+  return img;
+}
+
+// Takes the pictures out of the text; the text to parse instead, to be freed,
+// or NULL if there are none.
+char *N_SVG_Image::take_pictures_(const char *svg) {
+  static const char tag[] = "<image";
+  if (!strstr(svg, tag)) return NULL;
+  counted_NSVGimage *c = counted_svg_image_;
+  // Each rectangle needs more letters than <image>, but no more than this.
+  char *out = (char *)malloc(strlen(svg) + most_pictures * 64 + 1), *o = out;
+  c->pictures = (N_RGB_Image **)calloc(most_pictures, sizeof(N_RGB_Image *));
+  if (!out || !c->pictures) { free(out); return NULL; }
+  while (const char *at = strstr(svg, tag)) {
+    memcpy(o, svg, (size_t)(at - svg)); o += at - svg;
+    const char *p = at + strlen(tag), *href = NULL, *value = NULL, *value_end = NULL, *end = NULL;
+    // its attributes; what is in quotes may hold any letter
+    while (*p && *p != '>') {
+      if (*p != '"' && *p != '\'') { p++; continue; }
+      const char *close = strchr(p + 1, *p);
+      if (!close) { p += strlen(p); break; }
+      const char *name = p;
+      while (name > at && strchr("= \t\r\n", name[-1])) name--;
+      const char *name_end = name;
+      while (name > at && !strchr(" \t\r\n\"'", name[-1])) name--;
+      size_t n = (size_t)(name_end - name);
+      if ((n == 4 && !strncmp(name, "href", n)) || (n == 10 && !strncmp(name, "xlink:href", n))) {
+        href = name; value = p + 1; value_end = close;
+      }
+      p = close + 1;
+    }
+    if (*p == '>') end = p;
+    N_RGB_Image *img = end && href && c->npictures < most_pictures ? embedded_picture(value, value_end) : NULL;
+    const char *rest = end ? end + 1 : p;
+    if (!img) {                                 // left out, as nanosvg would do
+      svg = rest;
+      continue;
+    }
+    if (end[-1] == '/') end--;
+    memcpy(o, "<rect", 5); o += 5;
+    memcpy(o, at + strlen(tag), (size_t)(href - at) - strlen(tag)); o += (size_t)(href - at) - strlen(tag);
+    memcpy(o, value_end + 1, (size_t)(end - value_end - 1)); o += end - value_end - 1;
+    o += snprintf(o, 64, " fill=\"#000\" stroke=\"none\" id=\"%s%d\"/>", picture_id, c->npictures);
+    c->pictures[c->npictures++] = img;
+    svg = rest;
+  }
+  strcpy(o, svg);
+  return out;
+}
+
+// Puts one colour over a pixel of 4 bytes that aren't multiplied with their opacity.
+static void put_over(uchar *under, const uchar *over, int alpha) {
+  if (alpha <= 0) return;
+  int below = under[3] * (255 - alpha), all = alpha * 255 + below;
+  for (int c = 0; c < 3; c++) under[c] = (uchar)((over[c] * alpha * 255 + under[c] * below + all / 2) / all);
+  under[3] = (uchar)((all + 127) / 255);
+}
+
+static void put_picture(uchar *to, int W, int H, const N_RGB_Image *img, const NSVGshape *place, double fx, double fy) {
+  const double x1 = floor(place->bounds[0] * fx + .5), y1 = floor(place->bounds[1] * fy + .5);
+  const double x2 = floor(place->bounds[2] * fx + .5), y2 = floor(place->bounds[3] * fy + .5);
+  // One far larger than the drawing would only cost memory.
+  if (!(x2 > x1 && y2 > y1 && x1 > -W && y1 > -H && x2 < 2.0 * W && y2 < 2.0 * H)) return;
+  const int left = (int)x1, top = (int)y1, w = (int)(x2 - x1), h = (int)(y2 - y1);
+  N_RGB_Image *sized = n_resampled(img, w, h);
+  if (!sized && (img->data_w() != w || img->data_h() != h)) return;
+  const N_RGB_Image *use = sized ? sized : img;
+  const int d = use->d(), line = use->ld() ? use->ld() : w * d;
+  for (int y = top < 0 ? -top : 0; y < h && top + y < H; y++)
+    for (int x = left < 0 ? -left : 0; x < w && left + x < W; x++) {
+      const uchar *p = use->array + (size_t)y * line + x * d;
+      const uchar rgb[3] = { p[0], d > 2 ? p[1] : p[0], d > 2 ? p[2] : p[0] };
+      const int alpha = d == 2 || d == 4 ? p[d - 1] : 255;
+      put_over(to + ((size_t)(top + y) * W + left + x) * 4, rgb, (int)(alpha * place->opacity + .5f));
+    }
+  delete sized;
+}
+
+
 void N_SVG_Image::init_(const char *name, const unsigned char *in_data, size_t length) {
   counted_svg_image_ = new counted_NSVGimage;
   counted_svg_image_->svg_image = NULL;
   counted_svg_image_->ref_count = 1;
+  counted_svg_image_->pictures = NULL;
+  counted_svg_image_->npictures = 0;
   to_desaturate_ = false;
   average_weight_ = 1;
   proportional = true;
@@ -287,7 +424,12 @@ void N_SVG_Image::init_(const char *name, const unsigned char *in_data, size_t l
       data = (uchar*)n_strdup((char*)in_data);
     }
   }
-  counted_svg_image_->svg_image = nsvgParse((char*)data, "px", 96);
+  if (char *without = take_pictures_((const char*)data)) {
+    counted_svg_image_->svg_image = nsvgParse(without, "px", 96);
+    free(without);
+  } else {
+    counted_svg_image_->svg_image = nsvgParse((char*)data, "px", 96);
+  }
   if (in_data != data) free(data);
   // Compared as floats, since what doesn't fit into an int can't be converted. NaN fails as well.
   const float most = 1e6f, svg_w = counted_svg_image_->svg_image->width, svg_h = counted_svg_image_->svg_image->height;
@@ -317,7 +459,32 @@ void N_SVG_Image::rasterize_(int W, int H) {
     fy = (double)H / counted_svg_image_->svg_image->height;
   }
   array = new uchar[W*H*4];
-  nsvgRasterizeXY(rasterizer, counted_svg_image_->svg_image, 0, 0, float(fx), float(fy), (uchar* )array, W, H, W*4);
+  if (!counted_svg_image_->npictures) {
+    nsvgRasterizeXY(rasterizer, counted_svg_image_->svg_image, 0, 0, float(fx), float(fy), (uchar* )array, W, H, W*4);
+  } else {
+    // What is before, between and after the pictures, one over the other.
+    const size_t bytes = (size_t)W * H * 4;
+    uchar *all = (uchar*)array, *layer = new uchar[bytes];
+    memset(all, 0, bytes);
+    NSVGimage part = *counted_svg_image_->svg_image;
+    for (NSVGshape *first = part.shapes; first;) {
+      NSVGshape *last = NULL, *picture = first;
+      while (picture && strncmp(picture->id, picture_id, strlen(picture_id))) { last = picture; picture = picture->next; }
+      if (last) {
+        last->next = NULL;
+        part.shapes = first;
+        nsvgRasterizeXY(rasterizer, &part, 0, 0, float(fx), float(fy), layer, W, H, W*4);
+        last->next = picture;
+        for (size_t i = 0; i < bytes; i += 4) put_over(all + i, layer + i, layer[i + 3]);
+      }
+      if (!picture) break;
+      const int number = atoi(picture->id + strlen(picture_id));
+      if (number >= 0 && number < counted_svg_image_->npictures && (picture->flags & NSVG_FLAGS_VISIBLE))
+        put_picture(all, W, H, counted_svg_image_->pictures[number], picture, fx, fy);
+      first = picture->next;
+    }
+    delete[] layer;
+  }
   alloc_array = 1;
   data((const char * const *)&array, 1);
   d(4);
