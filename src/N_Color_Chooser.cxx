@@ -191,14 +191,31 @@ int N_Color_Chooser::hsv(double H, double S, double V) {
 
 static void tohs(double x, double y, double& h, double& s) {
 #ifdef CIRCLE
-  x = 2*x-1;
-  y = 1-2*y;
-  s = sqrt(x*x+y*y); if (s > 1.0) s = 1.0;
-  h = (3.0/M_PI)*atan2(y,x);
+  x = 2*x-1; if (x < -1) x = -1; else if (x > 1) x = 1;
+  y = 1-2*y; if (y < -1) y = -1; else if (y > 1) y = 1;
+  // The circle is stretched to the corners: each point of the square is another colour.
+  double u = x*sqrt(1-y*y/2), v = y*sqrt(1-x*x/2);
+  s = sqrt(u*u+v*v); if (s > 1.0) s = 1.0;
+  h = (3.0/M_PI)*atan2(v,u);
   if (h<0) h += 6.0;
 #else
   h = fmod(6.0*x,6.0); if (h < 0.0) h += 6.0;
   s = 1.0-y; if (s < 0.0) s = 0.0; else if (s > 1.0) s = 1.0;
+#endif
+}
+
+// The other way: where a colour is, from 0 to 1.
+static void from_hs(double h, double s, double &x, double &y) {
+#ifdef CIRCLE
+  const double u = cos(h*(M_PI/3.0))*s, v = sin(h*(M_PI/3.0))*s, k = 2*sqrt(2.0);
+  auto root = [](double a) { return a > 0 ? sqrt(a) : 0; };   // rounding can make it less than 0
+  const double X = .5*(root(2+u*u-v*v+k*u) - root(2+u*u-v*v-k*u));
+  const double Y = .5*(root(2-u*u+v*v+k*v) - root(2-u*u+v*v-k*v));
+  x = .5*(X+1);
+  y = .5*(1-Y);
+#else
+  x = h/6.0;
+  y = 1-s;
 #endif
 }
 
@@ -265,13 +282,9 @@ int Flcc_HueBox::handle_key(int key) {
   int h1 = h()-Ntk::box_dh(box())-6;
   N_Color_Chooser* c = (N_Color_Chooser*)parent();
 
-#ifdef CIRCLE
-  int X = int(.5*(cos(c->hue()*(M_PI/3.0))*c->saturation()+1) * w1);
-  int Y = int(.5*(1-sin(c->hue()*(M_PI/3.0))*c->saturation()) * h1);
-#else
-  int X = int(c->hue()/6.0*w1);
-  int Y = int((1-c->saturation())*h1);
-#endif
+  double fx, fy;
+  from_hs(c->hue(), c->saturation(), fx, fy);
+  int X = int(fx*w1), Y = int(fy*h1);
 
   switch (key) {
     case NTK_Up :
@@ -334,13 +347,9 @@ void Flcc_HueBox::draw() {
   n_draw_image(generate_image, this, x(), y(), w1, h1);
   well_round(this, x(), y(), w1, h1, N_Relief::radius(RELIEF_RADIUS_KEY));
   N_Color_Chooser* c = (N_Color_Chooser*)parent();
-#ifdef CIRCLE // as tohs(): the hue round the middle, the saturation out from it
-  int X = int(.5*(cos(c->hue()*(M_PI/3.0))*c->saturation()+1) * w1);
-  int Y = int(.5*(1-sin(c->hue()*(M_PI/3.0))*c->saturation()) * h1);
-#else
-  int X = int(c->hue()/6.0*w1);
-  int Y = int((1-c->saturation())*h1);
-#endif
+  double fx, fy;
+  from_hs(c->hue(), c->saturation(), fx, fy);
+  int X = int(fx*w1), Y = int(fy*h1);
   px = within(X, HANDLE + 1, w1 - HANDLE - 1);   // all of it inside
   py = within(Y, HANDLE + 1, h1 - HANDLE - 1);
   n_push_clip(x(), y(), w1, h1);

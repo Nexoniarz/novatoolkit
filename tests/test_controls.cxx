@@ -1,5 +1,7 @@
 // N_Segmented, N_Slider_Field, N_Color_Button
 #include "test.h"
+#include <NTK/math.h>
+#include <NTK/N_Color_Chooser.H>
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Segmented.H>
 #include <NTK/N_Slider_Field.H>
@@ -274,4 +276,31 @@ TEST(submenu_does_not_cover_its_menu) {
     if (seen.size() == 2) CHECK(seen[0].second <= seen[1].first + 1 || seen[1].second <= seen[0].first + 1);
     for (const auto &m : seen) CHECK(m.first >= X && m.second <= X + W);
   }
+}
+
+// Each point of the square is a colour of its own, also in the corners, and the handle goes there.
+TEST(color_chooser_corners) {
+  N_Window win(300, 200);
+  N_Color_Chooser c(10, 10, 280, 180);
+  win.end();
+  show(&win);
+  N_Widget *box = c.child(0);
+  const double places[] = {.06, .3, .5, .7, .94};
+  double before = -1;
+  for (double at : places) {
+    if (at < .5) continue;
+    click_at(&win, box->x() + int(at * box->w()), box->y() + int(at * box->h()));
+    CHECK(c.saturation() > before);                // it goes on to the corner
+    before = c.saturation();
+  }
+  CHECK(before > .9);
+  for (double fx : places)
+    for (double fy : places) {
+      click_at(&win, box->x() + int(fx * box->w()), box->y() + int(fy * box->h()));
+      const double h = c.hue(), s = c.saturation();
+      key(&win, NTK_Right);
+      key(&win, NTK_Left);                         // the keys start where the handle is
+      const double off = fabs(sin((c.hue() - h) * M_PI / 6));
+      CHECK(off * s < .06 && fabs(c.saturation() - s) < .06);
+    }
 }
