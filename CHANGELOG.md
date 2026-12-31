@@ -22,6 +22,7 @@ means that it only repairs that release: 26.12.01.01.
   area. `N_Popover` does so too, `N_Scroll::content()` scrolls what is too high, `N_Grid::fit_all()` makes forms.
 - **Changed:** rows of `N_Browser`, `N_File_Browser`, `N_Check_Browser` and `N_Tree` have room around their text,
   which follows the theme and the density. They were only as high as the font.
+- **Fixed:** a window that can't be resized kept the size of the first time it was shown, where window managers follow its limits.
 - **Fixed:** in flat themes, lists drew over the upper border of their field. Check marks in an `N_Check_Browser` look like
   the theme's.
 - **Fixed:** `N_Browser` counted its height wrong after the theme or font changed; `line_box()` ignored `linespacing()`.

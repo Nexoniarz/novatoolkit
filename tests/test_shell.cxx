@@ -57,6 +57,22 @@ TEST(shell_window_changes_while_shown) {
   CHECK(win.shown());
 }
 
+// A window manager keeps to the limits: they were those of the first size.
+TEST(size_given_while_hidden) {
+  N_Shell_Window win(300, 50);
+  win.end();
+  show(&win);
+  win.hide();
+  win.size(200, 50);
+  show(&win);
+  int least = 0, most = 0;
+  win.get_size_range(&least, 0, &most, 0);
+#if !defined(__ANDROID__)
+  CHECK_EQ(least, 200);
+  CHECK_EQ(most, 200);
+#endif
+}
+
 #if defined(NTK_USE_X11)
 #include <X11/Xatom.h>
 static int screens_changed;

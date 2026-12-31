@@ -582,6 +582,8 @@ void N_Window::show() {
   if (!shown()) {
     n_layout_window(this);
     default_size_range();
+    // One that the user can't resize may have been given another size while it was hidden.
+    if (!is_resizable() && (minw_ != w() || minh_ != h())) size_range(w(), h(), w(), h());
   }
   pWindowDriver->show();
 }
