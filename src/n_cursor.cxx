@@ -76,8 +76,8 @@ void n_hide_cursor_while_typing(N_Window *w) {
   typing_hid_cursor = new N_Widget_Tracker(w);
 }
 
-// For the tests.
-bool n_cursor_is_hidden_by_typing() { return typing_hid_cursor != 0; }
+// For the tests. A window that is gone has no cursor to show again.
+bool n_cursor_is_hidden_by_typing() { return typing_hid_cursor && typing_hid_cursor->widget(); }
 
 // The mouse has moved. The field shows the cursor again when it is still below the mouse, but
 // it may be gone, as the one for a file's new name is after Enter: then nobody else would.

@@ -128,6 +128,7 @@ static void send_crossing(N_Window *w, int type) {
 }
 
 TEST(mouse_gone_to_another_program) {
+  if (!n_x11_display()) return;                // on Wayland
   N_Window win(200, 100);
   N_Button button(0, 0, 200, 100);
   win.end();
