@@ -2,7 +2,7 @@
 // Docking panels round a view: drag a panel by its title to move it, let go
 // away from the dock to give it a window of its own, drag that back to dock it.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

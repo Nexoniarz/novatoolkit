@@ -1,7 +1,7 @@
 //
 // ReliefUI for other toolkits: the colours as GTK, KDE and Qt read them.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

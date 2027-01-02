@@ -1,7 +1,7 @@
 //
 // Layouts: a dialog that is as large as its texts need, in any language, theme and density.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

@@ -1,7 +1,7 @@
 //
 // The text field that has the keyboard. See n_field.h.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

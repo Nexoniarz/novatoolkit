@@ -7,7 +7,7 @@
 // usual drawing functions. OpenGL ES has no glBegin() and the like, which is why
 // this replaces src/N_Gl_Window.cxx here, and why gl_draw() and GLUT are missing.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

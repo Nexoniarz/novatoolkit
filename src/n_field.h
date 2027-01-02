@@ -2,7 +2,7 @@
 // The text field that has the keyboard, as input methods and keyboards on the
 // screen want to know it (Wayland, Android).
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

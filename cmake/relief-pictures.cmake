@@ -7,7 +7,7 @@
 # tests/relief/. tests/test_relief.cxx draws them with NTK. Run it after
 # relief-sync.cmake. Needs Chrome or Chromium (-DCHROME=... if it isn't found).
 #
-# Copyright 2026 by the NovaToolkit authors.
+# Copyright 2026-2027 by the NovaToolkit authors.
 #
 
 if(NOT FROM OR NOT EXISTS "${FROM}/dist/css/reliefui.css")

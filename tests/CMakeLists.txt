@@ -6,7 +6,7 @@
 #   ctest --preset default -R sway                      on one
 #   NTK_TESTS="view task" ctest --preset default        only tests with these words in their names
 #
-# Copyright 2026 by the NovaToolkit authors.
+# Copyright 2026-2027 by the NovaToolkit authors.
 #
 
 if(ANDROID)

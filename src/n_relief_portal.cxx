@@ -2,7 +2,7 @@
 // The relief scheme follows the desktop: dark mode, accent colour, contrast
 // and reduced motion, from the freedesktop portal (Linux, BSD).
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

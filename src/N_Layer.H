@@ -3,7 +3,7 @@
 // than NTK draws: OpenGL, Vulkan, Metal. They lay it over their own scene. It
 // is drawn like any window of this platform, so everything works on it.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

@@ -4,7 +4,7 @@
 #
 #   cmake -DFROM=themes -DTO=n_themes_embedded.cxx -P cmake/embed-themes.cmake
 #
-# Copyright 2026 by the NovaToolkit authors.
+# Copyright 2026-2027 by the NovaToolkit authors.
 #
 
 file(GLOB FILES "${FROM}/*.theme.json")

@@ -2,7 +2,7 @@
 // NTK's widgets for TalkBack and other assistive technology. What they are
 // comes from N_Accessible (n_android_a11y.cxx).
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

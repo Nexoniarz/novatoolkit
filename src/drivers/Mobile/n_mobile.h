@@ -2,7 +2,7 @@
 // What Android and iOS have in common: one view with NTK's windows in it, and a
 // main() that doesn't run in the system's own thread.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

@@ -2,7 +2,7 @@
 // What NTK draws on: a bitmap. All numbers are pixels. Called from NTK's thread
 // (N_Android_Graphics_Driver.cxx).
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

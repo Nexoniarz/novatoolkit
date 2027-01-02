@@ -39,13 +39,13 @@
 /**@{*/
 
 /** The year, without the century. */
-#define NTK_MAJOR_VERSION        26
+#define NTK_MAJOR_VERSION        27
 
 /** The month. */
-#define NTK_MINOR_VERSION        12
+#define NTK_MINOR_VERSION        1
 
 /** Which release of that month, from 1. */
-#define NTK_RELEASE_VERSION      2
+#define NTK_RELEASE_VERSION      1
 
 /** Which repair of that release, or 0 for the release itself. Programs needn't
     be compiled again for it. */

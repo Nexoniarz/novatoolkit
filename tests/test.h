@@ -1,7 +1,7 @@
 //
 // NTK's automated tests: checks, and a pretend user.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 //   TEST(button_clicks) {
 //     ...

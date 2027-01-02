@@ -8,7 +8,7 @@
 # (https://github.com/Nexoniarz/ReliefUI) is the source of truth: change the tokens
 # there, build it, run this. Never edit the two files by hand.
 #
-# Copyright 2026 by the NovaToolkit authors.
+# Copyright 2026-2027 by the NovaToolkit authors.
 #
 # This library is free software. Distribution and use rights are outlined in
 # the file "COPYING" which should have been included with this file.

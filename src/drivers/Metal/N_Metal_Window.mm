@@ -6,7 +6,7 @@
 // view: Metal draws where nobody sees it, the result goes into the window's
 // picture, and the widgets are drawn there as in any window.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

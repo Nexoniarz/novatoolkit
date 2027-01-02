@@ -2,7 +2,7 @@
 // The app's one window on Android. NTK's windows are composed in its NtkView;
 // main() runs in a thread of its own.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

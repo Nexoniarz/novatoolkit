@@ -3,7 +3,7 @@
 // (Theme files are in n_theme_file.cxx. The parts are drawn in n_relief_boxes.cxx,
 // those of flat and bevelled styles in n_theme_parts.cxx.)
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

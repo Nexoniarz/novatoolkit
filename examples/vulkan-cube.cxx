@@ -2,7 +2,7 @@
 // Vulkan with NTK widgets on top: a cube you turn with the mouse or a finger.
 // gl-cube is the same with OpenGL, metal-cube with Metal.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.

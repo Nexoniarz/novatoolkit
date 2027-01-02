@@ -3,7 +3,7 @@
 Versions are dates: year, month, and which release of that month. A fourth part
 means that it only repairs that release: 26.12.01.01.
 
-## Unreleased
+## 27.01.01
 
 - **Removed:** what kept programs for FLTK 1.x and older toolkits compiling: the XForms library (`ntk::forms`,
   `NTK/forms.H`), GLUT (`NTK/glut.H`, `GL/glut.h`) and the options `NTK_BUILD_FORMS` and `NTK_INSTALL_LINKS`.

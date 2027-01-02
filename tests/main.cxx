@@ -2,7 +2,7 @@
 // ntk-tests: runs NTK's automated tests. ntk-tests [name...] runs those whose
 // names contain one of the words; without any, NTK_TESTS="word word" does the same.
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 
 #include "test.h"

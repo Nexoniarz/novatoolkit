@@ -2,7 +2,7 @@
 // Layouts: when they are done again, windows that fit their content, and groups with one.
 // (Rows and columns are in N_Flex.cxx, grids in N_Grid.cxx, natural sizes in n_natural_size.cxx.)
 //
-// Copyright 2026 by the NovaToolkit authors.
+// Copyright 2026-2027 by the NovaToolkit authors.
 //
 // This library is free software. Distribution and use rights are outlined in
 // the file "COPYING" which should have been included with this file.
