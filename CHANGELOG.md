@@ -24,6 +24,7 @@ means that it only repairs that release: 26.12.01.01.
   which follows the theme and the density. They were only as high as the font.
 - **Fixed:** shortcuts went to the window below the mouse, even when another one of the program had the keyboard: Escape did
   something there, and the active window stayed open.
+- **Fixed (Windows):** `n_stat()` gave wrong sizes and times of files, so a theme file that was changed wasn't read again.
 - **Fixed (X11):** a window of another program that came over ours, such as a game in full screen, left the widget below the mouse
   lit, or lit it up again with the next change of the focus, and its tooltip or popup came over that program.
 - **New: SVG pictures and icons have clip paths and masks.** They were left out, and an icon made with them was a plain square.

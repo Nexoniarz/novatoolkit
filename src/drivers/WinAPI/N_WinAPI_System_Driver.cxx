@@ -271,8 +271,24 @@ int N_WinAPI_System_Driver::flstat(const char *fnam, struct stat *b) {
   unsigned len = (unsigned)strlen(fnam);
   if (len > 0 && (fnam[len-1] == '/' || fnam[len-1] == '\\'))
     len--;
-  // convert filename and execute _wstat()
-  return _wstat(utf8_to_wchar(fnam, wbuf, len), (struct _stat *)b);
+  // What struct stat looks like depends on the compiler and on _FILE_OFFSET_BITS, so it isn't
+  // given to _wstat64(): the size and the times would be at other places.
+  struct _stat64 info;
+  const int ret = _wstat64(utf8_to_wchar(fnam, wbuf, len), &info);
+  if (ret != 0) return ret;
+  *b = {};
+  b->st_dev = info.st_dev;
+  b->st_ino = info.st_ino;
+  b->st_mode = info.st_mode;
+  b->st_nlink = info.st_nlink;
+  b->st_uid = info.st_uid;
+  b->st_gid = info.st_gid;
+  b->st_rdev = info.st_rdev;
+  b->st_size = static_cast<decltype(b->st_size)>(info.st_size);
+  b->st_atime = static_cast<decltype(b->st_atime)>(info.st_atime);
+  b->st_mtime = static_cast<decltype(b->st_mtime)>(info.st_mtime);
+  b->st_ctime = static_cast<decltype(b->st_ctime)>(info.st_ctime);
+  return 0;
 }
 
 char *N_WinAPI_System_Driver::getcwd(char *buf, int len) {
