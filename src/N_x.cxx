@@ -105,9 +105,9 @@ static void open_display_i(Display *d); // open display (internal)
 
 extern int n_send_system_handlers(void *e);
 
+extern N_Window* n_xmousewin;
 #if NTK_CONSOLIDATE_MOTION
 static N_Window* send_motion;
-extern N_Window* n_xmousewin;
 #endif
 
 static bool in_a_window; // true if in any of our windows, even destroyed ones
@@ -121,7 +121,12 @@ static void do_queued_events() {
     n_handle(xevent);
   }
   // we send NTK_LEAVE only if the mouse did not enter some other window:
-  if (!in_a_window) Ntk::handle(NTK_LEAVE, 0);
+  if (!in_a_window) {
+    // Forgotten first: n_fix_focus() would send NTK_ENTER to it with the next change of the focus,
+    // and what is under the old place of the mouse would light up below another program's window.
+    n_xmousewin = 0;
+    Ntk::handle(NTK_LEAVE, 0);
+  }
 #if NTK_CONSOLIDATE_MOTION
   else if (send_motion && send_motion == n_xmousewin) {
     send_motion = 0;

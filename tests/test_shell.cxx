@@ -1,6 +1,7 @@
 // N_Shell_Window: panels, docks, launchers. On sway they are layer surfaces, elsewhere
 // the place at the edges is up to NTK.
 #include "test.h"
+#include <NTK/N_Button.H>
 #include <NTK/N_Shell_Window.H>
 #include <NTK/platform.H>
 
@@ -105,5 +106,37 @@ TEST(scale_follows_the_size_of_text) {
   CHECK_EQ(Ntk::screen_scale(n), 1.f);
   Ntk::remove_handler(count_screens);
   XDeleteProperty(n_display, DefaultRootWindow(n_display), XA_RESOURCE_MANAGER);
+}
+#endif
+
+#if defined(NTK_USE_X11)
+void n_fix_focus();                                            // Ntk.cxx
+
+// What the X server tells a window when another program's comes over it, with the mouse where it is.
+static void send_crossing(N_Window *w, int type) {
+  XEvent e = {};
+  e.xcrossing.type = type;
+  e.xcrossing.display = n_display;
+  e.xcrossing.window = n_xid(w);
+  e.xcrossing.root = DefaultRootWindow(n_display);
+  e.xcrossing.x = e.xcrossing.y = 20;
+  e.xcrossing.detail = NotifyNonlinear;
+  e.xcrossing.same_screen = True;
+  XSendEvent(n_display, n_xid(w), False, NoEventMask, &e);
+  XSync(n_display, False);
+  for (int i = 0; i < 20; i++) Ntk::wait(0.01);
+}
+
+TEST(mouse_gone_to_another_program) {
+  N_Window win(200, 100);
+  N_Button button(0, 0, 200, 100);
+  win.end();
+  show(&win);
+  send_crossing(&win, EnterNotify);
+  CHECK(Ntk::belowmouse() == &button);
+  send_crossing(&win, LeaveNotify);
+  CHECK(Ntk::belowmouse() == 0);
+  n_fix_focus();                                             // as with every change of the focus
+  CHECK(Ntk::belowmouse() == 0);
 }
 #endif
