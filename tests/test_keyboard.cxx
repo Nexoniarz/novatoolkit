@@ -122,3 +122,36 @@ TEST(larger_text) {
   n_relief_system_text(1);
   CHECK(Ntk::screen_scale(0) > was * 0.99 && Ntk::screen_scale(0) < was * 1.01);
 }
+
+// The mouse rests on one window, and the other one has the keyboard.
+TEST(shortcuts_stay_in_the_window_with_the_keyboard) {
+  N_Window below(200, 100);
+  N_Button other(0, 0, 200, 100);
+  other.shortcut(NTK_Escape);
+  below.end();
+  N_Window active(200, 100);
+  N_Button own(0, 0, 200, 50);
+  own.shortcut('k');
+  active.end();
+  show(&below);
+  show(&active);
+  int pressed = 0, closed = 0, shortcuts = 0;
+  other.on([&] { pressed++; });
+  own.on([&] { shortcuts++; });
+  active.callback([](N_Widget *, void *count) { ++*(int*)count; }, &closed);
+  Ntk::belowmouse(&other);
+  char text[] = "k";
+  Ntk::e_text = text;
+  Ntk::e_length = 1;
+  Ntk::e_state = 0;
+  Ntk::e_keysym = 'k';
+  Ntk::handle(NTK_SHORTCUT, &active);
+  CHECK_EQ(shortcuts, 1);
+  text[0] = 27;
+  Ntk::e_keysym = NTK_Escape;
+  Ntk::belowmouse(&other);
+  Ntk::handle(NTK_SHORTCUT, &active);
+  CHECK_EQ(pressed, 0);
+  CHECK_EQ(closed, 1);
+  Ntk::belowmouse(nullptr);
+}

@@ -22,6 +22,8 @@ means that it only repairs that release: 26.12.01.01.
   area. `N_Popover` does so too, `N_Scroll::content()` scrolls what is too high, `N_Grid::fit_all()` makes forms.
 - **Changed:** rows of `N_Browser`, `N_File_Browser`, `N_Check_Browser` and `N_Tree` have room around their text,
   which follows the theme and the density. They were only as high as the font.
+- **Fixed:** shortcuts went to the window below the mouse, even when another one of the program had the keyboard: Escape did
+  something there, and the active window stayed open.
 - **Fixed:** a window that can't be resized kept the size of the first time it was shown, where window managers follow its limits.
 - **Fixed:** the handle of `N_Color_Chooser` moved in a circle, though its picture is a square: the corners had one colour each.
 - **Fixed:** in flat themes, lists drew over the upper border of their field. Check marks in an `N_Check_Browser` look like

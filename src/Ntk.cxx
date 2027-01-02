@@ -1596,6 +1596,10 @@ int Ntk::handle_(int e, N_Window* window)
 
     // Try it as shortcut, sending to mouse widget and all parents:
     wi = find_active(belowmouse()); // STR #3216
+    // The mouse may rest on another window of the program than the one that
+    // has the keyboard. Keys are not meant for that one: Escape would do
+    // something there, and the active window would stay open.
+    if (wi && window && wi->top_window() != window->top_window()) wi = 0;
     if (!wi) {
       wi = modal();
       if (!wi) wi = window;
