@@ -26,6 +26,9 @@ means that it only repairs that release: 26.12.01.01.
   something there, and the active window stayed open.
 - **Fixed (X11):** a window of another program that came over ours, such as a game in full screen, left the widget below the mouse
   lit, or lit it up again with the next change of the focus, and its tooltip or popup came over that program.
+- **New: SVG pictures and icons have clip paths and masks.** They were left out, and an icon made with them was a plain square.
+- **Fixed:** gradients in SVG pictures whose ends are given as numbers from 0 to 1 showed only their last colour, and one of a
+  single colour read beyond its end.
 - **Changed:** the theme `windows-classic` is now `retro`, after Motif and CDE, and has a dark and a black version too. The old
   id still works. Bevels are two pixels deep.
 - **Fixed:** the mouse cursor stayed hidden in the whole window when a text field went away after typing in it, such as that

@@ -344,6 +344,38 @@ static void put_picture(uchar *to, int W, int H, const N_RGB_Image *img, const N
 }
 
 
+static bool has_picture(const NSVGshape *shape) {
+  for (; shape; shape = shape->next)
+    if (!strncmp(shape->id, picture_id, strlen(picture_id))) return true;
+  return false;
+}
+
+// Takes away from a drawing what the clip paths and the masks around it cut off. One that is made
+// of things we don't draw cuts nothing: too much is better than an empty icon.
+static void cut(uchar *pixels, int W, int H, const NSVGimage *image, int number, NSVGrasterizer *rasterizer, double fx, double fy) {
+  const size_t bytes = (size_t)W * H * 4;
+  uchar *cutter = NULL;
+  for (; number > 0; number = image->layers[number - 1].parent) {
+    const NSVGlayer &layer = image->layers[number - 1];
+    for (int i = 0; i < 2; i++) {
+      NSVGshape *shapes = i ? layer.mask : layer.clip;
+      if (!shapes || has_picture(shapes)) continue;
+      if (!cutter) cutter = new uchar[bytes];
+      NSVGimage part = *image;
+      part.shapes = shapes;
+      nsvgRasterizeXY(rasterizer, &part, 0, 0, float(fx), float(fy), cutter, W, H, W * 4);
+      for (size_t at = 0; at < bytes; at += 4) {
+        const uchar *c = cutter + at;
+        // A mask lets through what is light in it (the weights of sRGB, in 1/256).
+        const int light = i ? (c[0] * 54 + c[1] * 183 + c[2] * 19) >> 8 : 255;
+        pixels[at + 3] = (uchar)((pixels[at + 3] * c[3] * light + 255 * 255 / 2) / (255 * 255));
+      }
+    }
+  }
+  delete[] cutter;
+}
+
+
 void N_SVG_Image::init_(const char *name, const unsigned char *in_data, size_t length) {
   counted_svg_image_ = new counted_NSVGimage;
   counted_svg_image_->svg_image = NULL;
@@ -459,31 +491,35 @@ void N_SVG_Image::rasterize_(int W, int H) {
     fy = (double)H / counted_svg_image_->svg_image->height;
   }
   array = new uchar[W*H*4];
-  if (!counted_svg_image_->npictures) {
-    nsvgRasterizeXY(rasterizer, counted_svg_image_->svg_image, 0, 0, float(fx), float(fy), (uchar* )array, W, H, W*4);
+  NSVGimage *const image = counted_svg_image_->svg_image;
+  if (!counted_svg_image_->npictures && !image->nlayers) {
+    nsvgRasterizeXY(rasterizer, image, 0, 0, float(fx), float(fy), (uchar* )array, W, H, W*4);
   } else {
-    // What is before, between and after the pictures, one over the other.
+    // Pictures, and what is between them in the same layer, one over the other.
     const size_t bytes = (size_t)W * H * 4;
-    uchar *all = (uchar*)array, *layer = new uchar[bytes];
+    uchar *all = (uchar*)array, *now = new uchar[bytes];
     memset(all, 0, bytes);
-    NSVGimage part = *counted_svg_image_->svg_image;
-    for (NSVGshape *first = part.shapes; first;) {
-      NSVGshape *last = NULL, *picture = first;
-      while (picture && strncmp(picture->id, picture_id, strlen(picture_id))) { last = picture; picture = picture->next; }
-      if (last) {
-        last->next = NULL;
+    for (NSVGshape *first = image->shapes, *next; first; first = next) {
+      if (!strncmp(first->id, picture_id, strlen(picture_id))) {
+        next = first->next;
+        const int number = atoi(first->id + strlen(picture_id));
+        if (number < 0 || number >= counted_svg_image_->npictures || !(first->flags & NSVG_FLAGS_VISIBLE)) continue;
+        memset(now, 0, bytes);
+        put_picture(now, W, H, counted_svg_image_->pictures[number], first, fx, fy);
+      } else {
+        NSVGshape *last = first;
+        while (last->next && last->next->layer == first->layer && strncmp(last->next->id, picture_id, strlen(picture_id))) last = last->next;
+        next = last->next;
+        NSVGimage part = *image;
         part.shapes = first;
-        nsvgRasterizeXY(rasterizer, &part, 0, 0, float(fx), float(fy), layer, W, H, W*4);
-        last->next = picture;
-        for (size_t i = 0; i < bytes; i += 4) put_over(all + i, layer + i, layer[i + 3]);
+        last->next = NULL;
+        nsvgRasterizeXY(rasterizer, &part, 0, 0, float(fx), float(fy), now, W, H, W*4);
+        last->next = next;
       }
-      if (!picture) break;
-      const int number = atoi(picture->id + strlen(picture_id));
-      if (number >= 0 && number < counted_svg_image_->npictures && (picture->flags & NSVG_FLAGS_VISIBLE))
-        put_picture(all, W, H, counted_svg_image_->pictures[number], picture, fx, fy);
-      first = picture->next;
+      cut(now, W, H, image, first->layer, rasterizer, fx, fy);
+      for (size_t i = 0; i < bytes; i += 4) put_over(all + i, now + i, now[i + 3]);
     }
-    delete[] layer;
+    delete[] now;
   }
   alloc_array = 1;
   data((const char * const *)&array, 1);

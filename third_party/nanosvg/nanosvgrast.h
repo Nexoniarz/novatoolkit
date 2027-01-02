@@ -971,7 +971,8 @@ static void nsvg__fillActiveEdges(unsigned char* scanline, int len, NSVGactiveEd
 	}
 }
 
-static float nsvg__clampf(float a, float mn, float mx) { return a < mn ? mn : (a > mx ? mx : a); }
+// NTK: NaN becomes mn; it is used as an index.
+static float nsvg__clampf(float a, float mn, float mx) { return a >= mn ? (a > mx ? mx : a) : mn; }
 
 static unsigned int nsvg__RGBA(unsigned char r, unsigned char g, unsigned char b, unsigned char a)
 {
@@ -1301,7 +1302,7 @@ static void nsvg__initPaint(NSVGcachedPaint* cache, NSVGpaint* paint, float opac
 			cache->colors[i] = 0;
 	} else if (grad->nstops == 1) {
 		for (i = 0; i < 256; i++)
-			cache->colors[i] = nsvg__applyOpacity(grad->stops[i].color, opacity);
+			cache->colors[i] = nsvg__applyOpacity(grad->stops[0].color, opacity);
 	} else {
 		unsigned int ca, cb = 0;
 		float ua, ub, du, u;

@@ -314,29 +314,23 @@ static char *read_file(const char *path) {
 
 static bool hexdigit(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
 
-// The SVG reader (nanosvg) has no masks, clip paths or filters and would
-// draw their helper shapes as plain black: leave those out.
-static void strip_helpers(char *svg) {
-  static const char *tags[] = { "mask", "clipPath", "filter", 0 };
-  for (int t = 0; tags[t]; t++) {
-    char open[32], close[32];
-    snprintf(open, sizeof(open), "<%s", tags[t]);
-    snprintf(close, sizeof(close), "</%s>", tags[t]);
-    size_t ol = strlen(open);
-    char *p = svg;
-    while ((p = strstr(p, open))) {
-      if (p[ol] != ' ' && p[ol] != '>' && p[ol] != '\n' && p[ol] != '\t' && p[ol] != '/') { p += ol; continue; }
-      char *gt = strchr(p, '>');
-      if (!gt) break;
-      char *end;
-      if (gt[-1] == '/') end = gt + 1;                       // <mask .../>
-      else {
-        char *c = strstr(gt, close);
-        if (!c) break;
-        end = c + strlen(close);
-      }
-      memmove(p, end, strlen(end) + 1);
+// A mask lets through what is light in it. In one colour there is no light and dark
+// any more, so symbolic icons go without.
+static void strip_masks(char *svg) {
+  static const char open[] = "<mask", close[] = "</mask>";
+  char *p = svg;
+  while ((p = strstr(p, open))) {
+    const char after = p[strlen(open)];
+    if (!after || !strchr(" >\n\t/", after)) { p += strlen(open); continue; }
+    char *gt = strchr(p, '>');
+    if (!gt) break;
+    char *end = gt + 1;
+    if (gt[-1] != '/') {
+      char *c = strstr(gt, close);
+      if (!c) break;
+      end = c + strlen(close);
     }
+    memmove(p, end, strlen(end) + 1);
   }
 }
 
@@ -430,7 +424,6 @@ class N_Icon_Image : public N_Image {
       char *t = read_file(larger);
       free(larger);
       if (!t) return new N_PNG_Image(path_);
-      strip_helpers(t);
       N_Image *img = new N_SVG_Image(0, t);
       free(t);
       return img;
@@ -454,12 +447,12 @@ class N_Icon_Image : public N_Image {
     if (svg_) {
       if (symbolic_) {
         char *t = recolor(svg_text_, rgb >> 8);
-        strip_helpers(t);
+        strip_masks(t);
         img = new N_SVG_Image(0, t);
         free(t);
       } else {
         char *t = read_file(path_);
-        if (t) { strip_helpers(t); img = new N_SVG_Image(0, t); free(t); }
+        if (t) { img = new N_SVG_Image(0, t); free(t); }
       }
     } else {
       img = png_for(pixels);

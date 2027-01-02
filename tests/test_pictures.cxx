@@ -230,6 +230,12 @@ TEST(icon_png_is_sharp_on_a_scaled_screen) {
   write_icon(theme + "/16/both.png", 16, true);
   write_icon(theme + "/64/both.png", 64, false);
   write_icon(theme + "/64/large.png", 64, false);
+  // Red all over, but its middle is masked out: an icon is cut as any other drawing.
+  f = fopen((theme + "/16/cut.svg").c_str(), "w");
+  if (!f) { CHECK(!"a file"); return; }
+  fputs("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><mask id=\"m\"><rect width=\"16\" height=\"16\" fill=\"#fff\"/>"
+        "<rect x=\"4\" y=\"4\" width=\"8\" height=\"8\"/></mask><rect width=\"16\" height=\"16\" fill=\"#f00\" mask=\"url(#m)\"/></svg>", f);
+  fclose(f);
   N_Icon::add_folder(dir);
   N_Icon::theme("ntk-test-icons");
   N_Graphics_Driver &screen = N_Graphics_Driver::default_driver();     // what a surface takes its scale from
@@ -240,12 +246,14 @@ TEST(icon_png_is_sharp_on_a_scaled_screen) {
   CHECK(rgb[0] == 255 && rgb[1] == 0);                                  // the file made for this size
   icon_color(N_Icon::get("large", 16), 16, rgb);
   CHECK(abs(rgb[0] - 127) < 3 && abs(rgb[2] - 127) < 3);                // all of its columns, not some
+  icon_color(N_Icon::get("cut", 16), 16, rgb);
+  CHECK(rgb[0] == 0 && rgb[2] == 255);                                  // what is below it
   screen.scale(3);
   icon_color(N_Icon::get("both", 16), 16, rgb);
   CHECK(abs(rgb[0] - rgb[1]) < 3);                                      // grey: the larger file, made smaller
   screen.scale(was);
   N_Icon::theme(0);
-  for (const char *file : { "/16/both.png", "/64/both.png", "/64/large.png", "/index.theme" }) unlink((theme + file).c_str());
+  for (const char *file : { "/16/both.png", "/16/cut.svg", "/64/both.png", "/64/large.png", "/index.theme" }) unlink((theme + file).c_str());
   for (const char *folder : { "/16", "/64", "" }) rmdir((theme + folder).c_str());
   rmdir(dir);
 }
@@ -277,6 +285,59 @@ TEST(svg_embedded_pictures) {
   CHECK(p[0] == 255 && p[1] == 0 && p[2] == 0 && p[3] == 255);          // the picture
   svg_pixel(svg, 10, 6, p);
   CHECK(p[0] == 0 && p[1] == 255 && p[2] == 0);                         // what is over it
+}
+
+// What is cut off shows nothing, and a gradient from 0 to 1 goes through the whole shape.
+TEST(svg_clip_mask_and_gradient) {
+  const std::string head = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">", end = "</svg>";
+  uchar p[4];
+  const std::string colours = head + "<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">"
+    "<stop offset=\"0\" stop-color=\"#ff0000\"/><stop offset=\"1\" stop-color=\"#0000ff\"/></linearGradient></defs>"
+    "<rect width=\"8\" height=\"8\" fill=\"url(#g)\"/>" + end;
+  svg_pixel(colours.c_str(), 1, 8, p);
+  CHECK(p[0] > 200 && p[2] < 55);
+  svg_pixel(colours.c_str(), 14, 8, p);
+  CHECK(p[0] < 55 && p[2] > 200);
+
+  // The left half, moved with the group that it cuts: from 2 to 4.
+  const std::string clip = head + "<defs><g><clipPath id=\"c\"><rect width=\"2\" height=\"8\"/></clipPath></g></defs>"
+    "<g transform=\"translate(2)\" clip-path=\"url(#c)\"><rect x=\"-2\" width=\"8\" height=\"8\" fill=\"#00ff00\"/></g>"
+    "<rect y=\"6\" width=\"8\" height=\"2\" fill=\"#0000ff\"/>" + end;
+  svg_pixel(clip.c_str(), 2, 4, p);
+  CHECK(p[3] == 0);
+  svg_pixel(clip.c_str(), 6, 4, p);
+  CHECK(p[1] == 255 && p[3] == 255);
+  svg_pixel(clip.c_str(), 10, 4, p);
+  CHECK(p[3] == 0);
+  svg_pixel(clip.c_str(), 12, 14, p);
+  CHECK(p[2] == 255 && p[3] == 255);             // what comes after the group is whole
+
+  // A mask: white lets through, black doesn't; in parts of the shape's size.
+  const std::string mask = head + "<mask id=\"m\" maskContentUnits=\"objectBoundingBox\"><rect width=\"1\" height=\"1\" fill=\"#fff\"/>"
+    "<rect width=\".5\" height=\"1\"/></mask><rect width=\"8\" height=\"8\" fill=\"#ff0000\" style=\"mask:url(#m)\"/>" + end;
+  svg_pixel(mask.c_str(), 4, 8, p);
+  CHECK(p[3] == 0);
+  svg_pixel(mask.c_str(), 12, 8, p);
+  CHECK(p[0] == 255 && p[3] == 255);
+
+  // A gradient of one colour is that colour.
+  svg_pixel((head + "<linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#00ff00\"/></linearGradient>"
+             "<rect width=\"8\" height=\"8\" fill=\"url(#g)\"/>" + end).c_str(), 8, 8, p);
+  CHECK(p[1] == 255 && p[3] == 255);
+
+  // What isn't there, or is made of things that we don't know, cuts nothing.
+  const char *const others[] = { "", "<clipPath id=\"c\"><use href=\"#x\"/></clipPath>", "<clipPath id=\"c\"><mask id=\"c\"><clipPath>" };
+  for (const char *other : others) {
+    svg_pixel((head + "<rect width=\"8\" height=\"8\" fill=\"#ff0000\" clip-path=\"url(#c)\"/>" + other + end).c_str(), 8, 8, p);
+    CHECK(p[0] == 255 && p[3] == 255);
+  }
+  // Too many of them: no more time than an icon may take.
+  std::string many = head + "<clipPath id=\"c\">";
+  for (int i = 0; i < 2000; i++) many += "<rect width=\"8\" height=\"8\"/>";
+  many += "</clipPath>";
+  for (int i = 0; i < 1000; i++) many += "<g clip-path=\"url(#c)\"><rect width=\"8\" height=\"8\" fill=\"#00ff00\"/>";
+  svg_pixel((many + end).c_str(), 8, 8, p);
+  CHECK(p[1] == 255 && p[3] == 255);
 }
 
 TEST(svg_embedded_pictures_broken) {

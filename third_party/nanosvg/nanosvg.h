@@ -156,14 +156,29 @@ typedef struct NSVGshape
 	char strokeGradient[64];	// Optional 'id' of stroke gradient
 	float xform[6];				// Root transformation for fill/stroke gradient
 	NSVGpath* paths;			// Linked list of paths in the image.
+	int layer;					// NTK: what cuts it: 1 + index into NSVGimage.layers, or 0.
 	struct NSVGshape* next;		// Pointer to next shape, or NULL if last element.
 } NSVGshape;
+
+// NTK: a group or a shape with a 'clip-path' or a 'mask'. What they are made of is in the
+// coordinates of the image, as its shapes are. NULL: there is none, or none that is understood.
+typedef struct NSVGlayer
+{
+	int parent;					// The layer around it, as in NSVGshape.layer.
+	char clipId[64];
+	char maskId[64];
+	float xform[6];
+	NSVGshape* clip;			// Only what is inside of these is seen.
+	NSVGshape* mask;			// As light and as opaque as these are, as much is seen.
+} NSVGlayer;
 
 typedef struct NSVGimage
 {
 	float width;				// Width of the image.
 	float height;				// Height of the image.
 	NSVGshape* shapes;			// Linked list of shapes in the image.
+	NSVGlayer* layers;			// NTK: see above.
+	int nlayers;
 } NSVGimage;
 
 // Parses SVG file from a file, returns SVG image as paths.
@@ -368,6 +383,10 @@ enum NSVGgradientUnits {
 
 #define NSVG_MAX_DASHES 8
 
+// NTK: no drawing needs more, but each costs time and memory.
+#define NSVG_MAX_LAYERS 256
+#define NSVG_MAX_LAYER_SHAPES 4096
+
 enum NSVGunits {
 	NSVG_UNITS_USER,
 	NSVG_UNITS_PX,
@@ -437,7 +456,22 @@ typedef struct NSVGattrib
 	char hasFill;
 	char hasStroke;
 	char visible;
+	char clipRule;
+	char clipId[64];		// NTK: of this element only, until it has its layer
+	char maskId[64];
+	int layer;
 } NSVGattrib;
+
+// NTK: a 'clipPath' or a 'mask' as it is defined.
+typedef struct NSVGcutout
+{
+	char id[64];
+	char isMask;
+	char units;				// of what is in it
+	NSVGshape* shapes;
+	NSVGshape* tail;
+	struct NSVGcutout* next;
+} NSVGcutout;
 
 typedef struct NSVGparser
 {
@@ -455,6 +489,9 @@ typedef struct NSVGparser
 	float dpi;
 	char pathFlag;
 	char defsFlag;
+	NSVGcutout* cutouts;
+	NSVGcutout* cutout;		// the one that is being read
+	int cutoutDepth;
 } NSVGparser;
 
 static void nsvg__xformIdentity(float* t)
@@ -680,9 +717,27 @@ static void nsvg__deleteGradientData(NSVGgradientData* grad)
 	}
 }
 
+static void nsvg__deleteShapes(NSVGshape* shape)
+{
+	while (shape != NULL) {
+		NSVGshape* next = shape->next;
+		nsvg__deletePaths(shape->paths);
+		nsvg__deletePaint(&shape->fill);
+		nsvg__deletePaint(&shape->stroke);
+		free(shape);
+		shape = next;
+	}
+}
+
 static void nsvg__deleteParser(NSVGparser* p)
 {
 	if (p != NULL) {
+		while (p->cutouts != NULL) {
+			NSVGcutout* next = p->cutouts->next;
+			nsvg__deleteShapes(p->cutouts->shapes);
+			free(p->cutouts);
+			p->cutouts = next;
+		}
 		nsvg__deletePaths(p->plist);
 		nsvg__deleteGradientData(p->gradients);
 		nsvgDelete(p->image);
@@ -805,6 +860,14 @@ static float nsvg__convertToPixels(NSVGparser* p, NSVGcoordinate c, float orig, 
 	return c.value;
 }
 
+// NTK: in the space of an object a number without a unit is a part of it: 1 is all, not a pixel.
+static float nsvg__gradientCoord(NSVGparser* p, NSVGcoordinate c, float orig, float length, char units)
+{
+	if (units == NSVG_OBJECT_SPACE && c.units == NSVG_UNITS_USER)
+		return orig + c.value * length;
+	return nsvg__convertToPixels(p, c, orig, length);
+}
+
 static NSVGgradientData* nsvg__findGradientData(NSVGparser* p, const char* id)
 {
 	NSVGgradientData* grad = p->gradients;
@@ -868,10 +931,10 @@ static NSVGgradient* nsvg__createGradient(NSVGparser* p, const char* id, const f
 
 	if (data->type == NSVG_PAINT_LINEAR_GRADIENT) {
 		float x1, y1, x2, y2, dx, dy;
-		x1 = nsvg__convertToPixels(p, data->linear.x1, ox, sw);
-		y1 = nsvg__convertToPixels(p, data->linear.y1, oy, sh);
-		x2 = nsvg__convertToPixels(p, data->linear.x2, ox, sw);
-		y2 = nsvg__convertToPixels(p, data->linear.y2, oy, sh);
+		x1 = nsvg__gradientCoord(p, data->linear.x1, ox, sw, data->units);
+		y1 = nsvg__gradientCoord(p, data->linear.y1, oy, sh, data->units);
+		x2 = nsvg__gradientCoord(p, data->linear.x2, ox, sw, data->units);
+		y2 = nsvg__gradientCoord(p, data->linear.y2, oy, sh, data->units);
 		// Calculate transform aligned to the line
 		dx = x2 - x1;
 		dy = y2 - y1;
@@ -880,11 +943,11 @@ static NSVGgradient* nsvg__createGradient(NSVGparser* p, const char* id, const f
 		grad->xform[4] = x1; grad->xform[5] = y1;
 	} else {
 		float cx, cy, fx, fy, r;
-		cx = nsvg__convertToPixels(p, data->radial.cx, ox, sw);
-		cy = nsvg__convertToPixels(p, data->radial.cy, oy, sh);
-		fx = nsvg__convertToPixels(p, data->radial.fx, ox, sw);
-		fy = nsvg__convertToPixels(p, data->radial.fy, oy, sh);
-		r = nsvg__convertToPixels(p, data->radial.r, 0, sl);
+		cx = nsvg__gradientCoord(p, data->radial.cx, ox, sw, data->units);
+		cy = nsvg__gradientCoord(p, data->radial.cy, oy, sh, data->units);
+		fx = nsvg__gradientCoord(p, data->radial.fx, ox, sw, data->units);
+		fy = nsvg__gradientCoord(p, data->radial.fy, oy, sh, data->units);
+		r = nsvg__gradientCoord(p, data->radial.r, 0, sl, data->units);
 		// Calculate transform aligned to the circle
 		grad->xform[0] = r; grad->xform[1] = 0;
 		grad->xform[2] = 0; grad->xform[3] = r;
@@ -942,6 +1005,29 @@ static void nsvg__getLocalBounds(float* bounds, NSVGshape *shape, float* xform)
 	}
 }
 
+// NTK: begins a layer for an element that has a 'clip-path' or a 'mask'.
+static void nsvg__enterLayer(NSVGparser* p)
+{
+	NSVGattrib* attr = nsvg__getAttr(p);
+	NSVGlayer* layers;
+	NSVGlayer* layer;
+	if (attr->clipId[0] == '\0' && attr->maskId[0] == '\0') return;
+	if (p->cutout == NULL && p->image->nlayers < NSVG_MAX_LAYERS) {
+		layers = (NSVGlayer*)realloc(p->image->layers, (p->image->nlayers+1)*sizeof(NSVGlayer));
+		if (layers != NULL) {
+			p->image->layers = layers;
+			layer = &layers[p->image->nlayers++];
+			memset(layer, 0, sizeof(NSVGlayer));
+			layer->parent = attr->layer;
+			memcpy(layer->clipId, attr->clipId, sizeof layer->clipId);
+			memcpy(layer->maskId, attr->maskId, sizeof layer->maskId);
+			memcpy(layer->xform, attr->xform, sizeof layer->xform);
+			attr->layer = p->image->nlayers;
+		}
+	}
+	attr->clipId[0] = attr->maskId[0] = '\0';
+}
+
 static void nsvg__addShape(NSVGparser* p)
 {
 	NSVGattrib* attr = nsvg__getAttr(p);
@@ -953,6 +1039,7 @@ static void nsvg__addShape(NSVGparser* p)
 	if (p->plist == NULL)
 		return;
 
+	nsvg__enterLayer(p);
 	shape = (NSVGshape*)malloc(sizeof(NSVGshape));
 	if (shape == NULL) goto error;
 	memset(shape, 0, sizeof(NSVGshape));
@@ -1012,6 +1099,17 @@ static void nsvg__addShape(NSVGparser* p)
 
 	// Set flags
 	shape->flags = (attr->visible ? NSVG_FLAGS_VISIBLE : 0x00);
+
+	if (p->cutout != NULL) {
+		if (!p->cutout->isMask) shape->fillRule = attr->clipRule;
+		if (p->cutout->shapes == NULL)
+			p->cutout->shapes = shape;
+		else
+			p->cutout->tail->next = shape;
+		p->cutout->tail = shape;
+		return;
+	}
+	shape->layer = attr->layer;
 
 	// Add to tail
 	if (p->image->shapes == NULL)
@@ -1837,6 +1935,14 @@ static int nsvg__parseAttr(NSVGparser* p, const char* name, const char* value)
 		attr->miterLimit = nsvg__parseMiterLimit(value);
 	} else if (strcmp(name, "fill-rule") == 0) {
 		attr->fillRule = nsvg__parseFillRule(value);
+	} else if (strcmp(name, "clip-rule") == 0) {
+		attr->clipRule = nsvg__parseFillRule(value);
+	} else if (strcmp(name, "clip-path") == 0) {
+		if (strncmp(value, "url(", 4) == 0) nsvg__parseUrl(attr->clipId, value);
+		else attr->clipId[0] = '\0';
+	} else if (strcmp(name, "mask") == 0) {
+		if (strncmp(value, "url(", 4) == 0) nsvg__parseUrl(attr->maskId, value);
+		else attr->maskId[0] = '\0';
 	} else if (strcmp(name, "font-size") == 0) {
 		attr->fontSize = nsvg__parseCoordinate(p, value, 0.0f, nsvg__actualLength(p));
 	} else if (strcmp(name, "transform") == 0) {
@@ -2756,11 +2862,49 @@ static void nsvg__parseGradientStop(NSVGparser* p, const char** attr)
 	stop->offset = curAttr->stopOffset;
 }
 
+static int nsvg__isCutout(const char* el)
+{
+	return strcmp(el, "clipPath") == 0 || strcmp(el, "mask") == 0;
+}
+
+// NTK: what is in a 'clipPath' or a 'mask' goes there and not into the image.
+static void nsvg__startCutout(NSVGparser* p, const char* el, const char** attr)
+{
+	NSVGattrib* now;
+	int i;
+	if (p->cutoutDepth++ > 0) return;	// one in another one isn't for us
+	p->cutout = (NSVGcutout*)malloc(sizeof(NSVGcutout));
+	if (p->cutout == NULL) return;
+	memset(p->cutout, 0, sizeof(NSVGcutout));
+	p->cutout->isMask = strcmp(el, "mask") == 0;
+	p->cutout->units = NSVG_USER_SPACE;
+	p->cutout->next = p->cutouts;
+	p->cutouts = p->cutout;
+	// It begins anew in the space of whoever uses it.
+	nsvg__pushAttr(p);
+	now = nsvg__getAttr(p);
+	memcpy(now, &p->attr[0], sizeof(NSVGattrib));
+	nsvg__xformIdentity(now->xform);
+	now->clipId[0] = now->maskId[0] = '\0';
+	now->layer = 0;
+	for (i = 0; attr[i]; i += 2) {
+		if (strcmp(attr[i], p->cutout->isMask ? "maskContentUnits" : "clipPathUnits") == 0)
+			p->cutout->units = strcmp(attr[i+1], "objectBoundingBox") == 0 ? NSVG_OBJECT_SPACE : NSVG_USER_SPACE;
+		else
+			nsvg__parseAttr(p, attr[i], attr[i+1]);
+	}
+	memcpy(p->cutout->id, now->id, sizeof p->cutout->id);
+}
+
 static void nsvg__startElement(void* ud, const char* el, const char** attr)
 {
 	NSVGparser* p = (NSVGparser*)ud;
 
-	if (p->defsFlag) {
+	if (nsvg__isCutout(el)) {
+		nsvg__startCutout(p, el, attr);
+		return;
+	}
+	if (p->cutout == NULL && (p->defsFlag || p->cutoutDepth > 0)) {
 		// Skip everything but gradients in defs
 		if (strcmp(el, "linearGradient") == 0) {
 			nsvg__parseGradient(p, attr, NSVG_PAINT_LINEAR_GRADIENT);
@@ -2775,6 +2919,7 @@ static void nsvg__startElement(void* ud, const char* el, const char** attr)
 	if (strcmp(el, "g") == 0) {
 		nsvg__pushAttr(p);
 		nsvg__parseAttribs(p, attr);
+		nsvg__enterLayer(p);
 	} else if (strcmp(el, "path") == 0) {
 		if (p->pathFlag)	// Do not allow nested paths.
 			return;
@@ -2822,8 +2967,15 @@ static void nsvg__endElement(void* ud, const char* el)
 {
 	NSVGparser* p = (NSVGparser*)ud;
 
-	if (strcmp(el, "g") == 0) {
-		nsvg__popAttr(p);
+	if (nsvg__isCutout(el)) {
+		if (p->cutoutDepth > 0 && --p->cutoutDepth == 0 && p->cutout != NULL) {
+			nsvg__popAttr(p);
+			p->cutout = NULL;
+		}
+	} else if (strcmp(el, "g") == 0) {
+		// NTK: those in 'defs' were skipped when they began.
+		if (p->cutout != NULL || (!p->defsFlag && p->cutoutDepth == 0))
+			nsvg__popAttr(p);
 	} else if (strcmp(el, "path") == 0) {
 		p->pathFlag = 0;
 	} else if (strcmp(el, "defs") == 0) {
@@ -2878,13 +3030,53 @@ static void nsvg__scaleGradient(NSVGgradient* grad, float tx, float ty, float sx
 	nsvg__xformMultiply (grad->xform, t);
 }
 
-static void nsvg__scaleToViewbox(NSVGparser* p, const char* units)
+static void nsvg__scaleShapes(NSVGshape* shapes, float tx, float ty, float sx, float sy)
 {
 	NSVGshape* shape;
 	NSVGpath* path;
-	float tx, ty, sx, sy, us, bounds[4], t[6], avgs;
+	float t[6], avgs = (sx+sy) / 2.0f;
 	int i;
 	float* pt;
+
+	for (shape = shapes; shape != NULL; shape = shape->next) {
+		shape->bounds[0] = (shape->bounds[0] + tx) * sx;
+		shape->bounds[1] = (shape->bounds[1] + ty) * sy;
+		shape->bounds[2] = (shape->bounds[2] + tx) * sx;
+		shape->bounds[3] = (shape->bounds[3] + ty) * sy;
+		for (path = shape->paths; path != NULL; path = path->next) {
+			path->bounds[0] = (path->bounds[0] + tx) * sx;
+			path->bounds[1] = (path->bounds[1] + ty) * sy;
+			path->bounds[2] = (path->bounds[2] + tx) * sx;
+			path->bounds[3] = (path->bounds[3] + ty) * sy;
+			for (i =0; i < path->npts; i++) {
+				pt = &path->pts[i*2];
+				pt[0] = (pt[0] + tx) * sx;
+				pt[1] = (pt[1] + ty) * sy;
+			}
+		}
+
+		if (shape->fill.type == NSVG_PAINT_LINEAR_GRADIENT || shape->fill.type == NSVG_PAINT_RADIAL_GRADIENT) {
+			nsvg__scaleGradient(shape->fill.gradient, tx,ty, sx,sy);
+			memcpy(t, shape->fill.gradient->xform, sizeof(float)*6);
+			nsvg__xformInverse(shape->fill.gradient->xform, t);
+		}
+		if (shape->stroke.type == NSVG_PAINT_LINEAR_GRADIENT || shape->stroke.type == NSVG_PAINT_RADIAL_GRADIENT) {
+			nsvg__scaleGradient(shape->stroke.gradient, tx,ty, sx,sy);
+			memcpy(t, shape->stroke.gradient->xform, sizeof(float)*6);
+			nsvg__xformInverse(shape->stroke.gradient->xform, t);
+		}
+
+		shape->strokeWidth *= avgs;
+		shape->strokeDashOffset *= avgs;
+		for (i = 0; i < shape->strokeDashCount; i++)
+			shape->strokeDashArray[i] *= avgs;
+	}
+}
+
+static void nsvg__scaleToViewbox(NSVGparser* p, const char* units)
+{
+	float tx, ty, sx, sy, us, bounds[4];
+	int i;
 
 	// Guess image size if not set completely.
 	nsvg__imageBounds(p, bounds);
@@ -2933,47 +3125,18 @@ static void nsvg__scaleToViewbox(NSVGparser* p, const char* units)
 	// Transform
 	sx *= us;
 	sy *= us;
-	avgs = (sx+sy) / 2.0f;
-	for (shape = p->image->shapes; shape != NULL; shape = shape->next) {
-		shape->bounds[0] = (shape->bounds[0] + tx) * sx;
-		shape->bounds[1] = (shape->bounds[1] + ty) * sy;
-		shape->bounds[2] = (shape->bounds[2] + tx) * sx;
-		shape->bounds[3] = (shape->bounds[3] + ty) * sy;
-		for (path = shape->paths; path != NULL; path = path->next) {
-			path->bounds[0] = (path->bounds[0] + tx) * sx;
-			path->bounds[1] = (path->bounds[1] + ty) * sy;
-			path->bounds[2] = (path->bounds[2] + tx) * sx;
-			path->bounds[3] = (path->bounds[3] + ty) * sy;
-			for (i =0; i < path->npts; i++) {
-				pt = &path->pts[i*2];
-				pt[0] = (pt[0] + tx) * sx;
-				pt[1] = (pt[1] + ty) * sy;
-			}
-		}
-
-		if (shape->fill.type == NSVG_PAINT_LINEAR_GRADIENT || shape->fill.type == NSVG_PAINT_RADIAL_GRADIENT) {
-			nsvg__scaleGradient(shape->fill.gradient, tx,ty, sx,sy);
-			memcpy(t, shape->fill.gradient->xform, sizeof(float)*6);
-			nsvg__xformInverse(shape->fill.gradient->xform, t);
-		}
-		if (shape->stroke.type == NSVG_PAINT_LINEAR_GRADIENT || shape->stroke.type == NSVG_PAINT_RADIAL_GRADIENT) {
-			nsvg__scaleGradient(shape->stroke.gradient, tx,ty, sx,sy);
-			memcpy(t, shape->stroke.gradient->xform, sizeof(float)*6);
-			nsvg__xformInverse(shape->stroke.gradient->xform, t);
-		}
-
-		shape->strokeWidth *= avgs;
-		shape->strokeDashOffset *= avgs;
-		for (i = 0; i < shape->strokeDashCount; i++)
-			shape->strokeDashArray[i] *= avgs;
+	nsvg__scaleShapes(p->image->shapes, tx, ty, sx, sy);
+	for (i = 0; i < p->image->nlayers; i++) {
+		nsvg__scaleShapes(p->image->layers[i].clip, tx, ty, sx, sy);
+		nsvg__scaleShapes(p->image->layers[i].mask, tx, ty, sx, sy);
 	}
 }
 
-static void nsvg__createGradients(NSVGparser* p)
+static void nsvg__createGradientsOf(NSVGparser* p, NSVGshape* shapes)
 {
 	NSVGshape* shape;
 
-	for (shape = p->image->shapes; shape != NULL; shape = shape->next) {
+	for (shape = shapes; shape != NULL; shape = shape->next) {
 		if (shape->fill.type == NSVG_PAINT_UNDEF) {
 			if (shape->fillGradient[0] != '\0') {
 				float inv[6], localBounds[4];
@@ -2999,6 +3162,110 @@ static void nsvg__createGradients(NSVGparser* p)
 	}
 }
 
+static void nsvg__createGradients(NSVGparser* p)
+{
+	int i;
+	nsvg__createGradientsOf(p, p->image->shapes);
+	for (i = 0; i < p->image->nlayers; i++) {
+		nsvg__createGradientsOf(p, p->image->layers[i].clip);
+		nsvg__createGradientsOf(p, p->image->layers[i].mask);
+	}
+}
+
+// NTK: a shape of a cutout as the one who uses it has it. Before there are gradients.
+static NSVGshape* nsvg__copyShape(const NSVGshape* from, float* xform, int forClip)
+{
+	NSVGshape* to = (NSVGshape*)malloc(sizeof(NSVGshape));
+	NSVGpath* path;
+	NSVGpath* last = NULL;
+	float scale = nsvg__getAverageScale(xform), same[6];
+	int i;
+	if (to == NULL) return NULL;
+	memcpy(to, from, sizeof(NSVGshape));
+	to->paths = NULL;
+	to->next = NULL;
+	for (path = from->paths; path != NULL; path = path->next) {
+		NSVGpath* copy = nsvgDuplicatePath(path);
+		if (copy == NULL) break;
+		for (i = 0; i < copy->npts; i++)
+			nsvg__xformPoint(&copy->pts[i*2], &copy->pts[i*2+1], path->pts[i*2], path->pts[i*2+1], xform);
+		if (last == NULL) to->paths = copy;
+		else last->next = copy;
+		last = copy;
+	}
+	nsvg__xformMultiply(to->xform, xform);
+	nsvg__xformIdentity(same);
+	if (to->paths != NULL) nsvg__getLocalBounds(to->bounds, to, same);
+	to->strokeWidth *= scale;
+	to->strokeDashOffset *= scale;
+	for (i = 0; i < to->strokeDashCount; i++)
+		to->strokeDashArray[i] *= scale;
+	if (forClip) {	// only its outline counts
+		to->fill.type = NSVG_PAINT_COLOR;
+		to->fill.color = NSVG_RGB(0,0,0) | 0xff000000;
+		to->stroke.type = NSVG_PAINT_NONE;
+		to->opacity = 1;
+	}
+	return to;
+}
+
+static int nsvg__isInLayer(const NSVGimage* image, int layer, int wanted)
+{
+	while (layer > wanted)	// those around a layer were there before it
+		layer = image->layers[layer-1].parent;
+	return layer == wanted;
+}
+
+// NTK: gives each layer what cuts it.
+static void nsvg__fillLayers(NSVGparser* p)
+{
+	int i, which, left = NSVG_MAX_LAYER_SHAPES;
+	for (i = 0; i < p->image->nlayers; i++) {
+		NSVGlayer* layer = &p->image->layers[i];
+		for (which = 0; which < 2; which++) {
+			const char* id = which ? layer->maskId : layer->clipId;
+			NSVGcutout* cutout = p->cutouts;
+			NSVGshape* shape;
+			NSVGshape* first = NULL;
+			NSVGshape* last = NULL;
+			float xform[6];
+			if (id[0] == '\0') continue;
+			while (cutout != NULL && (cutout->isMask != which || strcmp(cutout->id, id) != 0))
+				cutout = cutout->next;
+			if (cutout == NULL) continue;
+			nsvg__xformIdentity(xform);
+			if (cutout->units == NSVG_OBJECT_SPACE) {
+				float inv[6], all[4] = {0,0,0,0}, one[4];
+				int any = 0;
+				nsvg__xformInverse(inv, layer->xform);
+				for (shape = p->image->shapes; shape != NULL; shape = shape->next) {
+					if (!nsvg__isInLayer(p->image, shape->layer, i+1)) continue;
+					nsvg__getLocalBounds(one, shape, inv);
+					all[0] = any ? nsvg__minf(all[0], one[0]) : one[0];
+					all[1] = any ? nsvg__minf(all[1], one[1]) : one[1];
+					all[2] = any ? nsvg__maxf(all[2], one[2]) : one[2];
+					all[3] = any ? nsvg__maxf(all[3], one[3]) : one[3];
+					any = 1;
+				}
+				xform[0] = all[2] - all[0];
+				xform[3] = all[3] - all[1];
+				xform[4] = all[0];
+				xform[5] = all[1];
+			}
+			nsvg__xformMultiply(xform, layer->xform);
+			for (shape = cutout->shapes; shape != NULL && left > 0; shape = shape->next, left--) {
+				NSVGshape* copy = nsvg__copyShape(shape, xform, !which);
+				if (copy == NULL) break;
+				if (last == NULL) first = copy;
+				else last->next = copy;
+				last = copy;
+			}
+			if (which) layer->mask = first;
+			else layer->clip = first;
+		}
+	}
+}
+
 NSVGimage* nsvgParse(char* input, const char* units, float dpi)
 {
 	NSVGparser* p;
@@ -3011,6 +3278,8 @@ NSVGimage* nsvgParse(char* input, const char* units, float dpi)
 	p->dpi = dpi;
 
 	nsvg__parseXML(input, nsvg__startElement, nsvg__endElement, nsvg__content, p);
+
+	nsvg__fillLayers(p);
 
 	// Create gradients after all definitions have been parsed
 	nsvg__createGradients(p);
@@ -3087,17 +3356,14 @@ error:
 
 void nsvgDelete(NSVGimage* image)
 {
-	NSVGshape *snext, *shape;
+	int i;
 	if (image == NULL) return;
-	shape = image->shapes;
-	while (shape != NULL) {
-		snext = shape->next;
-		nsvg__deletePaths(shape->paths);
-		nsvg__deletePaint(&shape->fill);
-		nsvg__deletePaint(&shape->stroke);
-		free(shape);
-		shape = snext;
+	nsvg__deleteShapes(image->shapes);
+	for (i = 0; i < image->nlayers; i++) {
+		nsvg__deleteShapes(image->layers[i].clip);
+		nsvg__deleteShapes(image->layers[i].mask);
 	}
+	free(image->layers);
 	free(image);
 }
 

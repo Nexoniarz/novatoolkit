@@ -19,6 +19,16 @@ The modified library was forked and can be found here:
 For more information see documentation/src/bundled-libs.dox.
 
 
+Changes made in NTK's own repository, marked with "NTK:" there:
+------------------------------------------------------------
+
+- 'clipPath' and 'mask' are read, and given to who draws as layers (NSVGlayer).
+- Numbers without units in gradients with objectBoundingBox are parts of the
+  object, and not pixels.
+- A gradient with one stop no longer reads beyond it, and NaN is no index.
+- The end of a 'g' in 'defs' no longer ends a group around it.
+
+
 Changes in the NTK fork, branch 'ntk':
 -----------------------------------------
 
