@@ -18,7 +18,7 @@ in it *is* ReliefUI.
 | `material` | After Material 3, the look of Android and Flutter |
 | `cupertino` | After iOS and macOS |
 | `fluent` | After Windows 11 |
-| `windows-classic` | After Windows 95 |
+| `retro` | After the Unix workstations of the 1990s (Motif, CDE); light, dark and black |
 | `adwaita` | After GNOME |
 | `breeze` | After KDE Plasma |
 

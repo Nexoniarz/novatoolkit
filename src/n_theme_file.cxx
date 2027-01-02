@@ -838,7 +838,8 @@ void N_Theme::add_folder(const char *path) {
 N_Theme *N_Theme::named(const char *id, std::string *error) {
   struct Known { N_Theme *theme; std::string path; time_t written; long long size; };
   static std::map<std::string, Known> *known = new std::map<std::string, Known>;   // (windows may draw at exit)
-  const std::string s = id ? id : "";
+  std::string s = id ? id : "";
+  if (s == "windows-classic") s = "retro";                  // what it was called until 27.01
   if (s == "reliefui") return &n_theme_relief();
   if (!good_id(s)) { if (error) *error = "\"" + s + "\" can't be a theme's id"; return 0; }
   // A file that was changed, removed or put in front of another one is read again. The theme made of

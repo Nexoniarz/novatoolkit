@@ -219,10 +219,10 @@ static void bevel_box(double x, double y, double w, double h, N_Color fill, bool
   if (w < 5 || h < 5) return;
   if (sunk) {
     bevel_lines(x, y, w, h, shade, light);
-    bevel_lines(x + 1, y + 1, w - 2, h - 2, dark, shown(fill, active));
+    bevel_lines(x + 1, y + 1, w - 2, h - 2, dark, light);
   } else {
     bevel_lines(x, y, w, h, light, dark);
-    bevel_lines(x + 1, y + 1, w - 2, h - 2, shown(fill, active), shade);
+    bevel_lines(x + 1, y + 1, w - 2, h - 2, light, shade);
   }
 }
 
