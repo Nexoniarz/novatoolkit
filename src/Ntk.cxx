@@ -1373,6 +1373,8 @@ N_Event_Dispatch Ntk::event_dispatch()
 }
 
 
+void n_show_cursor_after_typing();                     // n_cursor.cxx
+
 /**
  \brief Handle events from the window system.
 
@@ -1391,11 +1393,9 @@ N_Event_Dispatch Ntk::event_dispatch()
  */
 int Ntk::handle(int e, N_Window* window)
 {
-  if (e_dispatch) {
-    return e_dispatch(e, window);
-  } else {
-    return handle_(e, window);
-  }
+  int ret = e_dispatch ? e_dispatch(e, window) : handle_(e, window);
+  if (e == NTK_MOVE || e == NTK_ENTER || e == NTK_PUSH) n_show_cursor_after_typing();
+  return ret;
 }
 
 

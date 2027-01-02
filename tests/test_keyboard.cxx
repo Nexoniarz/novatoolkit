@@ -1,5 +1,6 @@
 // Everything can be reached and used without a mouse, and text can be larger.
 #include "test.h"
+#include <NTK/N_Input.H>
 #include <NTK/N_Button.H>
 #include <NTK/N_Check_Browser.H>
 #include <NTK/N_Dial.H>
@@ -176,4 +177,22 @@ TEST(enter_in_a_spinner_presses_the_return_button) {
   Ntk::e_keysym = NTK_Enter;
   Ntk::handle(NTK_KEYBOARD, &win);
   CHECK_EQ(taken, 20.0);
+}
+
+bool n_cursor_is_hidden_by_typing();                       // n_cursor.cxx
+
+TEST(cursor_comes_back_when_the_field_is_gone) {
+  N_Window win(200, 100);
+  N_Input *field = new N_Input(0, 0, 200, 50);
+  win.end();
+  show(&win);
+  CHECK(!n_cursor_is_hidden_by_typing());
+  Ntk::belowmouse(field);
+  field->take_focus();
+  key(&win, 'a', 0, "a");
+  CHECK(n_cursor_is_hidden_by_typing());
+  field->hide();                                            // as after Enter in a file's new name
+  Ntk::e_x = 100; Ntk::e_y = 80;
+  Ntk::handle(NTK_MOVE, &win);
+  CHECK(!n_cursor_is_hidden_by_typing());
 }

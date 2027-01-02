@@ -25,6 +25,8 @@
 #include "N_Screen_Driver.H"
 #include <NTK/n_ask.H>
 
+void n_hide_cursor_while_typing(N_Window *w);           // n_cursor.cxx
+
 /* Keyboard Control Matrix
 
 key\modifier   plain  Ctrl   Alt  Meta
@@ -709,7 +711,7 @@ int N_Text_Editor::handle(int event) {
 
     case NTK_KEYBOARD:
       if (active_r() && window() && this == Ntk::belowmouse())
-        window()->cursor(NTK_CURSOR_NONE);
+        n_hide_cursor_while_typing(window());
       return handle_key();
 
     case NTK_PASTE:

@@ -42,6 +42,8 @@
 #include <NTK/N_Secret_Input.H>
 #include <NTK/N_Menu_Item.H>
 
+void n_hide_cursor_while_typing(N_Window *w);           // n_cursor.cxx
+
 #ifdef HAVE_LOCALE_H
 # include <locale.h>
 #endif
@@ -640,7 +642,7 @@ int N_Input::handle(int event) {
         return (1);
       } else {
         if (active_r() && window() && this == Ntk::belowmouse())
-          window()->cursor(NTK_CURSOR_NONE);
+          n_hide_cursor_while_typing(window());
         return handle_key();
       }
       //NOTREACHED

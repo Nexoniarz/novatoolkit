@@ -60,6 +60,34 @@ void N_Window::default_cursor(N_Cursor c) {
 }
 
 
+// The window whose cursor is hidden while the user types, until the mouse moves.
+static N_Widget_Tracker *typing_hid_cursor = 0;
+
+static void forget_typing() {
+  delete typing_hid_cursor;
+  typing_hid_cursor = 0;
+}
+
+// Hides the cursor of this window, as text fields do while the user types.
+void n_hide_cursor_while_typing(N_Window *w) {
+  w = w->top_window();
+  w->cursor(NTK_CURSOR_NONE);
+  forget_typing();
+  typing_hid_cursor = new N_Widget_Tracker(w);
+}
+
+// For the tests.
+bool n_cursor_is_hidden_by_typing() { return typing_hid_cursor != 0; }
+
+// The mouse has moved. The field shows the cursor again when it is still below the mouse, but
+// it may be gone, as the one for a file's new name is after Enter: then nobody else would.
+void n_show_cursor_after_typing() {
+  if (!typing_hid_cursor) return;
+  N_Window *w = (N_Window *)typing_hid_cursor->widget();
+  forget_typing();
+  if (w) w->cursor(NTK_CURSOR_DEFAULT);
+}
+
 static void fallback_cursor(N_Window *w, N_Cursor c) {
   const char **xpm;
   int hotx, hoty;
@@ -135,6 +163,8 @@ void N_Window::cursor(N_Cursor c) {
     return;
   }
 
+  if (typing_hid_cursor && typing_hid_cursor->widget() == this) forget_typing();
+
   if (c == NTK_CURSOR_DEFAULT)
     c = cursor_default;
 
@@ -178,6 +208,8 @@ void N_Window::cursor(const N_RGB_Image *image, int hotx, int hoty) {
     toplevel->cursor(image, hotx, hoty);
     return;
   }
+
+  if (typing_hid_cursor && typing_hid_cursor->widget() == this) forget_typing();
 
   if (!flx_)
     return;
