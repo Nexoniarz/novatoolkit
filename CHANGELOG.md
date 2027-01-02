@@ -24,6 +24,8 @@ means that it only repairs that release: 26.12.01.01.
   which follows the theme and the density. They were only as high as the font.
 - **Fixed:** shortcuts went to the window below the mouse, even when another one of the program had the keyboard: Escape did
   something there, and the active window stayed open.
+- **Fixed:** Enter in an `N_Spinner` only took the value, and had to be pressed again for the window's return button.
+- **Fixed:** the value of an `N_Value_Slider` covered a part of its focus ring.
 - **Fixed:** a window that can't be resized kept the size of the first time it was shown, where window managers follow its limits.
 - **Fixed:** the handle of `N_Color_Chooser` moved in a circle, though its picture is a square: the corners had one colour each.
 - **Fixed:** in flat themes, lists drew over the upper border of their field. Check marks in an `N_Check_Browser` look like

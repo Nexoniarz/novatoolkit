@@ -249,6 +249,10 @@ int N_Spinner::N_Spinner_Input::handle(int event) {
       N_Input::handle(NTK_UNFOCUS); // sets and potentially clips the input value
       return 0;
     }
+    if (key == NTK_Enter || key == NTK_KP_Enter) {
+      N_Input::handle(event);       // the value is taken, and clipped
+      return 0;                     // and the window's return button is pressed, as from other fields
+    }
   }
   return N_Input::handle(event);
 }

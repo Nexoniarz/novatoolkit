@@ -18,6 +18,7 @@
 #include <NTK/N_Value_Slider.H>
 #include <NTK/N_Hor_Value_Slider.H>
 #include <NTK/n_draw.H>
+#include <NTK/N_Relief.H>
 #include <math.h>
 
 /**
@@ -58,6 +59,8 @@ void N_Value_Slider::draw() {
   n_font(textfont(), textsize());
   n_color(active_r() ? textcolor() : n_inactive(textcolor()));
   n_draw(buf, bxx, byy, bww, bhh, NTK_ALIGN_CLIP);
+  // The ring is around all of it, and the box of the value has just covered a part.
+  if (N_Relief::active() && Ntk::focus() == this && Ntk::visible_focus()) draw_focus();
 }
 
 int N_Value_Slider::handle(int event) {

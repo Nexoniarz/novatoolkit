@@ -6,8 +6,10 @@
 #include <NTK/N_Double_Window.H>
 #include <NTK/N_Menu_Bar.H>
 #include <NTK/N_Positioner.H>
+#include <NTK/N_Return_Button.H>
 #include <NTK/N_Scroll.H>
 #include <NTK/N_Slider.H>
+#include <NTK/N_Spinner.H>
 
 void n_relief_system_text(double size);             // N_Relief.cxx
 
@@ -154,4 +156,24 @@ TEST(shortcuts_stay_in_the_window_with_the_keyboard) {
   CHECK_EQ(pressed, 0);
   CHECK_EQ(closed, 1);
   Ntk::belowmouse(nullptr);
+}
+
+TEST(enter_in_a_spinner_presses_the_return_button) {
+  N_Window win(200, 100);
+  N_Spinner number(10, 10, 100, 24);
+  N_Return_Button yes(10, 50, 100, 24, "yes");
+  win.end();
+  number.range(1, 50);
+  double taken = 0;
+  yes.on([&] { taken = number.value(); });
+  show(&win);
+  number.take_focus();
+  number.value(20);
+  char text[] = "\r";
+  Ntk::e_text = text;
+  Ntk::e_length = 1;
+  Ntk::e_state = 0;
+  Ntk::e_keysym = NTK_Enter;
+  Ntk::handle(NTK_KEYBOARD, &win);
+  CHECK_EQ(taken, 20.0);
 }
